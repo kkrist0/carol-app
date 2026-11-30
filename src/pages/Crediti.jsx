@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowDownRight, ChevronDown, CircleCheck, Mail, Plus, Trash2, UserRound } from "lucide-react";
 import { BtnGhost, BtnPrimary } from "../components/Buttons";
 import { Card } from "../components/Card";
@@ -42,11 +42,22 @@ function refreshCreditTag(data, movementId) {
   if (outstanding > 0) movement.tags.push(`Da prendere ${amountLabel(outstanding)} euro`);
 }
 
-export function Crediti({ data, update, notify, setConfirmDlg }) {
+export function Crediti({ data, update, notify, setConfirmDlg, quickCreate }) {
   const [editing, setEditing] = useState(null);
   const [collecting, setCollecting] = useState(null);
   const [openCreditsOpen, setOpenCreditsOpen] = useState(true);
   const [archivedOpen, setArchivedOpen] = useState(false);
+  useEffect(() => {
+    if (quickCreate?.type !== "credito") return;
+    const timer = setTimeout(() => {
+      if (quickCreate.creditId) {
+        setEditing(data.credits.find((credit) => credit.id === quickCreate.creditId) || {});
+      } else {
+        setEditing({});
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [quickCreate, data.credits]);
   const expenses = useMemo(
     () => (data.transactions || []).filter((transaction) => transaction.tipo === "spesa" && !transaction.deletedAt),
     [data.transactions]

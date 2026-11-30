@@ -1,12 +1,18 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card } from "../components/Card";
 import { BtnGhost, BtnPrimary } from "../components/Buttons";
 import { eur, uid } from "../utils/helpers";
 import { Input } from "../components/Forms";
 
-export function Obiettivi({ data, update, notify, setConfirmDlg }) {
+export function Obiettivi({ data, update, notify, setConfirmDlg, quickCreate }) {
   const [nome, setNome] = useState("");
   const [target, setTarget] = useState("");
+  const nameRef = useRef(null);
+  useEffect(() => {
+    if (quickCreate?.type === "obiettivo") {
+      setTimeout(() => nameRef.current?.focus(), 80);
+    }
+  }, [quickCreate]);
   const addTo = (id, amt) => update((d) => { const g = d.goals.find((x) => x.id === id); if (g) g.salvato = Math.max(0, g.salvato + amt); return d; });
   return (
     <div className="w-full max-w-[2400px] mx-auto">
@@ -39,7 +45,7 @@ export function Obiettivi({ data, update, notify, setConfirmDlg }) {
       <Card className="p-4" hover={false} delay={260}>
         <p className="text-sm text-white mb-3">Nuovo obiettivo</p>
         <div className="grid sm:grid-cols-3 gap-3">
-          <Input placeholder="Nome (es. Viaggio in Giappone)" value={nome} onChange={(e) => setNome(e.target.value)} />
+          <Input ref={nameRef} placeholder="Nome (es. Viaggio in Giappone)" value={nome} onChange={(e) => setNome(e.target.value)} />
           <Input type="number" placeholder="Traguardo €" value={target} onChange={(e) => setTarget(e.target.value)} />
           <BtnPrimary onClick={() => { if (!nome || !target) return; update((d) => { d.goals.push({ id: uid(), nome, target: Number(target), salvato: 0, colore: "#5EEAD4" }); return d; }); setNome(""); setTarget(""); notify("Obiettivo creato"); }}>Crea</BtnPrimary>
         </div>

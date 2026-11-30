@@ -7,8 +7,13 @@ import { ACCOUNT_ICON_BY_TYPE, COLOR_SET, DEFAULT_ACCOUNT_TYPES } from "../confi
 import { Input, Label, Select } from "../components/Forms";
 import Modal from "../components/Modal";
 
-export function Conti({ data, balances, update, onTransfer, notify, setConfirmDlg, txsAll }) {
+export function Conti({ data, balances, update, onTransfer, notify, setConfirmDlg, txsAll, quickCreate }) {
   const [accModal, setAccModal] = useState(null); // null | {} | conto
+  useEffect(() => {
+    if (quickCreate?.type !== "conto") return;
+    const timer = setTimeout(() => setAccModal({}), 0);
+    return () => clearTimeout(timer);
+  }, [quickCreate]);
   const usage = useMemo(() => {
     const m = {};
     (txsAll || []).forEach((t) => { if (t.conto) m[t.conto] = (m[t.conto] || 0) + 1; if (t.contoDest) m[t.contoDest] = (m[t.contoDest] || 0) + 1; });

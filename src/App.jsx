@@ -220,6 +220,7 @@ export default function App() {
   const [catEditor, setCatEditor] = useState(null); // null | {cat?, prefillName?, prefillGroup?, onDone?}
   const [confirmDlg, setConfirmDlg] = useState(null); // {msg, onOk}
   const [palette, setPalette] = useState(false);
+  const [quickCreate, setQuickCreate] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reorderMode, setReorderMode] = useState(false);
   const [mobileReorderMode, setMobileReorderMode] = useState(false);
@@ -1441,10 +1442,10 @@ useEffect(() => {
               />
             )}
             {page === "ricorrenti" && (
-              <Ricorrenti {...{ data, update, notify, setConfirmDlg }} />
+              <Ricorrenti {...{ data, update, notify, setConfirmDlg, quickCreate }} />
             )}
             {page === "crediti" && (
-              <Crediti {...{ data, update, notify, setConfirmDlg }} />
+              <Crediti {...{ data, update, notify, setConfirmDlg, quickCreate }} />
             )}
             {page === "budget" && (
               <BudgetPage {...{ data, update, cur, catById, notify }} />
@@ -1463,14 +1464,14 @@ useEffect(() => {
             )}
             {page === "conti" && (
               <Conti
-                {...{ data, balances, update, notify, setConfirmDlg }}
+                {...{ data, balances, update, notify, setConfirmDlg, quickCreate }}
                 txsAll={txs}
                 onTransfer={() => setTxModal({ tipo: "trasferimento" })}
               />
             )}
             {page === "viaggi" && (
               <ViaggiPage
-                {...{ data, update, notify, setConfirmDlg, catById }}
+                {...{ data, update, notify, setConfirmDlg, catById, quickCreate }}
               />
             )}
             {page === "investimenti" && (
@@ -1489,7 +1490,7 @@ useEffect(() => {
               />
             )}
             {page === "obiettivi" && (
-              <Obiettivi {...{ data, update, notify, setConfirmDlg }} />
+              <Obiettivi {...{ data, update, notify, setConfirmDlg, quickCreate }} />
             )}
             {page === "archivio" && (
               <ArchivioPage
@@ -1835,11 +1836,40 @@ useEffect(() => {
       <CommandPalette
         open={palette}
         onClose={() => setPalette(false)}
-        nav={orderedNav}
         setPage={setPage}
         txs={txs}
+        credits={data?.credits || []}
         catById={catById}
-        onNew={() => setTxModal({})}
+        accById={accById}
+        onCreate={(type) => {
+          if (type === "conto") {
+            setPage("conti");
+            setQuickCreate({ type, nonce: Date.now() });
+          } else if (type === "viaggio") {
+            setPage("viaggi");
+            setQuickCreate({ type, nonce: Date.now() });
+          } else if (type === "credito") {
+            setPage("crediti");
+            setQuickCreate({ type, nonce: Date.now() });
+          } else if (type === "ricorrente") {
+            setPage("ricorrenti");
+            setQuickCreate({ type, nonce: Date.now() });
+          } else if (type === "categoria") {
+            setPage("categorie");
+            setCatEditor({});
+          } else if (type === "obiettivo") {
+            setPage("obiettivi");
+            setQuickCreate({ type, nonce: Date.now() });
+          }
+        }}
+        onEdit={(typeOrTx, credit) => {
+          if (typeOrTx === "credito") {
+            setPage("crediti");
+            setQuickCreate({ type: "credito", creditId: credit.id, nonce: Date.now() });
+          } else {
+            setTxModal(typeOrTx);
+          }
+        }}
       />
     </div>
   );

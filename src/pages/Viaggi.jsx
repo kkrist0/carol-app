@@ -580,13 +580,18 @@ function WorldMap({ trips, wishlist = [], onSelectTrip, onSelectCountry, selecte
   );
 };
 
-export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
+export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quickCreate }) {
   const [tab, setTab] = useState("mappa");
   const [openTrip, setOpenTrip] = useState(null);
   const [editTrip, setEditTrip] = useState(null);
   const [country, setCountry] = useState(null);
   const [sel, setSel] = useState(null);          // viaggio selezionato nel pannello
   const [wishEdit, setWishEdit] = useState(null);
+  useEffect(() => {
+    if (quickCreate?.type !== "viaggio") return;
+    const timer = setTimeout(() => setEditTrip({}), 0);
+    return () => clearTimeout(timer);
+  }, [quickCreate]);
 
   const trips = useMemo(() => data.trips || [], [data.trips]);
   const expenses = useMemo(() => data.tripExpenses || [], [data.tripExpenses]);

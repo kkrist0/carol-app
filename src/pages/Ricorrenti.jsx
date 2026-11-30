@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarClock, Check, Pause, Play, Plus, Trash2 } from "lucide-react";
 import { BtnGhost, BtnPrimary } from "../components/Buttons";
 import { Card } from "../components/Card";
@@ -38,8 +38,13 @@ function finalOccurrence(date, frequency, remainingRates) {
   return finalDate;
 }
 
-export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
+export function Ricorrenti({ data, update, notify, setConfirmDlg, quickCreate }) {
   const [editing, setEditing] = useState(null);
+  useEffect(() => {
+    if (quickCreate?.type !== "ricorrente") return;
+    const timer = setTimeout(() => setEditing({}), 0);
+    return () => clearTimeout(timer);
+  }, [quickCreate]);
   const items = useMemo(
     () => [...(data.recurringPayments || [])].sort((a, b) => a.prossimaData.localeCompare(b.prossimaData)),
     [data.recurringPayments]
