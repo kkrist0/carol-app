@@ -99,10 +99,45 @@ import { storage } from "./services/storage";
 import { Spinner } from "./components/Spinner";
 import { StyleTag } from "./components/Typography";
 import { marketData } from "./services/markets";
-import { Archive, ArrowDown, ArrowUp, BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, LayoutDashboard, Menu as MenuIcon, Plane, Plus, Search, Settings, Tags, Target, Trophy, WalletCards, X } from "lucide-react";
+import { Archive, ArrowDown, ArrowUp, BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, LayoutDashboard, LogOut, Menu as MenuIcon, Plane, Plus, Search, Settings, Tags, Target, Trophy, WalletCards, X } from "lucide-react";
 import { supabase, supabaseConfigured } from "./services/supabase";
 import { AuthScreen } from "./components/AuthScreen";
 import { AccountSetup } from "./components/AccountSetup";
+import { GoogleMark } from "./components/GoogleMark";
+
+function AccountIdentity({ user }) {
+  const isGoogleUser =
+    user?.app_metadata?.provider === "google" ||
+    user?.app_metadata?.providers?.includes("google");
+  const email = user?.email || "Account personale";
+  const initial = email.trim().charAt(0).toUpperCase() || "A";
+
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+      <span
+        className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold ${
+          isGoogleUser
+            ? "bg-white"
+            : "border border-indigo-300/20 bg-indigo-400/10 text-indigo-200"
+        }`}
+      >
+        {isGoogleUser ? (
+          <GoogleMark className="h-5 w-5" />
+        ) : (
+          initial
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+          Account
+        </span>
+        <span className="block truncate text-xs text-slate-200" title={email}>
+          {email}
+        </span>
+      </span>
+    </div>
+  );
+}
 
 function PersistenceStatus({
   saveState,
@@ -1440,6 +1475,27 @@ useEffect(() => {
                 ⌘K
               </kbd>
             </button>
+            {user && onSignOut && (
+              <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
+                <div className="flex items-center gap-2">
+                  <AccountIdentity user={user} />
+                  <button
+                    type="button"
+                    onClick={onSignOut}
+                    aria-label="Esci dall’account"
+                    title="Esci dall’account"
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-rose-400/10 hover:text-rose-200"
+                  >
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+                {signOutError && (
+                  <p role="alert" className="mt-2 text-[11px] text-rose-300">
+                    {signOutError}
+                  </p>
+                )}
+              </div>
+            )}
             <div className="mt-3">
               <PersistenceStatus
                 saveState={saveState}
@@ -1789,6 +1845,26 @@ useEffect(() => {
             </nav>
 
             <div className="shrink-0 border-t border-white/10 px-4 pt-3">
+              {user && onSignOut && (
+                <div className="mb-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                  <div className="flex items-center gap-3">
+                    <AccountIdentity user={user} />
+                    <button
+                      type="button"
+                      onClick={onSignOut}
+                      className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 text-sm font-medium text-slate-200 transition-colors active:bg-rose-400/10 active:text-rose-200"
+                    >
+                      <LogOut className="h-4 w-4" aria-hidden="true" />
+                      Esci
+                    </button>
+                  </div>
+                  {signOutError && (
+                    <p role="alert" className="mt-2 text-xs text-rose-300">
+                      {signOutError}
+                    </p>
+                  )}
+                </div>
+              )}
               <PersistenceStatus
                 saveState={saveState}
                 syncState={syncState}
