@@ -612,7 +612,7 @@ function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete, onDelT
     <div className="fixed inset-0 z-75 overflow-y-auto" style={{ animation: "fadeIn .2s both" }}>
       <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div className="theme-surface relative max-w-3xl mx-auto sm:my-8 rounded-none sm:rounded-3xl overflow-hidden border-0 sm:border border-white/10 min-h-full sm:min-h-0"
-        style={{ background: "rgba(12,15,23,.98)", animation: "popIn .32s cubic-bezier(.22,1,.36,1) both", paddingBottom: "env(safe-area-inset-bottom)" }}>
+        style={{ background: "rgba(12,15,23,.98)", animation: "popIn .32s cubic-bezier(.22,1,.36,1) both", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom)" }}>
         <div className="p-4 sm:p-6">
           <div className="flex items-start justify-between gap-3 mb-4">
             <div className="min-w-0">
@@ -620,7 +620,7 @@ function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete, onDelT
               <h2 className="font-display text-xl sm:text-2xl text-white truncate">{pos.nome}</h2>
               <p className="text-xs text-slate-500">{[pos.ticker, pos.isin, pos.broker].filter(Boolean).join(" · ")}</p>
             </div>
-            <button onClick={onClose} aria-label="Chiudi" className="w-9 h-9 shrink-0 rounded-full bg-white/5 hover:bg-white/10 text-slate-300 transition-all hover:rotate-90">✕</button>
+            <button onClick={onClose} aria-label="Chiudi" className="w-11 h-11 shrink-0 rounded-full bg-white/5 hover:bg-white/10 text-slate-300 transition-all hover:rotate-90">✕</button>
           </div>
 
           <div className="flex flex-wrap items-end gap-4 mb-4">
@@ -844,7 +844,7 @@ function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
           const su = (q?.variazione ?? 0) >= 0;
           const gia = posseduti.has((e.isin || e.t).toUpperCase());
           return (
-            <Card key={e.t + e.borsa} className="p-4" delay={Math.min(i, 10) * 35}>
+            <Card key={e.t + e.borsa} className="w-full min-w-0 p-4" delay={Math.min(i, 10) * 35}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
