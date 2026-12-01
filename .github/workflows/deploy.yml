@@ -50,6 +50,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_LOGODEV_TOKEN: ${{ vars.VITE_LOGODEV_TOKEN }}
 
       - name: Setup Pages
         uses: actions/configure-pages@v4

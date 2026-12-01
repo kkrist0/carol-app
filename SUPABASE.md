@@ -26,8 +26,9 @@ Per sviluppo locale copia `.env.example` in `.env.local` e imposta:
 
 - `VITE_SUPABASE_URL`: URL del progetto Supabase.
 - `VITE_SUPABASE_ANON_KEY`: anon/publishable key del progetto (è previsto che questa chiave sia visibile nel client; non è una chiave `service_role`).
+- `VITE_LOGODEV_TOKEN`: publishable key Logo.dev, facoltativa durante lo sviluppo locale.
 
-Per il deploy GitHub Pages aggiungi gli stessi due valori come **Actions repository variables** con i nomi `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. Il workflow interrompe il deploy se mancano. Non inserire mai `service_role` in variabili `VITE_*`, nel repository o nel bundle frontend.
+Per il deploy GitHub Pages aggiungi i valori come **Actions repository variables** con i nomi `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`; aggiungi anche `VITE_LOGODEV_TOKEN` per abilitare i loghi per tutti gli utenti. Il workflow interrompe il deploy se mancano le prime due. La chiave Logo.dev è una publishable key, quindi è intenzionalmente visibile nel client; non inserirvi credenziali private. Non inserire mai `service_role` in variabili `VITE_*`, nel repository o nel bundle frontend.
 
 ## 4. Quotazioni condivise Yahoo e Stooq
 
@@ -45,8 +46,12 @@ Il runtime delle Edge Functions fornisce `SUPABASE_URL` e `SUPABASE_ANON_KEY`. L
 
 I provider possono limitare o cambiare i propri endpoint e le quotazioni non sono garantite real-time. Verifica e rispetta i termini d'uso e di redistribuzione di Yahoo Finance e Stooq prima di esporre pubblicamente il servizio.
 
+## 5. Loghi aziendali condivisi
+
+Logo.dev fornisce una **publishable key** da usare direttamente nel client: non è necessario un proxy Edge Function. Imposta `VITE_LOGODEV_TOKEN` nel `.env.local` per lo sviluppo e come **Actions repository variable** per GitHub Pages. La chiave viene inclusa nel bundle browser per contratto; eventuali limiti di utilizzo o restrizioni di dominio vanno configurati nel dashboard Logo.dev. Con la variabile presente, i loghi si attivano per tutti e la configurazione individuale viene nascosta; senza di essa, l'app autenticata indica che la configurazione condivisa è in attesa, mentre la modalità solo locale conserva la configurazione personale esistente.
+
 ## Dati già presenti
 
 Al primo accesso con un nuovo account, se il browser contiene dati locali precedenti, l'app chiede esplicitamente se importarli. La copia locale originale non viene cancellata. Scegliendo di iniziare senza importazione, l'app avvia un nuovo spazio con le impostazioni iniziali standard, senza importare transazioni o altri dati personali. I dati del record Supabase legacy condiviso non vengono trasferiti automaticamente, perché non hanno un proprietario verificabile e potrebbero appartenere a un altro utente.
 
-Se le variabili frontend Supabase non sono configurate, l'app resta utilizzabile in modalità solo locale, senza autenticazione né quotazioni condivise. Tale modalità non va usata come deployment multiutente.
+Con `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` configurate, l'accesso è obbligatorio: non è prevista una modalità ospite sul deployment condiviso, così i dati restano associati all'utente autenticato. Se le variabili frontend Supabase non sono configurate, l'app resta utilizzabile in modalità solo locale, senza autenticazione né sincronizzazione cloud; tale modalità non va usata come deployment multiutente.

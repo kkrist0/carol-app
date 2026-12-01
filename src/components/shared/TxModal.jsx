@@ -5,6 +5,7 @@ import Modal from "../Modal";
 import { BtnGhost, BtnPrimary } from "../Buttons";
 import { metodiEntrata, metodiSpesa } from "../../config/constants";
 import { CompanyAutocomplete } from "./CompanyAutocomplete";
+import { hasLogoDevKey } from "../../utils/logoDev";
 
 export function TxModal({ open, tx, onClose, onSave, data, onDelete }) {
   const isEdit = !!tx?.id;
@@ -62,7 +63,7 @@ export function TxModal({ open, tx, onClose, onSave, data, onDelete }) {
   const catGroups = getCategoryGroups(selCat);
   const spendGroups = catGroups.filter((g) => g !== "Entrate");
   const showGroupSelect = !isTr && form.tipo !== "entrata" && spendGroups.length > 1;
-  const hasLogoDev = !!(data?.settings?.logoDevKey && data.settings.logoDevKey.trim());
+  const hasLogoDev = hasLogoDevKey();
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   let metodiAttuali = form.tipo === "entrata" ? [...metodiEntrata] : [...metodiSpesa];

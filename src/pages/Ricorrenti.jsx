@@ -6,6 +6,7 @@ import { Input, Label, Select } from "../components/Forms";
 import Modal from "../components/Modal";
 import { CompanyAutocomplete } from "../components/shared/CompanyAutocomplete";
 import { eur, fmtDate, todayISO, uid } from "../utils/helpers";
+import { hasLogoDevKey } from "../utils/logoDev";
 
 const FREQUENCIES = [
   { value: "weekly", label: "Ogni settimana" },
@@ -208,7 +209,6 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg, quickCreate })
           entry={editing}
           categories={data.categories}
           accounts={data.accounts}
-          settings={data.settings}
           existingCompanies={existingCompanies}
           onClose={() => setEditing(null)}
           onSave={(entry) => {
@@ -233,7 +233,7 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg, quickCreate })
   );
 }
 
-function RecurringModal({ entry, categories, accounts, settings, existingCompanies, onClose, onSave }) {
+function RecurringModal({ entry, categories, accounts, existingCompanies, onClose, onSave }) {
   const [form, setForm] = useState(() => ({
     nome: entry?.nome || "",
     importo: entry?.importo ?? "",
@@ -249,7 +249,7 @@ function RecurringModal({ entry, categories, accounts, settings, existingCompani
   if (!entry) return null;
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   const selectedCategory = categories.find((category) => category.id === form.categoria);
-  const hasLogoDev = Boolean(settings?.logoDevKey?.trim());
+  const hasLogoDev = hasLogoDevKey();
   const save = (event) => {
     event.preventDefault();
     if (!form.nome.trim() || Number(form.importo) <= 0 || !form.prossimaData || !form.conto) return;

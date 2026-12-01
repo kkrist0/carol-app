@@ -1,20 +1,22 @@
-let _globalLogoDevKey = "";
-
-export function setGlobalLogoDevKey(key) {
-  _globalLogoDevKey = (key || "").trim();
+export function getSharedLogoDevKey() {
+  return (import.meta.env.VITE_LOGODEV_TOKEN || "").trim();
 }
 
 export function getGlobalLogoDevKey() {
-  return _globalLogoDevKey;
+  return getSharedLogoDevKey();
+}
+
+export function hasLogoDevKey() {
+  return Boolean(getSharedLogoDevKey());
 }
 
 /**
  * Genera l'URL per il logo dell'azienda tramite Logo.dev
  * Supporta sia nomi di aziende (es. "Netflix") che domini (es. "netflix.com")
  */
-export function getCompanyLogoUrl(name, { token, size = 128, format = "jpg", retina = true, fallback = "monogram" } = {}) {
+export function getCompanyLogoUrl(name, { size = 128, format = "jpg", retina = true, fallback = "monogram" } = {}) {
   if (!name || typeof name !== "string" || !name.trim()) return "";
-  const apiKey = (token || _globalLogoDevKey || "").trim();
+  const apiKey = getSharedLogoDevKey();
   if (!apiKey) return "";
 
   const cleanName = name.trim();

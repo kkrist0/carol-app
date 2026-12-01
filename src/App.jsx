@@ -20,7 +20,6 @@ import {
   applyTheme,
   setGlobalCurrency,
 } from "./utils/helpers";
-import { setGlobalLogoDevKey } from "./utils/logoDev";
 
 import {
   DEFAULT_SYNC_CFG,
@@ -434,11 +433,6 @@ useEffect(() => {
   const selectedCurrency = data?.settings?.currency || "EUR";
   setGlobalCurrency(selectedCurrency, rates);
 }, [data?.settings?.currency, rates]);
-
-/* ---------- Gestione Logo.dev Key ---------- */
-useEffect(() => {
-  setGlobalLogoDevKey(data?.settings?.logoDevKey || "");
-}, [data?.settings?.logoDevKey]);
 
   /* ---------- Caricamento: locale subito, poi sincronizzazione remota ---------- */
   useEffect(() => {
