@@ -48,7 +48,7 @@ export function StyleTag() {
       }
       .modal-sheet .modal-actions { position: sticky; bottom: -1rem; z-index: 2; padding: .75rem 0 1rem;
         margin-bottom: -1rem; background: linear-gradient(to top, rgba(16,19,28,.98) 62%, rgba(16,19,28,0)); }
-      .modal-sheet-content { padding-bottom: max(1rem, calc(env(safe-area-inset-bottom, 0px) + 1rem)); }
+      .modal-sheet-content { padding-bottom: max(1rem, calc(var(--safe-area-bottom, 0px) + 1rem)); }
       /* spazio sotto: la barra di navigazione mobile non deve coprire i contenuti */
       .main-pad { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 7.5rem); }
       @media (min-width: 768px) { .main-pad { padding-bottom: 2rem; } .fab-bottom { bottom: 2rem !important; } }
