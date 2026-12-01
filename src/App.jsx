@@ -39,6 +39,7 @@ import { repository, syncableState, uniscePreservando } from "./services/reposit
 // --- COMPONENTI UI COMUNI ---
 import { Logo } from "./components/Logo";
 import { BtnPrimary, BtnGhost } from "./components/Buttons";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import Modal from "./components/Modal";
 import { CommandPalette } from "./components/CommandPalette";
 
@@ -1500,17 +1501,37 @@ useEffect(() => {
               </div>
             )}
 
-            <Suspense
-              fallback={
+            <ErrorBoundary
+              key={page}
+              fallback={() => (
                 <div
-                  role="status"
-                  className="flex min-h-[40vh] items-center justify-center gap-2 text-sm text-slate-400"
+                  role="alert"
+                  className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-center"
                 >
-                  <Spinner />
-                  Caricamento sezione…
+                  <p className="text-sm text-rose-200">
+                    Non è stato possibile aprire questa sezione.
+                  </p>
+                  <button
+                    type="button"
+                    className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-200 transition-colors hover:bg-white/10"
+                    onClick={() => setPage("dashboard")}
+                  >
+                    Torna alla dashboard
+                  </button>
                 </div>
-              }
+              )}
             >
+              <Suspense
+                fallback={
+                  <div
+                    role="status"
+                    className="flex min-h-[40vh] items-center justify-center gap-2 text-sm text-slate-400"
+                  >
+                    <Spinner />
+                    Caricamento sezione…
+                  </div>
+                }
+              >
             {page === "dashboard" && (
               <Dashboard
                 {...{
@@ -1628,7 +1649,8 @@ useEffect(() => {
                 }}
               />
             )}
-            </Suspense>
+              </Suspense>
+            </ErrorBoundary>
           </div>
         </main>
       </div>
