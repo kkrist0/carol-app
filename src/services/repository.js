@@ -2,6 +2,7 @@ import { ACCOUNT_ICON_BY_TYPE,STORAGE_KEY } from '../config/constants';
 import { n, s } from '../utils/helpers';
 import { storage } from './storage';
 import { createClient } from '@supabase/supabase-js';
+import { supabase } from './supabase';
 
 const SHEET_SCHEMA = {
   transactions: {
@@ -267,51 +268,72 @@ class GoogleSheetsProvider extends DataProvider {
   }
 };
 class SupabaseProvider extends DataProvider {
-  constructor(cfg) { 
+  constructor(cfg, userId = null) {
     super(); 
-    this.client = createClient(cfg.supabaseUrl, cfg.supabaseKey); // <-- window rimosso
+    this.userId = userId;
+    this.client = userId ? supabase : createClient(cfg.supabaseUrl, cfg.supabaseKey);
   }
   
   get id() { return "supabase"; }
   
   async ping() { 
-    const { error } = await this.client.from('app_state').select('id').limit(1);
+    const table = this.userId ? 'user_app_state' : 'app_state';
+    const { error } = await this.client.from(table).select(this.userId ? 'user_id' : 'id').limit(1);
     if (error) throw new SyncError("Supabase non raggiungibile", { hint: error.message });
     return { ok: true, title: "Supabase Connesso" }; 
   }
   
   async read() {
-    const { data, error } = await this.client.from('app_state').select('data').eq('id', 'carol_main').single();
-    if (error && error.code !== 'PGRST116') throw new SyncError("Errore lettura Supabase", { hint: error.message });
-    return data ? data.data : null;
+    const { data, error } = this.userId
+      ? await this.client.from('user_app_state').select('data').eq('user_id', this.userId).maybeSingle()
+      : await this.client.from('app_state').select('data').eq('id', 'carol_main').maybeSingle();
+    if (error) throw new SyncError("Errore lettura Supabase", { hint: error.message });
+    return data?.data || null;
   }
   
   async write(state) {
-    const { error } = await this.client.from('app_state').upsert({ id: 'carol_main', data: state });
+    const payload = this.userId ? { user_id: this.userId, data: state } : { id: 'carol_main', data: state };
+    const table = this.userId ? 'user_app_state' : 'app_state';
+    const { error } = await this.client.from(table).upsert(payload);
     if (error) throw new SyncError("Errore scrittura Supabase", { hint: error.message });
     return new Date().toISOString();
   }
 }
 class FinanceRepository {
-  constructor() { this.local = new LocalProvider(); this.remote = null; }
+  constructor() { this.local = new LocalProvider(); this.remote = null; this.userId = null; }
+  setAuthenticatedUser(userId) {
+    this.userId = userId || null;
+    this.setRemote(DEFAULT_AUTH_SYNC_CONFIG);
+  }
   setRemote(cfg) { 
-    if (!cfg?.enabled) {
+    if (this.userId && supabase) {
+      this.remote = new SupabaseProvider(null, this.userId);
+    } else if (!cfg?.enabled) {
       this.remote = null;
     } else if (cfg.provider === "supabase" && cfg.supabaseUrl && cfg.supabaseKey) {
       this.remote = new SupabaseProvider(cfg);
     } else if ((!cfg.provider || cfg.provider === "sheets") && cfg.url) {
       this.remote = new GoogleSheetsProvider(cfg);
     } else {
-      this.remote = null;
+      this.remote = this.userId && supabase ? new SupabaseProvider(null, this.userId) : null;
     }
   }
   get hasRemote() { return !!this.remote; }
   loadLocal() { return this.local.read(); }
+  async loadLegacyLocal() {
+    try {
+      const saved = await storage.getLegacy(STORAGE_KEY);
+      return saved?.value ? JSON.parse(saved.value) : null;
+    } catch {
+      return null;
+    }
+  }
   saveLocal(state) { return this.local.write(state); }
   pull() { if (!this.remote) throw new SyncError("Sincronizzazione non configurata.", { retriable: false }); return this.remote.read(); }
   push(state) { if (!this.remote) throw new SyncError("Sincronizzazione non configurata.", { retriable: false }); return this.remote.write(state); }
   ping() { if (!this.remote) throw new SyncError("Sincronizzazione non configurata.", { retriable: false }); return this.remote.ping(); }
 };
+const DEFAULT_AUTH_SYNC_CONFIG = { enabled: false };
 export function uniscePreservando(locale, remoto) {
   const out = { ...remoto };
   Object.keys(remoto).forEach((k) => {

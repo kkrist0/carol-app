@@ -8,6 +8,7 @@ import { BtnPrimary, BtnGhost } from "../components/Buttons";
 import { Input, Select, Label } from "../components/Forms";
 import { freshData, SUPPORTED_CURRENCIES } from "../config/constants";
 import { Spinner } from "../components/Spinner";
+import { supabaseConfigured } from "../services/supabase";
 
 export function Impostazioni({
   data,
@@ -31,6 +32,9 @@ export function Impostazioni({
   pushNow,
   pullNow,
   pendingPush,
+  user,
+  onSignOut,
+  signOutError,
 }) {
   const trash = data.transactions.filter((t) => t.deletedAt);
   const fileRef = useRef(null);
@@ -39,10 +43,10 @@ export function Impostazioni({
     marketSettings.twelvedata,
     marketSettings.alphavantage,
     marketSettings.finnhub,
-    marketSettings.proxy,
+    ...(!supabaseConfigured ? [marketSettings.proxy] : []),
   ].filter((value) => value?.trim()).length;
   const configuredServices = [
-    syncCfg.enabled,
+    user || syncCfg.enabled,
     data.settings?.drive?.clientId?.trim(),
     data.settings?.logoDevKey?.trim(),
     configuredMarketSources > 0,
@@ -88,7 +92,11 @@ export function Impostazioni({
         description="Configura sincronizzazione, documenti e servizi esterni."
         summary={`${configuredServices} di 4 configurati`}
       >
-        <SyncSettings data={data} syncCfg={syncCfg} saveSyncCfg={saveSyncCfg} syncState={syncState} pushNow={pushNow} pullNow={pullNow} pendingPush={pendingPush} />
+        {user ? (
+          <AccountSettings user={user} onSignOut={onSignOut} signOutError={signOutError} />
+        ) : (
+          <SyncSettings data={data} syncCfg={syncCfg} saveSyncCfg={saveSyncCfg} syncState={syncState} pushNow={pushNow} pullNow={pullNow} pendingPush={pendingPush} />
+        )}
         <DriveSettings data={data} update={update} notify={notify} />
         <LogoDevSettings data={data} update={update} notify={notify} />
         <QuotesSettings data={data} update={update} notify={notify} />
@@ -375,6 +383,19 @@ export function PreferenzeSettings({ data, update, notify }) {
           </div>
         </div>
       </div>
+    </Card>
+  );
+}
+
+function AccountSettings({ user, onSignOut, signOutError }) {
+  return (
+    <Card className="p-5 mb-4" hover={false}>
+      <h2 className="font-display text-white mb-1">Account e sincronizzazione</h2>
+      <p className="text-xs text-slate-400 mb-4">
+        Accesso come {user.email}. I tuoi dati vengono salvati automaticamente nel tuo spazio privato Supabase.
+      </p>
+      {signOutError && <p role="alert" className="mb-3 text-xs text-rose-300">{signOutError}</p>}
+      <BtnGhost onClick={onSignOut}>Esci dall’account</BtnGhost>
     </Card>
   );
 }
@@ -1002,9 +1023,9 @@ function QuotesSettings({ data, update, notify }) {
         Quotazioni degli investimenti
       </h2>
       <p className="text-xs text-slate-500 mb-4">
-        L'app prova più fonti in sequenza e usa la prima che risponde. Senza
-        configurare nulla funzionano già le criptovalute; per gli ETF serve una
-        chiave gratuita o un ponte per le richieste.
+        {supabaseConfigured
+          ? "L'app prova più fonti in sequenza: Yahoo e Stooq sono condivisi per tutti gli account; le chiavi degli altri provider restano personali."
+          : "L'app prova più fonti in sequenza. Le criptovalute funzionano senza configurazione; nella modalità locale puoi aggiungere chiavi personali o un ponte."}
       </p>
 
       <div className="space-y-3">
@@ -1037,37 +1058,31 @@ function QuotesSettings({ data, update, notify }) {
             />
           </div>
         </div>
-        <div>
-          <Label>Ponte per Yahoo e Stooq (facoltativo)</Label>
-          <Input
-            placeholder="https://corsproxy.io/?{url}"
-            value={f.proxy || ""}
-            onChange={(e) => set("proxy", e.target.value.trim())}
-          />
-          <p className="text-[11px] text-slate-500 mt-1">
-            Yahoo e Stooq non permettono chiamate dirette dal browser. Con un
-            servizio ponte diventano utilizzabili, anche per gli ETF europei e
-            lo storico dei prezzi.
-          </p>
-          {f.proxy?.trim() && (
-            <p className="text-[11px] mt-1 text-slate-400">
-              Verrà chiamato così:{" "}
-              <code className="text-indigo-300 break-all">
-                {viaPonte(
-                  f.proxy,
-                  "https://query1.finance.yahoo.com/…"
-                ).slice(0, 90)}
-                …
-              </code>
-              {!f.proxy.includes("{url}") && (
-                <span className="block text-amber-300/80 mt-0.5">
-                  Suggerimento: la forma più chiara è terminare con{" "}
-                  <code>?url={" {url} "}</code>.
-                </span>
-              )}
+        {supabaseConfigured ? (
+          <div className="rounded-xl border border-indigo-300/15 bg-indigo-400/[0.04] p-3">
+            <Label>Yahoo e Stooq</Label>
+            <p className="text-[11px] text-slate-400 mt-1">
+              Le quotazioni e gli storici sono disponibili tramite il servizio condiviso dell’app. Non serve inserire chiavi o configurare un ponte.
             </p>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div>
+            <Label>Ponte per Yahoo e Stooq (facoltativo)</Label>
+            <Input
+              placeholder="https://corsproxy.io/?{url}"
+              value={f.proxy || ""}
+              onChange={(e) => set("proxy", e.target.value.trim())}
+            />
+            <p className="text-[11px] text-slate-500 mt-1">
+              Nella modalità locale, Yahoo e Stooq richiedono un servizio ponte per aggirare i limiti CORS.
+            </p>
+            {f.proxy?.trim() && (
+              <p className="text-[11px] mt-1 text-slate-400 break-all">
+                Esempio: {viaPonte(f.proxy, "https://query1.finance.yahoo.com/…").slice(0, 90)}…
+              </p>
+            )}
+          </div>
+        )}
         <div className="flex flex-wrap gap-2 pt-1">
           <BtnPrimary onClick={salva}>Salva</BtnPrimary>
           <BtnGhost onClick={testa} disabled={testing}>
@@ -1109,8 +1124,8 @@ function QuotesSettings({ data, update, notify }) {
             {[
               ["CoinGecko", "crypto · sempre attivo"],
               ["Twelve Data", f.twelvedata ? "pronto" : "senza chiave"],
-              ["Yahoo", f.proxy ? "pronto" : "serve il ponte"],
-              ["Stooq", f.proxy ? "pronto" : "serve il ponte"],
+              ["Yahoo", supabaseConfigured || f.proxy ? "pronto" : "serve il ponte"],
+              ["Stooq", supabaseConfigured || f.proxy ? "pronto" : "serve il ponte"],
               ["Alpha Vantage", f.alphavantage ? "pronto" : "senza chiave"],
               ["Finnhub", f.finnhub ? "pronto" : "senza chiave"],
             ].map(([nome, stato], i) => (

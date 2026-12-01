@@ -1,4 +1,5 @@
 import { DEFAULT_EXCHANGE_RATES } from "../config/constants";
+import { supabase, supabaseConfigured } from "./supabase";
 
 const ETF_CATALOG = [
   { t: "VWCE", isin: "IE00BK5BQT80", nome: "Vanguard FTSE All-World UCITS ETF (USD) Acc", borsa: "Borsa italiana", val: "EUR", em: "Vanguard", cat: "Azionario globale", area: "Globale", settore: "Diversificato", y: "VWCE.MI", s: "vwce.uk" },
@@ -25,6 +26,12 @@ const pct = (v, d = 2) => `${v >= 0 ? "+" : ""}${(v ?? 0).toFixed(d)}%`;
 
 class MarketError extends Error {
   constructor(tipo, messaggio, { suggerimento = "" } = {}) { super(messaggio); this.tipo = tipo; this.suggerimento = suggerimento; }
+};
+const sharedMarketRequest = async (body) => {
+  const { data, error } = await supabase.functions.invoke("market-data", { body });
+  if (error) throw new MarketError("rete", error.message || "Servizio quotazioni non disponibile.");
+  if (data?.error) throw new MarketError(data.tipo || "rete", data.error, { suggerimento: data.suggerimento || "" });
+  return data;
 };
 const fetchConTimeout = async (url, ms = 9000, opts = {}) => {
   const ctrl = new AbortController();
@@ -135,17 +142,19 @@ class AlphaVantageProvider extends MarketDataProvider {
     return { prezzo: p, variazione: parseFloat(q["10. change percent"]) || null, valuta: a.valuta, fonte: this.nome };
   }
 };
-/** Yahoo e Stooq non inviano CORS: raggiungibili solo tramite un ponte pubblico,
-    che l'utente attiva consapevolmente dalle impostazioni. */
+/** In produzione Yahoo e Stooq vengono interrogati dal servizio condiviso. */
 class YahooProvider extends MarketDataProvider {
   constructor(proxy) { super(); this.proxy = proxy; }
   get id() { return "yahoo"; } get nome() { return "Yahoo Finance"; }
-  supporta(a) { return !!this.proxy && a.tipo !== "Crypto"; }
+  supporta(a) { return (supabaseConfigured || !!this.proxy) && a.tipo !== "Crypto"; }
   _url(u) { return viaPonte(this.proxy, u); }
   /* una sola richiesta porta a casa prezzo, variazione e serie storica:
      è il modo più efficace per non esaurire i limiti dei provider */
   async quote(a) {
     const sym = simboloPer(a, "y") || a.ticker;
+    if (supabaseConfigured) {
+      return sharedMarketRequest({ provider: "yahoo", action: "quote", symbol: sym });
+    }
     const r = await fetchConTimeout(this._url(`https://query1.finance.yahoo.com/v8/finance/chart/${sym}?range=3mo&interval=1d`), 11000);
     const j = await r.json();
     const res = j?.chart?.result?.[0];
@@ -160,6 +169,10 @@ class YahooProvider extends MarketDataProvider {
   }
   async history(a, giorni = 180) {
     const sym = simboloPer(a, "y") || a.ticker;
+    if (supabaseConfigured) {
+      const result = await sharedMarketRequest({ provider: "yahoo", action: "history", symbol: sym, days: giorni });
+      return result.storico || [];
+    }
     const range = giorni <= 35 ? "1mo" : giorni <= 100 ? "3mo" : giorni <= 200 ? "6mo" : giorni <= 400 ? "1y" : "5y";
     const r = await fetchConTimeout(this._url(`https://query1.finance.yahoo.com/v8/finance/chart/${sym}?range=${range}&interval=1d`), 12000);
     const j = await r.json();
@@ -172,9 +185,12 @@ class YahooProvider extends MarketDataProvider {
 class StooqProvider extends MarketDataProvider {
   constructor(proxy) { super(); this.proxy = proxy; }
   get id() { return "stooq"; } get nome() { return "Stooq"; }
-  supporta(a) { return !!this.proxy && !!simboloPer(a, "s"); }
+  supporta(a) { return (supabaseConfigured || !!this.proxy) && !!simboloPer(a, "s"); }
   async quote(a) {
     const sym = simboloPer(a, "s");
+    if (supabaseConfigured) {
+      return sharedMarketRequest({ provider: "stooq", action: "quote", symbol: sym, currency: a.valuta });
+    }
     const r = await fetchConTimeout(viaPonte(this.proxy, `https://stooq.com/q/l/?s=${sym}&f=sd2t2ohlcv&h&e=csv`));
     const testo = await r.text();
     const righe = testo.trim().split("\n");
@@ -184,6 +200,12 @@ class StooqProvider extends MarketDataProvider {
     if (!p || Number.isNaN(p)) throw new MarketError("nonTrovato", "Simbolo non quotato su Stooq.");
     const apertura = Number(c[3]);
     return { prezzo: p, variazione: apertura ? ((p - apertura) / apertura) * 100 : null, valuta: a.valuta, fonte: this.nome };
+  }
+  async history(a, giorni = 180) {
+    const sym = simboloPer(a, "s");
+    if (!supabaseConfigured) return null;
+    const result = await sharedMarketRequest({ provider: "stooq", action: "history", symbol: sym, days: giorni });
+    return result.storico || [];
   }
 };
 class MarketDataService {

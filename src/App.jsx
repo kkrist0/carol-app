@@ -100,6 +100,9 @@ import { Spinner } from "./components/Spinner";
 import { StyleTag } from "./components/Typography";
 import { marketData } from "./services/markets";
 import { Archive, ArrowDown, ArrowUp, BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, LayoutDashboard, Menu as MenuIcon, Plane, Plus, Search, Settings, Tags, Target, Trophy, WalletCards, X } from "lucide-react";
+import { supabase, supabaseConfigured } from "./services/supabase";
+import { AuthScreen } from "./components/AuthScreen";
+import { AccountSetup } from "./components/AccountSetup";
 
 function PersistenceStatus({
   saveState,
@@ -211,6 +214,109 @@ function PersistenceStatus({
    APP PRINCIPALE
    ============================================================ */
 export default function App() {
+  const [session, setSession] = useState(null);
+  const [authReady, setAuthReady] = useState(!supabaseConfigured);
+  const [authError, setAuthError] = useState("");
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const [accountState, setAccountState] = useState({ status: "loading", userId: null, legacyData: null });
+  const [signOutError, setSignOutError] = useState("");
+
+  useEffect(() => {
+    if (!supabaseConfigured) return undefined;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      setSession(nextSession);
+      setAuthReady(true);
+      setAuthError("");
+      if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
+    });
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) setAuthError(error.message);
+      setSession(data?.session || null);
+      setAuthReady(true);
+    }).catch((error) => {
+      setAuthError(error.message || "Impossibile verificare la sessione.");
+      setAuthReady(true);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!supabaseConfigured) {
+      storage.setScope("");
+      repository.setAuthenticatedUser(null);
+      return;
+    }
+    const userId = session?.user?.id;
+    if (!userId) {
+      storage.setScope("");
+      repository.setAuthenticatedUser(null);
+      return;
+    }
+
+    let active = true;
+    storage.setScope(userId);
+    repository.setAuthenticatedUser(userId);
+    Promise.all([repository.pull(), repository.loadLegacyLocal()])
+      .then(([remoteData, legacyData]) => {
+        if (!active) return;
+        if (remoteData) {
+          setAccountState({ status: "ready", userId, legacyData: null });
+        } else if (legacyData) {
+          setAccountState({ status: "import", userId, legacyData });
+        } else {
+          setAccountState({ status: "ready", userId, legacyData: null });
+        }
+      })
+      .catch((error) => {
+        if (active) setAccountState({ status: "error", userId, legacyData: null, error: error.message });
+      });
+    return () => { active = false; };
+  }, [session?.user?.id]);
+
+  const signOut = async () => {
+    setSignOutError("");
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) setSignOutError(error.message);
+    } catch (error) {
+      setSignOutError(error.message || "Impossibile uscire dall’account.");
+    }
+  };
+
+  if (!supabaseConfigured) return <FinanceApp />;
+  if (!authReady) {
+    return <div className="min-h-screen bg-[#0A0C12] flex items-center justify-center text-sm text-slate-400">Caricamento account…</div>;
+  }
+  if (authError) {
+    return <div role="alert" className="min-h-screen bg-[#0A0C12] p-8 text-rose-300">{authError}</div>;
+  }
+  if (passwordRecovery) {
+    return <AuthScreen initialMode="new-password" onPasswordUpdated={() => setPasswordRecovery(false)} />;
+  }
+  if (session && (accountState.userId !== session.user.id || ["loading", "checking"].includes(accountState.status))) {
+    return <div className="min-h-screen bg-[#0A0C12] flex items-center justify-center text-sm text-slate-400">Caricamento account…</div>;
+  }
+  if (!session) return <AuthScreen />;
+  if (accountState.status === "error") {
+    return <div role="alert" className="min-h-screen bg-[#0A0C12] p-8 text-rose-300">Impossibile caricare i dati dell’account: {accountState.error}</div>;
+  }
+  if (accountState.status === "import") {
+    return (
+      <>
+        <AccountSetup
+          email={session.user.email}
+          legacyData={accountState.legacyData}
+          onComplete={() => setAccountState({ status: "ready", userId: session.user.id, legacyData: null })}
+          onSignOut={signOut}
+        />
+        {signOutError && <p role="alert" className="fixed bottom-4 left-4 text-sm text-rose-300">{signOutError}</p>}
+      </>
+    );
+  }
+  return <FinanceApp user={session.user} onSignOut={signOut} signOutError={signOutError} />;
+}
+
+function FinanceApp({ user = null, onSignOut, signOutError }) {
   const [data, setData] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [page, setPage] = useState("dashboard");
@@ -239,6 +345,7 @@ export default function App() {
   const skipPush = useRef(true);
 
   const nowMk = monthKey(new Date());
+  const isAuthenticated = Boolean(user?.id);
   const [selMonth, setSelMonth] = useState(nowMk);
   const isCurrentMonth = selMonth === nowMk;
 
@@ -333,7 +440,7 @@ useEffect(() => {
   setGlobalLogoDevKey(data?.settings?.logoDevKey || "");
 }, [data?.settings?.logoDevKey]);
 
-  /* ---------- Caricamento: locale subito, poi pull dal foglio ---------- */
+  /* ---------- Caricamento: locale subito, poi sincronizzazione remota ---------- */
   useEffect(() => {
     (async () => {
       let cfg = DEFAULT_SYNC_CFG;
@@ -348,7 +455,7 @@ useEffect(() => {
 
       let d = await repository.loadLocal();
       if (!d) {
-        d = freshData(true);
+        d = freshData(!isAuthenticated);
         await repository.saveLocal(d);
       }
       d = normalize(d);
@@ -378,7 +485,7 @@ useEffect(() => {
             } catch {
               //ignore the exceptions
             }
-            notify("Foglio inizializzato con i tuoi dati");
+            notify(isAuthenticated ? "Account inizializzato" : "Foglio inizializzato con i tuoi dati");
           }
         } catch (e) {
           setSyncState("error");
@@ -392,7 +499,7 @@ useEffect(() => {
         }
       }
     })();
-  }, [normalize, notify]);
+  }, [normalize, notify, isAuthenticated]);
 
   /* ---------- Config sync ---------- */
   const saveSyncCfg = useCallback(async (cfg) => {
@@ -420,7 +527,7 @@ useEffect(() => {
           storage?.set(SYNC_CFG_KEY, JSON.stringify(next)).catch(() => {});
           return next;
         });
-        if (!silent) notify("Foglio aggiornato");
+        if (!silent) notify(isAuthenticated ? "Account aggiornato" : "Foglio aggiornato");
       } catch (e) {
         setSyncState("error");
         setPendingPush(true);
@@ -432,7 +539,7 @@ useEffect(() => {
         if (!silent) notify("Sincronizzazione non riuscita");
       }
     },
-    [notify]
+    [notify, isAuthenticated]
   );
 
   const pullNow = useCallback(async () => {
@@ -444,7 +551,7 @@ useEffect(() => {
     try {
       const remote = await repository.pull();
       if (!remote) {
-        notify("Il foglio è vuoto: invia prima i tuoi dati");
+        notify(isAuthenticated ? "Account vuoto: nessun dato remoto" : "Il foglio è vuoto: invia prima i tuoi dati");
         setSyncState("ok");
         return;
       }
@@ -457,7 +564,7 @@ useEffect(() => {
       setSyncState("ok");
       setSyncError(null);
       setPendingPush(false);
-      notify("Dati aggiornati dal foglio");
+      notify(isAuthenticated ? "Dati aggiornati dall’account" : "Dati aggiornati dal foglio");
     } catch (e) {
       setSyncState("error");
       setSyncError({
@@ -465,9 +572,9 @@ useEffect(() => {
         hint: e.hint || "",
         retriable: e.retriable !== false,
       });
-      notify("Lettura dal foglio non riuscita");
+      notify(isAuthenticated ? "Lettura account non riuscita" : "Lettura dal foglio non riuscita");
     }
-  }, [notify, normalize]);
+  }, [notify, normalize, isAuthenticated]);
 
   /* ---------- Autosave + backup rotativi ---------- */
   useEffect(() => {
@@ -1521,6 +1628,9 @@ useEffect(() => {
                   pushNow,
                   pullNow,
                   pendingPush,
+                  user,
+                  onSignOut,
+                  signOutError,
                 }}
               />
             )}
