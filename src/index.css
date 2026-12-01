@@ -4,6 +4,7 @@
 
 :root {
   --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .font-display { font-family: 'Sora', system-ui, sans-serif; font-weight: 600; letter-spacing: -0.02em; }
@@ -38,9 +39,18 @@
   .modal-sheet .modal-actions > .flex-1 { display: none; }
 }
 
+.modal-viewport {
+  background: linear-gradient(
+    to top,
+    rgba(16, 19, 28, 0.98) 0,
+    rgba(16, 19, 28, 0.98) var(--safe-area-bottom),
+    transparent var(--safe-area-bottom)
+  );
+}
+
 .modal-sheet .modal-actions { position: sticky; bottom: -1rem; z-index: 2; padding: .75rem 0 1rem;
   margin-bottom: -1rem; background: linear-gradient(to top, rgba(16,19,28,.98) 62%, rgba(16,19,28,0)); }
-.modal-sheet-content { padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px)); }
+.modal-sheet-content { padding-bottom: max(1rem, calc(env(safe-area-inset-bottom, 0px) + 1rem)); }
 
 .main-pad { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 7.5rem); }
 
