@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 export default function Modal({ open, onClose, title, children, wide }) {
   const titleId = useId();
   const [maxH, setMaxH] = useState(null);
-  const [viewport, setViewport] = useState({ top: 0, height: 0, bottomInset: 0 });
+  const [viewport, setViewport] = useState({ top: 0, height: 0 });
   const onCloseRef = useRef(onClose);
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
 
@@ -20,8 +20,8 @@ export default function Modal({ open, onClose, title, children, wide }) {
       const top = Math.max(0, Math.round(vv?.offsetTop || 0)) + (isMobile ? safeTop : 0);
       const bottomInset = isMobile ? safeBottom : 0;
       const height = Math.max(0, h - (isMobile ? safeTop : 0) + bottomInset);
-      setViewport({ top, height, bottomInset });
-      setMaxH(Math.max(120, height - bottomInset - (isMobile ? 8 : 24)));
+      setViewport({ top, height });
+      setMaxH(Math.max(120, height - (isMobile ? 8 : 24)));
     };
     misura();
     window.addEventListener("resize", misura);
@@ -97,7 +97,6 @@ export default function Modal({ open, onClose, title, children, wide }) {
         onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
         <div
           className="min-h-full flex items-end sm:items-center justify-center p-0 sm:p-3"
-          style={viewport.bottomInset ? { paddingBottom: `${viewport.bottomInset}px` } : undefined}
           onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
           <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
             className={`modal-sheet relative glass-strong w-full ${wide ? "sm:max-w-2xl" : "sm:max-w-md"} rounded-t-3xl sm:rounded-2xl flex flex-col outline-none`}
