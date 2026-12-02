@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 export default function Modal({ open, onClose, title, children, wide }) {
   const titleId = useId();
   const [maxH, setMaxH] = useState(null);
-  const [viewport, setViewport] = useState({ top: 0, height: 0 });
+  const [viewportTop, setViewportTop] = useState(0);
   const onCloseRef = useRef(onClose);
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
 
@@ -20,7 +20,7 @@ export default function Modal({ open, onClose, title, children, wide }) {
       const top = Math.max(0, Math.round(vv?.offsetTop || 0)) + (isMobile ? safeTop : 0);
       const bottomInset = isMobile ? safeBottom : 0;
       const height = Math.max(0, h - (isMobile ? safeTop : 0) + bottomInset);
-      setViewport({ top, height });
+      setViewportTop(top);
       setMaxH(Math.max(120, height - (isMobile ? 8 : 24)));
     };
     misura();
@@ -92,8 +92,8 @@ export default function Modal({ open, onClose, title, children, wide }) {
           La chiusura scatta solo se si preme davvero sull'area vuota attorno al popup: usare
           onClick generico chiuderebbe il popup anche cliccando elementi interni che spariscono
           subito dopo (per esempio un suggerimento in un elenco a discesa). */}
-      <div className="modal-viewport fixed inset-x-0 z-101 overflow-y-auto overscroll-contain"
-        style={viewport.height ? { top: `${viewport.top}px`, height: `${viewport.height}px` } : undefined}
+      <div className="modal-viewport fixed inset-x-0 bottom-0 z-101 overflow-y-auto overscroll-contain"
+        style={{ top: `${viewportTop}px` }}
         onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
         <div
           className="min-h-full flex items-end sm:items-center justify-center p-0 sm:p-3"
