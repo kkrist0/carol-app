@@ -121,7 +121,7 @@ export function AccountModal({ open, acc, onClose, update, notify, accountTypes 
   return (
     <Modal open={open} onClose={onClose} title={isEdit ? "Modifica conto" : "Nuovo conto"}>
       <div className="space-y-3">
-        <div><Label>Nome</Label><Input value={f.nome} onChange={(e) => set("nome", e.target.value)} placeholder="es. Conto Intesa" autoFocus /></div>
+        <div><Label>Nome</Label><Input required data-modal-invalid={String(!f.nome.trim())} value={f.nome} onChange={(e) => set("nome", e.target.value)} placeholder="es. Conto Intesa" /></div>
         <div className="grid grid-cols-2 gap-3">
           <div><Label>Tipo</Label><Select value={f.tipo} onChange={(e) => { set("tipo", e.target.value); if (!isEdit) set("icona", iconForType(e.target.value)); }}>{types.map((t) => <option key={t.tipo}>{t.tipo}</option>)}</Select></div>
           <div><Label>Saldo iniziale €</Label><Input type="number" inputMode="decimal" step="0.01" value={f.saldoIniziale} onChange={(e) => set("saldoIniziale", e.target.value)} placeholder="0,00" /></div>

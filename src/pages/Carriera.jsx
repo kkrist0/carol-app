@@ -1652,6 +1652,8 @@ function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify }) {
         type="number"
         inputMode="decimal"
         step="0.01"
+        required={k === "lordo"}
+        min={k === "lordo" ? "0" : undefined}
         placeholder="0,00"
         value={f[k]}
         onChange={(e) => set(k, e.target.value)}
@@ -1880,6 +1882,9 @@ function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera }) {
           <div>
             <Label>RAL</Label>
             <Input
+              required
+              min="0.01"
+              step="0.01"
               type="number"
               inputMode="decimal"
               placeholder="es. 34000"
@@ -2035,7 +2040,11 @@ function TfrModal({ open, voce, onClose, onSave }) {
             </Select>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div
+          className="grid grid-cols-2 gap-3"
+          data-modal-invalid={String(![f.maturato, f.rivalutazione, f.anticipo, f.liquidazione].some((value) => String(value).trim()))}
+          data-modal-message="Inserisci almeno un importo relativo al TFR."
+        >
           <div>
             <Label>Maturato</Label>
             <Input
@@ -2146,15 +2155,18 @@ function JobModal({ open, job, onClose, onSave }) {
           <div>
             <Label>Azienda</Label>
             <Input
+              required
+              data-modal-invalid={String(!f.azienda.trim())}
               value={f.azienda}
               onChange={(e) => set("azienda", e.target.value)}
               placeholder="es. Reply"
-              autoFocus
             />
           </div>
           <div>
             <Label>Ruolo</Label>
             <Input
+              required
+              data-modal-invalid={String(!f.ruolo.trim())}
               value={f.ruolo}
               onChange={(e) => set("ruolo", e.target.value)}
               placeholder="es. Full Stack Developer"
@@ -2336,11 +2348,11 @@ export function SalaryEventModal({ open, ev, jobs, onClose, onSave }) {
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div><Label>Data</Label><Input type="date" value={f.data} onChange={(e) => set("data", e.target.value)} /></div>
-          <div><Label>Importo lordo</Label><Input type="number" value={f.importo} onChange={(e) => set("importo", e.target.value)} placeholder="1500" /></div>
+          <div><Label>Data</Label><Input required type="date" value={f.data} onChange={(e) => set("data", e.target.value)} /></div>
+          <div><Label>Importo lordo</Label><Input required min="0.01" step="0.01" type="number" value={f.importo} onChange={(e) => set("importo", e.target.value)} placeholder="1500" /></div>
         </div>
         {f.tipo === "aumento" && (
-          <div style={{ animation: "fadeUp .25s both" }}><Label>Nuova RAL dopo l'aumento</Label><Input type="number" value={f.ralDopo} onChange={(e) => set("ralDopo", e.target.value)} placeholder="34000" /></div>
+          <div style={{ animation: "fadeUp .25s both" }}><Label>Nuova RAL dopo l'aumento</Label><Input required min="0.01" step="0.01" type="number" value={f.ralDopo} onChange={(e) => set("ralDopo", e.target.value)} placeholder="34000" /></div>
         )}
         {jobs.length > 1 && (
           <div><Label>Contratto</Label><Select value={f.jobId} onChange={(e) => set("jobId", e.target.value)}>{jobs.map((j) => <option key={j.id} value={j.id}>{j.azienda} · {j.ruolo}</option>)}</Select></div>

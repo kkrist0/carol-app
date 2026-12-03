@@ -1,46 +1,175 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useBottomSheetDrag } from "../hooks/useBottomSheetDrag";
 
-export default function Modal({ open, onClose, title, children, wide }) {
+const CONTROL_SELECTOR = "input, select, textarea";
+const DEFAULT_VALIDATION_MESSAGE = "Completa i campi obbligatori e correggi i valori evidenziati.";
+
+function focusWithoutScroll(element) {
+  if (!element?.focus) return;
+  try {
+    element.focus({ preventScroll: true });
+  } catch {
+    element.focus();
+  }
+}
+
+export default function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  wide,
+  sheetClassName = "",
+  contentClassName = "",
+  ariaLabel,
+}) {
   const titleId = useId();
-  const [maxH, setMaxH] = useState(null);
-  const [viewportTop, setViewportTop] = useState(0);
-  const onCloseRef = useRef(onClose);
-  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
-
-  useEffect(() => {
-    if (!open) return;
-    const misura = () => {
-      const vv = window.visualViewport;
-      const h = Math.round(vv?.height || window.innerHeight || 600);
-      const rootStyle = getComputedStyle(document.documentElement);
-      const safeTop = parseFloat(rootStyle.getPropertyValue("--safe-area-top")) || 0;
-      const safeBottom = parseFloat(rootStyle.getPropertyValue("--safe-area-bottom")) || 0;
-      const isMobile = window.innerWidth < 640;
-      const top = Math.max(0, Math.round(vv?.offsetTop || 0)) + (isMobile ? safeTop : 0);
-      const bottomInset = isMobile ? safeBottom : 0;
-      const height = Math.max(0, h - (isMobile ? safeTop : 0) + bottomInset);
-      setViewportTop(top);
-      setMaxH(Math.max(120, height - (isMobile ? 8 : 24)));
-    };
-    misura();
-    window.addEventListener("resize", misura);
-    window.addEventListener("orientationchange", misura);
-    window.visualViewport?.addEventListener("resize", misura);
-    window.visualViewport?.addEventListener("scroll", misura);
-    return () => {
-      window.removeEventListener("resize", misura);
-      window.removeEventListener("orientationchange", misura);
-      window.visualViewport?.removeEventListener("resize", misura);
-      window.visualViewport?.removeEventListener("scroll", misura);
-    };
-  }, [open]);
-
   const panelRef = useRef(null);
+  const contentRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const activeFieldRef = useRef(null);
+  const [validation, setValidation] = useState({ open: false, message: "" });
+  const validationMessage = validation.open === open ? validation.message : "";
+
   useEffect(() => {
-    if (!open) return;
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  const revealInSheet = useCallback((element) => {
+    const content = contentRef.current;
+    if (!content || !element || !content.contains(element)) return;
+
+    const elementRect = element.getBoundingClientRect();
+    const contentRect = content.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const visibleTop = Math.max(contentRect.top, viewport?.offsetTop || 0) + 12;
+    const visibleBottom = Math.min(
+      contentRect.bottom,
+      viewport ? viewport.offsetTop + viewport.height : window.innerHeight,
+    ) - 16;
+
+    if (elementRect.bottom > visibleBottom) {
+      content.scrollTop += elementRect.bottom - visibleBottom;
+    } else if (elementRect.top < visibleTop) {
+      content.scrollTop -= visibleTop - elementRect.top;
+    }
+  }, []);
+
+  const findInvalidElement = () => {
+    const panel = panelRef.current;
+    if (!panel) return null;
+
+    const invalidControl = [...panel.querySelectorAll(CONTROL_SELECTOR)].find(
+      (control) => {
+        const hasValidationRule = control.required
+          || ["min", "max", "step", "pattern"].some((attribute) => control.hasAttribute(attribute))
+          || ["email", "url"].includes(control.type)
+          || control.validity?.customError;
+        return hasValidationRule
+          && control.willValidate
+          && !control.disabled
+          && control.getClientRects().length > 0
+          && !control.checkValidity();
+      },
+    );
+    if (invalidControl) return invalidControl;
+
+    return [...panel.querySelectorAll('[data-modal-invalid="true"]')].find(
+      (element) => element.getClientRects().length > 0,
+    ) || null;
+  };
+
+  const showValidationError = (element) => {
+    if (!element) return;
+
+    const control = element.matches?.(CONTROL_SELECTOR)
+      ? element
+      : element.querySelector?.(CONTROL_SELECTOR);
+    const message = element.dataset?.modalMessage
+      || control?.dataset?.modalMessage
+      || DEFAULT_VALIDATION_MESSAGE;
+
+    control?.setAttribute("aria-invalid", "true");
+    if (element.matches?.('[data-modal-invalid="true"]')) {
+      element.setAttribute("aria-invalid", "true");
+    }
+    setValidation({ open: true, message });
+
+    if (control) {
+      window.setTimeout(() => {
+        if (!control.isConnected) return;
+        focusWithoutScroll(control);
+        revealInSheet(control);
+      }, 0);
+    }
+  };
+
+  const clearValidationError = () => {
+    if (!validationMessage) return;
+    panelRef.current?.querySelectorAll('[aria-invalid="true"]').forEach((element) => {
+      element.removeAttribute("aria-invalid");
+    });
+    setValidation({ open: true, message: "" });
+  };
+
+  const closeModal = useCallback(() => {
+    setValidation({ open: false, message: "" });
+    panelRef.current?.querySelectorAll('[aria-invalid="true"]').forEach((element) => {
+      element.removeAttribute("aria-invalid");
+    });
+    onCloseRef.current?.();
+  }, []);
+  const dragHandleProps = useBottomSheetDrag(panelRef, closeModal);
+
+  const handleActionCapture = (event) => {
+    const button = event.target.closest?.("button");
+    if (!button) return;
+    if (button.disabled) return;
+
+    const isPrimaryAction = button.classList.contains("btn-shine")
+      || button.hasAttribute("data-modal-submit")
+      || Boolean(button.form && button.type === "submit");
+    if (!isPrimaryAction) {
+      clearValidationError();
+      return;
+    }
+
+    const invalidElement = findInvalidElement();
+    if (!invalidElement) {
+      clearValidationError();
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    showValidationError(invalidElement);
+  };
+
+  const handleSubmitCapture = (event) => {
+    const invalidElement = findInvalidElement();
+    if (!invalidElement) {
+      clearValidationError();
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    showValidationError(invalidElement);
+  };
+
+  const handleInvalidCapture = (event) => {
+    event.preventDefault();
+    showValidationError(event.target);
+  };
+
+  useEffect(() => {
+    if (!open) return undefined;
+
     const body = document.body;
-    const previousStyles = {
+    const root = document.documentElement;
+    const scrollY = window.scrollY;
+    const previousBodyStyles = {
       overflow: body.style.overflow,
       position: body.style.position,
       top: body.style.top,
@@ -48,71 +177,168 @@ export default function Modal({ open, onClose, title, children, wide }) {
       right: body.style.right,
       width: body.style.width,
     };
-    const scrollY = window.scrollY;
-    const attivoPrima = document.activeElement;
+    const previousRootOverflow = root.style.overflow;
+    const previousFocus = document.activeElement;
+    const panel = panelRef.current;
+    const isMobile = window.matchMedia("(max-width: 639px)").matches;
+
     body.style.overflow = "hidden";
     body.style.position = "fixed";
     body.style.top = `-${scrollY}px`;
     body.style.left = "0";
     body.style.right = "0";
     body.style.width = "100%";
-    const focusabili = () => [...(panelRef.current?.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])') || [])].filter((el) => el.offsetParent !== null || el.getClientRects().length);
-    const t = setTimeout(() => {
-      const el = focusabili();
-      const explicitFocus = panelRef.current?.querySelector("[autofocus]");
-      const isMobile = window.matchMedia("(max-width: 639px)").matches;
-      (explicitFocus || (!isMobile && el.find((x) => /^(INPUT|TEXTAREA)$/.test(x.tagName))) || panelRef.current)?.focus?.();
-    }, 60);
-    const onKey = (e) => {
-      if (e.key === "Escape") { onCloseRef.current?.(); return; }
-      if (e.key !== "Tab") return;
-      const el = focusabili();
-      if (!el.length) return;
-      const primo = el[0], ultimo = el[el.length - 1];
-      if (e.shiftKey && document.activeElement === primo) { e.preventDefault(); ultimo.focus(); }
-      else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primo.focus(); }
+    root.style.overflow = "hidden";
+
+    const focusables = () => [...(panel?.querySelectorAll(
+      'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
+    ) || [])].filter((element) => element.getClientRects().length > 0);
+
+    const focusTimer = window.setTimeout(() => {
+      if (!panel) return;
+      const explicitFocus = panel.querySelector("[autofocus]");
+      const firstTextField = focusables().find((element) => /^(INPUT|TEXTAREA)$/.test(element.tagName));
+
+      if (isMobile) {
+        const autoFocusedElement = panel.contains(document.activeElement)
+          ? document.activeElement
+          : null;
+        if (autoFocusedElement?.matches(CONTROL_SELECTOR)) autoFocusedElement.blur();
+        focusWithoutScroll(panel);
+      } else {
+        focusWithoutScroll(explicitFocus || firstTextField || panel);
+      }
+    }, 50);
+
+    const handleFocusIn = (event) => {
+      if (!panel?.contains(event.target) || !event.target.matches?.(CONTROL_SELECTOR)) return;
+      activeFieldRef.current = event.target;
+      if (isMobile) {
+        window.setTimeout(() => revealInSheet(event.target), 120);
+      }
     };
-    document.addEventListener("keydown", onKey);
+
+    const handleFocusOut = (event) => {
+      if (event.target === activeFieldRef.current) activeFieldRef.current = null;
+    };
+
+    let viewportFrame = 0;
+    const handleVisualViewportChange = () => {
+      const activeField = activeFieldRef.current;
+      if (!isMobile || !activeField || !panel?.contains(activeField)) return;
+      window.cancelAnimationFrame(viewportFrame);
+      viewportFrame = window.requestAnimationFrame(() => revealInSheet(activeField));
+    };
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        closeModal();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const elements = focusables();
+      if (!elements.length) return;
+      const first = elements[0];
+      const last = elements[elements.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    panel?.addEventListener("focusin", handleFocusIn);
+    panel?.addEventListener("focusout", handleFocusOut);
+    document.addEventListener("keydown", handleKeyDown);
+    window.visualViewport?.addEventListener("resize", handleVisualViewportChange);
+    window.visualViewport?.addEventListener("scroll", handleVisualViewportChange);
+
     return () => {
-      clearTimeout(t);
-      Object.entries(previousStyles).forEach(([key, value]) => { body.style[key] = value; });
-      window.scrollTo(0, scrollY);
-      document.removeEventListener("keydown", onKey);
-      attivoPrima?.focus?.();
+      window.clearTimeout(focusTimer);
+      window.cancelAnimationFrame(viewportFrame);
+      panel?.removeEventListener("focusin", handleFocusIn);
+      panel?.removeEventListener("focusout", handleFocusOut);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.visualViewport?.removeEventListener("resize", handleVisualViewportChange);
+      window.visualViewport?.removeEventListener("scroll", handleVisualViewportChange);
+      Object.entries(previousBodyStyles).forEach(([key, value]) => {
+        body.style[key] = value;
+      });
+      root.style.overflow = previousRootOverflow;
+      window.requestAnimationFrame(() => {
+        window.scrollTo(0, scrollY);
+        if (previousFocus?.isConnected) focusWithoutScroll(previousFocus);
+      });
     };
-  }, [open]);
+  }, [open, closeModal, revealInSheet]);
 
   if (!open) return null;
- 
+
   return createPortal(
     <>
-      {/* velo sempre a tutto schermo, indipendente dallo scroll del contenuto */}
-      <div className="fixed inset-0 z-100 bg-black/65 backdrop-blur-sm" style={{ animation: "fadeIn .2s both" }} onClick={onClose} />
-      {/* wrapper scrollabile: se anche il contenuto fosse più alto, si scorre invece di tagliarsi.
-          La chiusura scatta solo se si preme davvero sull'area vuota attorno al popup: usare
-          onClick generico chiuderebbe il popup anche cliccando elementi interni che spariscono
-          subito dopo (per esempio un suggerimento in un elenco a discesa). */}
-      <div className="modal-viewport fixed inset-x-0 bottom-0 z-101 overflow-y-auto overscroll-contain"
-        style={{ top: `${viewportTop}px` }}
-        onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
+      <div
+        className="fixed inset-0 z-100 bg-black/65 backdrop-blur-sm"
+        style={{ animation: "fadeIn .2s both" }}
+        aria-hidden="true"
+      />
+      <div
+        className="modal-viewport fixed inset-0 z-101 flex items-end justify-center sm:items-center sm:p-3"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) closeModal();
+        }}
+        role="presentation"
+      >
         <div
-          className="min-h-full flex items-end sm:items-center justify-center p-0 sm:p-3"
-          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
-          <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-            className={`modal-sheet relative glass-strong w-full ${wide ? "sm:max-w-2xl" : "sm:max-w-md"} rounded-t-3xl sm:rounded-2xl flex flex-col outline-none`}
-            style={{ animation: "sheetIn .32s cubic-bezier(.22,1,.36,1) both", maxHeight: maxH ? `${maxH}px` : "88vh" }}>
-            <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0"><span className="w-10 h-1 rounded-full bg-white/20" /></div>
-            <div className="flex items-center justify-between gap-3 px-5 sm:px-6 pt-3 sm:pt-5 pb-3 shrink-0 border-b border-white/6">
-              <h3 id={titleId} className="font-display text-base sm:text-lg text-white truncate">{title}</h3>
-              <button onClick={onClose} aria-label="Chiudi" className="modal-close-button w-11 h-11 shrink-0 rounded-full bg-white/5 hover:bg-white/10 text-slate-300 transition-all hover:rotate-90">✕</button>
-            </div>
-            <div className="modal-sheet-content px-5 sm:px-6 py-4 sm:py-5 overflow-y-auto overscroll-contain flex-1 min-h-0" style={{ WebkitOverflowScrolling: "touch" }}>
-              {children}
-            </div>
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={title ? titleId : undefined}
+          aria-label={ariaLabel || (!title ? "Finestra di dialogo" : undefined)}
+          tabIndex={-1}
+          className={`modal-sheet relative glass-strong w-full ${wide ? "sm:max-w-2xl" : "sm:max-w-md"} rounded-t-3xl sm:rounded-2xl flex flex-col outline-none ${sheetClassName}`}
+          style={{ animation: "sheetIn .32s cubic-bezier(.22,1,.36,1) both" }}
+          onClickCapture={handleActionCapture}
+          onSubmitCapture={handleSubmitCapture}
+          onInvalidCapture={handleInvalidCapture}
+          onChangeCapture={clearValidationError}
+          onInputCapture={clearValidationError}
+        >
+          <button
+            type="button"
+            className="modal-drag-handle sm:hidden pt-2.5 pb-1 flex justify-center shrink-0"
+            aria-label="Trascina verso il basso per chiudere"
+            {...dragHandleProps}
+          >
+            <span className="w-10 h-1 rounded-full bg-white/25" aria-hidden="true" />
+          </button>
+          <div className="flex items-center justify-between gap-3 px-5 sm:px-6 pt-3 sm:pt-5 pb-3 shrink-0 border-b border-white/6">
+            <h3 id={titleId} className="font-display text-base sm:text-lg text-white truncate">{title}</h3>
+            <button
+              type="button"
+              onClick={closeModal}
+              aria-label="Chiudi"
+              className="modal-close-button w-11 h-11 shrink-0 rounded-full bg-white/5 hover:bg-white/10 text-slate-300 transition-all hover:rotate-90"
+            >
+              ✕
+            </button>
+          </div>
+          <div
+            ref={contentRef}
+            className={`modal-sheet-content px-5 sm:px-6 py-4 sm:py-5 overflow-y-auto overscroll-contain flex-1 min-h-0 ${contentClassName}`}
+            style={{ WebkitOverflowScrolling: "touch" }}
+          >
+            {validationMessage && (
+              <p className="modal-validation-message mb-4 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-2.5 text-sm text-rose-200" role="alert" aria-live="assertive">
+                {validationMessage}
+              </p>
+            )}
+            {children}
           </div>
         </div>
       </div>
     </>,
-    document.body
+    document.body,
   );
 }

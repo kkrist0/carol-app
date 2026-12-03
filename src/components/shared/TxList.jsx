@@ -2,14 +2,11 @@ import { TxRow } from "./TxRow";
 import { fmtDate } from "../../utils/helpers";
 
 export function TxList({ txs, catById, accById, onEdit, onDelete, compact }) {
-  let previousDate = null;
-
   return (
     <div>
       {txs.map((t, i) => {
         const date = fmtDate(t.data);
-        const showDate = date !== previousDate;
-        previousDate = date;
+        const showDate = i === 0 || date !== fmtDate(txs[i - 1].data);
 
         return (
           <div key={t.id}>

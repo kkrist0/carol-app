@@ -1588,7 +1588,7 @@ export function TripExpenseModal({ open, exp, trip, accounts, onClose, onSave, o
         {/* DESCRIZIONE (In cima, come nel TxModal) */}
         <div>
           <Label>Descrizione</Label>
-          <Input placeholder="es. Cena al ristorante sul porto" value={f.descrizione} onChange={(e) => set("descrizione", e.target.value)} autoFocus />
+          <Input placeholder="es. Cena al ristorante sul porto" value={f.descrizione} onChange={(e) => set("descrizione", e.target.value)} />
         </div>
 
         {/* IMPORTO E DATA AFFIANCATI */}
@@ -1599,6 +1599,8 @@ export function TripExpenseModal({ open, exp, trip, accounts, onClose, onSave, o
               type="number" 
               inputMode="decimal" 
               step="0.01" 
+              min="0.01"
+              required
               placeholder="0,00" 
               value={f.importo} 
               onChange={(e) => set("importo", e.target.value)} 
@@ -1609,6 +1611,7 @@ export function TripExpenseModal({ open, exp, trip, accounts, onClose, onSave, o
             <Label>Data</Label>
             <Input 
               type="date" 
+              required
               value={f.data} 
               min={trip.partenza} 
               max={trip.ritorno} 
@@ -1622,7 +1625,7 @@ export function TripExpenseModal({ open, exp, trip, accounts, onClose, onSave, o
         <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0">
             <Label>Conto</Label>
-            <Select value={f.conto} onChange={(e) => set("conto", e.target.value)}>
+            <Select required={Boolean(trip.syncFinanza)} value={f.conto} onChange={(e) => set("conto", e.target.value)}>
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.icona} {a.nome}</option>)}
             </Select>
           </div>
@@ -1737,13 +1740,14 @@ function TripModal({ open, trip, onClose, onSave }) {
   return (
     <Modal open={open} onClose={onClose} title={f.id ? "Modifica viaggio" : "Nuovo viaggio"} wide>
       <div className="space-y-3">
-        <div><Label>Nome del viaggio</Label><Input value={f.nome} onChange={(e) => set("nome", e.target.value)} placeholder="es. Estate in Grecia" autoFocus /></div>
+        <div><Label>Nome del viaggio</Label><Input required data-modal-invalid={String(!f.nome.trim())} value={f.nome} onChange={(e) => set("nome", e.target.value)} placeholder="es. Estate in Grecia" /></div>
 
         <div ref={boxRef} className="relative">
           <Label>Destinazione (le coordinate sono automatiche)</Label>
           <div className="relative">
-            <Input value={cityQ} onChange={(e) => { setCityQ(e.target.value); setCityOpen(true); }}
-              onFocus={(e) => { setCityOpen(true); setTimeout(() => e.target.scrollIntoView({ block: "center", behavior: "smooth" }), 320); }}
+            <Input required data-modal-invalid={String(!f.paese)} data-modal-message="Seleziona una destinazione dall'elenco dei risultati."
+              value={cityQ} onChange={(e) => { setCityQ(e.target.value); setCityOpen(true); }}
+              onFocus={() => { setCityOpen(true); }}
               placeholder="Cerca un luogo… es. Positano, Monte Bianco" />
             {searching && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><Spinner /></span>}
           </div>
@@ -1766,8 +1770,8 @@ function TripModal({ open, trip, onClose, onSave }) {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <div className="col-span-2 sm:col-span-1"><Label>Partenza</Label><Input type="date" value={f.partenza} onChange={(e) => { set("partenza", e.target.value); if (e.target.value > f.ritorno) set("ritorno", e.target.value); }} /></div>
-          <div className="col-span-2 sm:col-span-1"><Label>Ritorno</Label><Input type="date" value={f.ritorno} min={f.partenza} onChange={(e) => set("ritorno", e.target.value)} /></div>
+          <div className="col-span-2 sm:col-span-1"><Label>Partenza</Label><Input required type="date" value={f.partenza} onChange={(e) => { set("partenza", e.target.value); if (e.target.value > f.ritorno) set("ritorno", e.target.value); }} /></div>
+          <div className="col-span-2 sm:col-span-1"><Label>Ritorno</Label><Input required type="date" value={f.ritorno} min={f.partenza} onChange={(e) => set("ritorno", e.target.value)} /></div>
           <div className="col-span-2 sm:col-span-1"><Label>Persone</Label><Input type="number" inputMode="numeric" min="1" value={f.persone} onChange={(e) => set("persone", Number(e.target.value) || 1)} /></div>
         </div>
         {gg > 0 && <p className="text-[11px] text-slate-500 -mt-1">{gg} {gg === 1 ? "giorno" : "giorni"} di viaggio</p>}
@@ -2018,10 +2022,10 @@ useEffect(() => {
       <Modal open={!!wishEdit} onClose={() => { setWishEdit(null); setF(null); }} title={f?.id ? "Modifica luogo" : "Nuovo luogo da visitare"}>
         {f && (
           <div className="space-y-3">
-            <div><Label>Nome</Label><Input value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} placeholder="es. C.A.R.O.L. boreale in Lapponia" autoFocus /></div>
+            <div><Label>Nome</Label><Input required data-modal-invalid={String(!f.nome.trim())} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} placeholder="es. C.A.R.O.L. boreale in Lapponia" /></div>
             <div className="relative">
               <Label>Destinazione</Label>
-              <Input value={cityQ} onChange={(e) => setCityQ(e.target.value)} placeholder="Cerca una città…" />
+              <Input required data-modal-invalid={String(!f.paese)} data-modal-message="Seleziona una destinazione dall'elenco dei risultati." value={cityQ} onChange={(e) => setCityQ(e.target.value)} placeholder="Cerca una città…" />
               {matches.length > 0 && cityQ !== f.citta && (
                 <div className="theme-popover absolute z-30 mt-1 w-full rounded-xl overflow-hidden border border-white/15" style={{ background: "rgba(14,17,26,.97)" }}>
                   {matches.map((p, i) => (

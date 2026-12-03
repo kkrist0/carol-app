@@ -31,8 +31,8 @@ export function StyleTag() {
       @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
       @keyframes pageIn { from { opacity: 0; transform: translateY(10px) scale(.995); } to { opacity: 1; transform: none; } }
       @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-      @keyframes sheetIn { from { opacity: 0; transform: translateY(24px) scale(.99); } to { opacity: 1; transform: none; } }
-      @media (min-width: 640px) { @keyframes sheetIn { from { opacity: 0; transform: scale(.96) translateY(8px); } to { opacity: 1; transform: none; } } }
+      @keyframes sheetIn { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: translateY(0); } }
+      @media (min-width: 640px) { @keyframes sheetIn { from { opacity: 0; transform: scale(.96) translateY(8px); } to { opacity: 1; transform: translateY(0) scale(1); } } }
       /* i pulsanti restano sempre a portata, anche a modale scorrevole */
       @media (max-width: 639px) {
         .modal-sheet { background: rgba(16,19,28,.98); border-color: rgba(255,255,255,.12); box-shadow: 0 -12px 40px rgba(0,0,0,.32); }
@@ -49,6 +49,9 @@ export function StyleTag() {
       .modal-sheet .modal-actions { position: sticky; bottom: -1rem; z-index: 2; padding: .75rem 0 1rem;
         margin-bottom: -1rem; background: linear-gradient(to top, rgba(16,19,28,.98) 62%, rgba(16,19,28,0)); }
       .modal-sheet-content { padding-bottom: max(1rem, calc(var(--safe-area-bottom, 0px) + 1rem)); }
+      .modal-drag-handle { min-height: 24px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
+      .modal-validation-message { position: sticky; top: -1rem; z-index: 4; flex: 0 0 auto; }
+      .modal-sheet :is(input, select, textarea)[aria-invalid="true"] { border-color: rgba(251,113,133,.75) !important; box-shadow: 0 0 0 2px rgba(251,113,133,.15); }
       /* spazio sotto: la barra di navigazione mobile non deve coprire i contenuti */
       .main-pad { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 7.5rem); }
       @media (min-width: 768px) { .main-pad { padding-bottom: 2rem; } .fab-bottom { bottom: 2rem !important; } }

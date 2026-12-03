@@ -124,7 +124,7 @@ export function TxModal({ open, tx, onClose, onSave, data, onDelete }) {
         {/* DESCRIZIONE */}
         <div>
           <Label>Descrizione</Label>
-          <Input placeholder="Descrizione spesa…" value={form.note} onChange={(e) => set("note", e.target.value)} autoFocus />
+          <Input placeholder="Descrizione spesa…" value={form.note} onChange={(e) => set("note", e.target.value)} />
         </div>
         
         {/* IMPORTO E DATA */}
@@ -135,6 +135,8 @@ export function TxModal({ open, tx, onClose, onSave, data, onDelete }) {
               type="number" 
               inputMode="decimal" 
               step="0.01" 
+              min="0.01"
+              required
               placeholder="0,00" 
               value={form.importo} 
               onChange={(e) => set("importo", e.target.value)}
@@ -145,6 +147,7 @@ export function TxModal({ open, tx, onClose, onSave, data, onDelete }) {
             <Label>Data</Label>
             <Input 
               type="date" 
+              required
               value={form.data} 
               onChange={(e) => set("data", e.target.value)} 
               style={{ width: "100%", minWidth: 0, paddingLeft: "8px", paddingRight: "8px" }} 
@@ -159,6 +162,7 @@ export function TxModal({ open, tx, onClose, onSave, data, onDelete }) {
               <div className="min-w-0">
                 <Label>Dal conto</Label>
                 <Select 
+                  required
                   value={form.conto} 
                   onChange={(e) => {
                     const nuovoConto = e.target.value;
@@ -184,6 +188,9 @@ export function TxModal({ open, tx, onClose, onSave, data, onDelete }) {
               <div className="min-w-0">
                 <Label>Al conto</Label>
                 <Select 
+                  required
+                  data-modal-invalid={String(form.conto === form.contoDest)}
+                  data-modal-message="Scegli conti diversi per origine e destinazione."
                   value={form.contoDest} 
                   onChange={(e) => {
                     const nuovoContoDest = e.target.value;
@@ -199,7 +206,7 @@ export function TxModal({ open, tx, onClose, onSave, data, onDelete }) {
           <>
             {/* CONTO E METODO AFFIANCATI */}
             <div className="grid grid-cols-2 gap-3">
-              <div className="min-w-0"><Label>Conto</Label><Select value={form.conto} onChange={(e) => set("conto", e.target.value)}>{data.accounts.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select></div>
+              <div className="min-w-0"><Label>Conto</Label><Select required value={form.conto} onChange={(e) => set("conto", e.target.value)}>{data.accounts.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select></div>
               <div className="min-w-0">
                 <Label>Metodo</Label>
                 <Select value={form.metodo} onChange={(e) => set("metodo", e.target.value)}>
@@ -212,6 +219,8 @@ export function TxModal({ open, tx, onClose, onSave, data, onDelete }) {
             <div>
               <Label>Categoria</Label>
               <Select 
+                required
+                data-modal-invalid={String(!isTr && !form.categoria)}
                 value={form.categoria} 
                 onChange={(e) => {
                   const id = e.target.value;

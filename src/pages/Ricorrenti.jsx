@@ -269,7 +269,7 @@ function RecurringModal({ entry, categories, accounts, existingCompanies, onClos
   return (
     <Modal open onClose={onClose} title={entry.id ? "Modifica pagamento ricorrente" : "Nuovo pagamento ricorrente"}>
       <form onSubmit={save} className="space-y-3">
-        <div><Label>Nome</Label><Input required autoFocus value={form.nome} onChange={(event) => set("nome", event.target.value)} placeholder="Es. Abbonamento palestra" /></div>
+        <div><Label>Nome</Label><Input required data-modal-invalid={String(!form.nome.trim())} value={form.nome} onChange={(event) => set("nome", event.target.value)} placeholder="Es. Abbonamento palestra" /></div>
         <div className="grid grid-cols-2 gap-3">
           <div><Label>Importo €</Label><Input required type="number" min="0.01" step="0.01" value={form.importo} onChange={(event) => set("importo", event.target.value)} /></div>
           <div><Label>Frequenza</Label><Select value={form.frequenza} onChange={(event) => set("frequenza", event.target.value)}>{FREQUENCIES.map((frequency) => <option key={frequency.value} value={frequency.value}>{frequency.label}</option>)}</Select></div>

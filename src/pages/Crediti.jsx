@@ -485,14 +485,14 @@ function CreditModal({ entry, expenses, accounts, onClose, onSave }) {
             {!entry.id && amountMode === "equal" && (
               <div className="mt-3">
                 <Label>Importo totale €</Label>
-                <Input required type="number" min={(people.length / 100).toFixed(2)} step="0.01" value={totalAmount} onChange={(event) => setTotalAmount(event.target.value)} />
+                <Input required data-modal-invalid={String(splitIsInvalid)} type="number" min={(people.length / 100).toFixed(2)} step="0.01" value={totalAmount} onChange={(event) => setTotalAmount(event.target.value)} />
                 <p className="text-[11px] text-slate-500 mt-1">Le quote automatiche si dividono equamente il residuo; gli eventuali centesimi residui vengono distribuiti per mantenere il totale esatto.</p>
               </div>
             )}
             {people.map((person, index) => (
               <div key={index} className="mt-2 rounded-xl border border-white/10 bg-white/[0.025] p-3">
                 <div className="grid grid-cols-2 gap-3">
-                  <div><Label>Persona</Label><Input required autoFocus={index === 0} value={person.persona} onChange={(event) => setPerson(index, "persona", event.target.value)} placeholder="Es. Marco" /></div>
+                  <div><Label>Persona</Label><Input required data-modal-invalid={String(!person.persona.trim())} value={person.persona} onChange={(event) => setPerson(index, "persona", event.target.value)} placeholder="Es. Marco" /></div>
                   {entry.id || amountMode === "individual" ? (
                     <div><Label>Importo €</Label><Input required type="number" min="0.01" step="0.01" value={person.importo} onChange={(event) => setPerson(index, "importo", event.target.value)} /></div>
                   ) : (
@@ -577,7 +577,7 @@ function CreditModal({ entry, expenses, accounts, onClose, onSave }) {
         <div><Label>Note (facoltative)</Label><Input value={form.note} onChange={(event) => set("note", event.target.value)} /></div>
         <div className="flex justify-end gap-2 pt-2">
           <BtnGhost type="button" onClick={onClose}>Annulla</BtnGhost>
-          <BtnPrimary type="submit" disabled={splitIsInvalid} className={splitIsInvalid ? "disabled:opacity-40 disabled:cursor-not-allowed" : ""}>Salva</BtnPrimary>
+          <BtnPrimary type="submit" aria-disabled={splitIsInvalid} className={splitIsInvalid ? "opacity-40 cursor-not-allowed" : ""}>Salva</BtnPrimary>
         </div>
       </form>
     </Modal>
