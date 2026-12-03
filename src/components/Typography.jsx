@@ -48,7 +48,7 @@ export function StyleTag() {
       }
       .modal-sheet .modal-actions { position: sticky; bottom: -1rem; z-index: 2; padding: .75rem 0 1rem;
         margin-bottom: -1rem; background: linear-gradient(to top, rgba(16,19,28,.98) 62%, rgba(16,19,28,0)); }
-      .modal-sheet-content { padding-bottom: max(1rem, calc(var(--safe-area-bottom, 0px) + 1rem)); }
+      .modal-sheet-content { padding-bottom: 1rem; }
       .modal-drag-handle { min-height: 24px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
       .modal-validation-message { position: sticky; top: -1rem; z-index: 4; flex: 0 0 auto; background: rgba(16,19,28,.96); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 8px 24px rgba(0,0,0,.28); }
       .modal-sheet :is(input, select, textarea)[aria-invalid="true"] { border-color: rgba(251,113,133,.75) !important; box-shadow: 0 0 0 2px rgba(251,113,133,.15); }
