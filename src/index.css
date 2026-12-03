@@ -20,10 +20,10 @@
 @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes pageIn { from { opacity: 0; transform: translateY(10px) scale(.995); } to { opacity: 1; transform: none; } }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes sheetIn { from { opacity: 0; transform: translateY(24px) scale(.99); } to { opacity: 1; transform: none; } }
+@keyframes sheetIn { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: translateY(0); } }
 
 @media (min-width: 640px) { 
-  @keyframes sheetIn { from { opacity: 0; transform: scale(.96) translateY(8px); } to { opacity: 1; transform: none; } } 
+  @keyframes sheetIn { from { opacity: 0; transform: scale(.96) translateY(8px); } to { opacity: 1; transform: translateY(0) scale(1); } }
 }
 
 @media (max-width: 639px) {
@@ -40,12 +40,57 @@
 }
 
 .modal-viewport {
-  background: linear-gradient(
-    to top,
-    rgba(16, 19, 28, 0.98) 0,
-    rgba(16, 19, 28, 0.98) var(--safe-area-bottom),
-    transparent var(--safe-area-bottom)
-  );
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-sheet {
+  max-height: calc(100vh - var(--safe-area-top, 0px));
+  max-height: calc(100svh - var(--safe-area-top, 0px));
+  transition: transform 180ms cubic-bezier(.22, 1, .36, 1);
+}
+
+@media (min-width: 640px) {
+  .modal-sheet {
+    max-height: min(88vh, calc(100vh - 2rem));
+    max-height: min(88svh, calc(100svh - 2rem));
+  }
+}
+
+.modal-drag-handle {
+  min-height: 24px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: grab;
+}
+
+.modal-validation-message {
+  position: sticky;
+  top: -1rem;
+  z-index: 4;
+  flex: 0 0 auto;
+}
+
+.modal-sheet :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: rgba(251, 113, 133, .75) !important;
+  box-shadow: 0 0 0 2px rgba(251, 113, 133, .15);
+}
+
+.command-palette-content {
+  overflow: hidden !important;
+  padding: 0 0 max(.75rem, env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.command-palette-body {
+  height: min(74svh, 680px);
+}
+
+@media (max-width: 639px) {
+  .command-palette-body {
+    height: min(70svh, 600px);
+  }
 }
 
 .modal-sheet .modal-actions { position: sticky; bottom: -1rem; z-index: 2; padding: .75rem 0 1rem;

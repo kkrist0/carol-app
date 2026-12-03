@@ -48,7 +48,7 @@ export default function ImportDriveModal({ anno, payslips, onClose, onImporta })
       {passo === "cartella" ? (
         <div className="space-y-3">
           <p className="text-xs text-slate-400">Incolla il collegamento della cartella di Drive che contiene i cedolini. L'app riconosce il mese dal nome del file, per esempio <code className="text-indigo-300">Cedolino_Luglio_2026.pdf</code> o <code className="text-indigo-300">BustaPaga_07_2026.pdf</code>.</p>
-          <div><Label>Cartella di Drive</Label><Input placeholder="https://drive.google.com/drive/folders/… oppure l'identificativo" value={idCartella} onChange={(e) => setIdCartella(e.target.value)} autoFocus /></div>
+          <div><Label>Cartella di Drive</Label><Input required data-modal-invalid={String(!idCartella.trim())} placeholder="https://drive.google.com/drive/folders/… oppure l'identificativo" value={idCartella} onChange={(e) => setIdCartella(e.target.value)} /></div>
           {!driveService.letturaEsterna && (
             <p className="text-[11px] text-amber-300/80">Per leggere una cartella che non ha creato l'app, attiva "lettura di cartelle esistenti" in Impostazioni e ricollega l'account.</p>
           )}
@@ -83,8 +83,8 @@ export default function ImportDriveModal({ anno, payslips, onClose, onImporta })
       <div className="modal-actions flex justify-end gap-3 mt-5">
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
         {passo === "cartella"
-          ? <BtnPrimary onClick={analizza} disabled={caricando || !idCartella.trim()}>{caricando ? <span className="flex items-center gap-2"><Spinner />Leggo…</span> : "Analizza cartella"}</BtnPrimary>
-          : <BtnPrimary onClick={conferma}>Collega {Object.values(scelti).filter(Boolean).length} cedolini</BtnPrimary>}
+          ? <BtnPrimary onClick={analizza} disabled={caricando}>{caricando ? <span className="flex items-center gap-2"><Spinner />Leggo…</span> : "Analizza cartella"}</BtnPrimary>
+          : <BtnPrimary onClick={conferma} data-modal-invalid={String(!Object.values(scelti).some(Boolean))} data-modal-message="Seleziona almeno un cedolino da importare.">Collega {Object.values(scelti).filter(Boolean).length} cedolini</BtnPrimary>}
       </div>
     </Modal>
   );

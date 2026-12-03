@@ -538,7 +538,15 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
             </div>
             <div>
               <Label>Valore di fine mese</Label>
-              <Input type="text" value={snapshotValue} onChange={(e) => setSnapshotValue(e.target.value)} placeholder="12345,67" autoFocus />
+              <Input
+                required
+                data-modal-invalid={String(!String(snapshotValue || "").trim() || !Number.isFinite(Number(String(snapshotValue || "").replace(/,/g, "."))) || Number(String(snapshotValue || "").replace(/,/g, ".")) <= 0)}
+                data-modal-message="Inserisci un valore maggiore di zero."
+                type="text"
+                value={snapshotValue}
+                onChange={(e) => setSnapshotValue(e.target.value)}
+                placeholder="12345,67"
+              />
             </div>
           </div>
           <div>
@@ -948,7 +956,7 @@ function AssetModal({ open, asset, onClose, onSave }) {
         {!f.id && (
           <div className="relative">
             <Label>Cerca lo strumento</Label>
-            <Input value={ricerca} onChange={(e) => setRicerca(e.target.value)} placeholder="Scrivi VWCE, SWDA, CSSPX, EIMI, un ISIN o un nome…" autoFocus />
+            <Input value={ricerca} onChange={(e) => setRicerca(e.target.value)} placeholder="Scrivi VWCE, SWDA, CSSPX, EIMI, un ISIN o un nome…" />
             {risultati.length > 0 && (
               <div className="theme-popover absolute z-30 mt-1 w-full rounded-xl overflow-hidden border border-white/15 shadow-2xl max-h-60 overflow-y-auto" style={{ background: "rgba(14,17,26,.97)", backdropFilter: "blur(20px)", animation: "popIn .18s both" }}>
                 {risultati.map((e) => (
@@ -966,7 +974,7 @@ function AssetModal({ open, asset, onClose, onSave }) {
             <p className="text-[11px] text-slate-500 mt-1">Oppure compila i campi a mano qui sotto.</p>
           </div>
         )}
-        <div><Label>Nome</Label><Input value={f.nome} onChange={(e) => set("nome", e.target.value)} placeholder="es. Vanguard FTSE All-World" /></div>
+        <div><Label>Nome</Label><Input required data-modal-invalid={String(!f.nome.trim())} value={f.nome} onChange={(e) => set("nome", e.target.value)} placeholder="es. Vanguard FTSE All-World" /></div>
         <div className="grid grid-cols-2 gap-3">
           <div><Label>Ticker</Label><Input value={f.ticker} onChange={(e) => set("ticker", e.target.value.toUpperCase())} placeholder="es. VWCE.DE" /></div>
           <div><Label>ISIN</Label><Input value={f.isin} onChange={(e) => set("isin", e.target.value.toUpperCase())} placeholder="IE00BK5BQT80" /></div>
@@ -1040,13 +1048,13 @@ function TradeModal({ open, trade, assets, data, onClose, onSave }) {
             <button key={t.v} onClick={() => set("tipo", t.v)} className={`flex-1 py-1.5 rounded-lg text-sm transition-all ${f.tipo === t.v ? "bg-white/15 text-white" : "text-slate-400"}`}>{t.l}</button>
           ))}
         </div>
-        <div><Label>Strumento</Label><Select value={f.assetId} onChange={(e) => set("assetId", e.target.value)}>{assetsList.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select></div>
+        <div><Label>Strumento</Label><Select required value={f.assetId} onChange={(e) => set("assetId", e.target.value)}><option value="">Seleziona uno strumento...</option>{assetsList.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select></div>
         <div className="grid grid-cols-2 gap-3">
-          <div><Label>{f.tipo === "dividendo" ? "Quote possedute" : "Quantità"}</Label><Input type="number" step="0.0001" value={f.quantita} onChange={(e) => set("quantita", e.target.value)} placeholder="10" autoFocus /></div>
-          <div><Label>{f.tipo === "dividendo" ? "Dividendo per quota" : "Prezzo unitario"}</Label><Input type="number" step="0.0001" value={f.prezzo} onChange={(e) => set("prezzo", e.target.value)} placeholder="98,50" /></div>
+          <div><Label>{f.tipo === "dividendo" ? "Quote possedute" : "Quantità"}</Label><Input required type="number" min="0.0001" step="0.0001" value={f.quantita} onChange={(e) => set("quantita", e.target.value)} placeholder="10" /></div>
+          <div><Label>{f.tipo === "dividendo" ? "Dividendo per quota" : "Prezzo unitario"}</Label><Input required type="number" min="0" step="0.0001" value={f.prezzo} onChange={(e) => set("prezzo", e.target.value)} placeholder="98,50" /></div>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div><Label>Data</Label><Input type="date" value={f.data} onChange={(e) => set("data", e.target.value)} /></div>
+          <div><Label>Data</Label><Input required type="date" value={f.data} onChange={(e) => set("data", e.target.value)} /></div>
           <div><Label>Conto</Label><Select value={f.conto} onChange={(e) => set("conto", e.target.value)}>{accsList.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select></div>
         </div>
         <div className="grid grid-cols-2 gap-3">

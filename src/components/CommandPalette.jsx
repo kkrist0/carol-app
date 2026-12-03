@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { eur } from "../utils/helpers";
+import Modal from "./Modal";
 import { CompanyLogo } from "./shared/CompanyLogo";
 
 const normalize = (value) =>
@@ -29,18 +30,11 @@ export function CommandPalette({
     const timer = setTimeout(() => {
       setQ("");
       setActiveIndex(0);
-      ref.current?.focus();
+      if (!window.matchMedia("(max-width: 639px)").matches) {
+        ref.current?.focus({ preventScroll: true });
+      }
     }, 60);
     return () => clearTimeout(timer);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
   }, [open]);
 
   useEffect(() => {
@@ -155,25 +149,16 @@ export function CommandPalette({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[95] flex items-end justify-center px-0 sm:items-start sm:px-4 sm:pt-20"
-      style={{ animation: "fadeIn .15s both" }}
-      role="presentation"
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Ricerca globale"
+      ariaLabel="Ricerca globale"
+      wide
+      sheetClassName="command-palette-sheet"
+      contentClassName="command-palette-content"
     >
-      <button
-        type="button"
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-        onClick={onClose}
-        aria-label="Chiudi ricerca"
-      />
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-label="Ricerca globale"
-        className="relative flex h-[82dvh] w-full flex-col overflow-hidden rounded-t-[1.75rem] border border-white/10 glass-strong shadow-2xl sm:h-[min(680px,calc(100dvh-7rem))] sm:max-w-2xl sm:rounded-2xl"
-        style={{ animation: "popIn .25s cubic-bezier(.22,1,.36,1) both" }}
-      >
-        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-white/20 sm:hidden" aria-hidden="true" />
+      <div className="command-palette-body flex min-h-0 flex-col">
         <div className="shrink-0 px-3 pb-3 pt-2 sm:px-4 sm:pb-4 sm:pt-3">
           <div className="flex h-14 items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.07] px-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors focus-within:border-indigo-400/50 focus-within:bg-white/[0.09] focus-within:ring-2 focus-within:ring-indigo-400/10 sm:h-16 sm:px-4">
             <svg className="h-5 w-5 shrink-0 text-indigo-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -305,8 +290,8 @@ export function CommandPalette({
             apri
           </span>
         </div>
-      </section>
-    </div>
+      </div>
+    </Modal>
   );
 }
 

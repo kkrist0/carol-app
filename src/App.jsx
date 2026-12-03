@@ -42,6 +42,7 @@ import { BtnPrimary, BtnGhost } from "./components/Buttons";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import Modal from "./components/Modal";
 import { CommandPalette } from "./components/CommandPalette";
+import { useBottomSheetDrag } from "./hooks/useBottomSheetDrag";
 
 // --- MODALI ---
 import { TxModal } from "./components/shared/TxModal";
@@ -368,6 +369,9 @@ function FinanceApp({ user = null, onSignOut, signOutError }) {
   const [draggedNavId, setDraggedNavId] = useState(null);
   const menuTriggerRef = useRef(null);
   const menuCloseRef = useRef(null);
+  const menuSheetRef = useRef(null);
+  const closeMobileMenu = useCallback(() => setMenuOpen(false), []);
+  const menuDragHandleProps = useBottomSheetDrag(menuSheetRef, closeMobileMenu);
   const [syncCfg, setSyncCfg] = useState(DEFAULT_SYNC_CFG);
   const [syncState, setSyncState] = useState("idle"); // idle | pulling | pushing | ok | error
   const [syncError, setSyncError] = useState(null);
@@ -1722,17 +1726,26 @@ useEffect(() => {
             onClick={() => setMenuOpen(false)}
           />
           <section
+            ref={menuSheetRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="mobile-menu-title"
-            className="relative z-10 flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-white/10 glass-strong shadow-2xl"
+            className="relative z-10 flex max-h-[88svh] w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-white/10 glass-strong shadow-2xl"
             style={{
               animation: "sheetIn .3s cubic-bezier(.22,1,.36,1) both",
               paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)",
             }}
           >
             <div className="shrink-0 px-4 pb-3 pt-3">
-              <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20" aria-hidden="true" />
+              <button
+                type="button"
+                className="modal-drag-handle mx-auto mb-4 flex w-full shrink-0 items-center justify-center border-0 bg-transparent p-0"
+                style={{ height: 24 }}
+                aria-label="Trascina verso il basso per chiudere il menu"
+                {...menuDragHandleProps}
+              >
+                <span className="h-1 w-10 rounded-full bg-white/25" aria-hidden="true" />
+              </button>
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">

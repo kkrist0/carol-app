@@ -406,15 +406,20 @@ export function CatModal({
         <div>
           <Label>Nome</Label>
           <Input
+            required
+            data-modal-invalid={String(!f.nome.trim())}
             value={f.nome}
             onChange={(e) => set("nome", e.target.value)}
             placeholder="es. Palestra"
-            autoFocus
           />
         </div>
         <div>
           <Label>Gruppi</Label>
-          <div className="flex flex-wrap gap-2 mt-1">
+          <div
+            className="flex flex-wrap gap-2 mt-1"
+            data-modal-invalid={String(f.gruppi.length === 0)}
+            data-modal-message="Seleziona almeno un gruppo per la categoria."
+          >
             {data.groups.map((g) => (
               <label
                 key={g}
