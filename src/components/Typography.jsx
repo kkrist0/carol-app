@@ -35,7 +35,7 @@ export function StyleTag() {
       @media (min-width: 640px) { @keyframes sheetIn { from { opacity: 0; transform: scale(.96) translateY(8px); } to { opacity: 1; transform: translateY(0) scale(1); } } }
       /* i pulsanti restano sempre a portata, anche a modale scorrevole */
       @media (max-width: 639px) {
-        .modal-sheet { background: rgba(16,19,28,.98); border-color: rgba(255,255,255,.12); box-shadow: 0 -12px 40px rgba(0,0,0,.32); }
+        .modal-sheet { background: rgba(16,19,28,.98); border: 0; margin-bottom: 0; padding-bottom: 0; box-shadow: 0 -12px 40px rgba(0,0,0,.32); }
         .modal-sheet :is(input:not([type]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="color"]):not([type="range"]):not([type="submit"]):not([type="reset"]):not([type="button"]):not([type="image"]), select, textarea) {
           min-height: 44px;
           font-size: 16px;
@@ -50,7 +50,7 @@ export function StyleTag() {
         margin-bottom: -1rem; background: linear-gradient(to top, rgba(16,19,28,.98) 62%, rgba(16,19,28,0)); }
       .modal-sheet-content { padding-bottom: 1rem; }
       .modal-drag-handle { min-height: 24px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
-      .modal-validation-message { position: sticky; top: -1rem; z-index: 4; flex: 0 0 auto; background: rgba(16,19,28,.96); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 8px 24px rgba(0,0,0,.28); }
+      .modal-validation-message { position: sticky; top: -1rem; z-index: 4; flex: 0 0 auto; background: rgba(244,63,94,.18); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 8px 24px rgba(0,0,0,.28); }
       .modal-sheet :is(input, select, textarea)[aria-invalid="true"] { border-color: rgba(251,113,133,.75) !important; box-shadow: 0 0 0 2px rgba(251,113,133,.15); }
       /* spazio sotto: la barra di navigazione mobile non deve coprire i contenuti */
       .main-pad { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 7.5rem); }

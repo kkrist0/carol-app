@@ -358,7 +358,7 @@ export default function Modal({
           >
             <span className="w-10 h-1 rounded-full bg-white/25" aria-hidden="true" />
           </button>
-          <div className="flex items-center justify-between gap-3 px-5 sm:px-6 pt-3 sm:pt-5 pb-3 shrink-0 border-b border-white/6">
+          <div className="flex items-center justify-between gap-3 px-5 sm:px-6 pt-3 sm:pt-5 pb-3 shrink-0 border-b-0 sm:border-b border-white/6">
             <h3 id={titleId} className="font-display text-base sm:text-lg text-white truncate">{title}</h3>
             <button
               type="button"
@@ -375,7 +375,7 @@ export default function Modal({
             style={{ WebkitOverflowScrolling: "touch" }}
           >
             {validationMessage && (
-              <p className="modal-validation-message mb-4 rounded-xl border border-rose-400/25 px-3 py-2.5 text-sm text-rose-200" role="alert" aria-live="assertive">
+              <p className="modal-validation-message mb-4 rounded-xl px-3 py-2.5 text-sm text-rose-200" role="alert" aria-live="assertive">
                 {validationMessage}
               </p>
             )}
