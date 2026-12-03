@@ -29,6 +29,7 @@ export default function Modal({
   const contentRef = useRef(null);
   const onCloseRef = useRef(onClose);
   const activeFieldRef = useRef(null);
+  const validationAttemptedRef = useRef(false);
   const [validation, setValidation] = useState({ open: false, message: "" });
   const validationMessage = validation.open === open ? validation.message : "";
 
@@ -56,70 +57,108 @@ export default function Modal({
     }
   }, []);
 
-  const findInvalidElement = () => {
+  const findInvalidElements = (includeAllNativeInvalid = false) => {
     const panel = panelRef.current;
-    if (!panel) return null;
+    if (!panel) return [];
 
-    const invalidControl = [...panel.querySelectorAll(CONTROL_SELECTOR)].find(
+    const invalidElements = new Map();
+    const addInvalidElement = (element) => {
+      const control = element.matches?.(CONTROL_SELECTOR)
+        ? element
+        : element.querySelector?.(CONTROL_SELECTOR);
+      const target = control || element;
+      const message = element.dataset?.modalMessage || control?.dataset?.modalMessage || "";
+      const existing = invalidElements.get(target);
+
+      if (existing) {
+        if (!existing.message && message) existing.message = message;
+        return;
+      }
+
+      invalidElements.set(target, { element, control, target, message });
+    };
+
+    [...panel.querySelectorAll(CONTROL_SELECTOR)].forEach(
       (control) => {
         const hasValidationRule = control.required
           || ["min", "max", "step", "pattern"].some((attribute) => control.hasAttribute(attribute))
           || ["email", "url"].includes(control.type)
-          || control.validity?.customError;
-        return hasValidationRule
+          || control.validity?.customError
+          || includeAllNativeInvalid;
+        const isInvalid = hasValidationRule
           && control.willValidate
           && !control.disabled
           && control.getClientRects().length > 0
-          && !control.checkValidity();
+          && control.validity?.valid === false;
+        if (isInvalid) addInvalidElement(control);
       },
     );
-    if (invalidControl) return invalidControl;
 
-    return [...panel.querySelectorAll('[data-modal-invalid="true"]')].find(
+    [...panel.querySelectorAll('[data-modal-invalid="true"]')].filter(
       (element) => element.getClientRects().length > 0,
-    ) || null;
+    ).forEach(addInvalidElement);
+
+    return [...invalidElements.values()];
   };
 
-  const showValidationError = (element) => {
-    if (!element) return;
-
-    const control = element.matches?.(CONTROL_SELECTOR)
-      ? element
-      : element.querySelector?.(CONTROL_SELECTOR);
-    const message = element.dataset?.modalMessage
-      || control?.dataset?.modalMessage
-      || DEFAULT_VALIDATION_MESSAGE;
-
-    control?.setAttribute("aria-invalid", "true");
-    if (element.matches?.('[data-modal-invalid="true"]')) {
-      element.setAttribute("aria-invalid", "true");
-    }
-    setValidation({ open: true, message });
-
-    if (control) {
-      window.setTimeout(() => {
-        if (!control.isConnected) return;
-        focusWithoutScroll(control);
-        revealInSheet(control);
-      }, 0);
-    }
-  };
-
-  const clearValidationError = () => {
-    if (!validationMessage) return;
+  const clearInvalidHighlights = useCallback(() => {
     panelRef.current?.querySelectorAll('[aria-invalid="true"]').forEach((element) => {
       element.removeAttribute("aria-invalid");
     });
-    setValidation({ open: true, message: "" });
+  }, []);
+
+  const resetValidation = () => {
+    validationAttemptedRef.current = false;
+    clearInvalidHighlights();
+    setValidation({ open, message: "" });
+  };
+
+  const showValidationErrors = (invalidElements, focusFirst = false) => {
+    if (!invalidElements.length) {
+      resetValidation();
+      return;
+    }
+
+    validationAttemptedRef.current = true;
+    clearInvalidHighlights();
+    invalidElements.forEach(({ target }) => target.setAttribute("aria-invalid", "true"));
+
+    const message = invalidElements[0].message || DEFAULT_VALIDATION_MESSAGE;
+    setValidation({ open: true, message });
+
+    if (focusFirst) {
+      const firstInvalid = invalidElements[0];
+      const focusTarget = firstInvalid.control || firstInvalid.target;
+      if (focusTarget.matches?.(`${CONTROL_SELECTOR}, button`)) {
+        window.setTimeout(() => {
+          if (!focusTarget.isConnected) return;
+          focusWithoutScroll(focusTarget);
+          revealInSheet(focusTarget);
+        }, 0);
+      }
+    }
+  };
+
+  const refreshValidationAfterInteraction = () => {
+    if (!validationAttemptedRef.current) return;
+    const panel = panelRef.current;
+
+    window.requestAnimationFrame(() => {
+      if (!validationAttemptedRef.current) return;
+      if (!panel || panelRef.current !== panel) {
+        resetValidation();
+        return;
+      }
+      showValidationErrors(findInvalidElements());
+    });
   };
 
   const closeModal = useCallback(() => {
+    validationAttemptedRef.current = false;
     setValidation({ open: false, message: "" });
-    panelRef.current?.querySelectorAll('[aria-invalid="true"]').forEach((element) => {
-      element.removeAttribute("aria-invalid");
-    });
+    clearInvalidHighlights();
     onCloseRef.current?.();
-  }, []);
+  }, [clearInvalidHighlights]);
   const dragHandleProps = useBottomSheetDrag(panelRef, closeModal);
 
   const handleActionCapture = (event) => {
@@ -131,36 +170,42 @@ export default function Modal({
       || button.hasAttribute("data-modal-submit")
       || Boolean(button.form && button.type === "submit");
     if (!isPrimaryAction) {
-      clearValidationError();
+      refreshValidationAfterInteraction();
       return;
     }
 
-    const invalidElement = findInvalidElement();
-    if (!invalidElement) {
-      clearValidationError();
+    const invalidElements = findInvalidElements();
+    if (!invalidElements.length) {
+      resetValidation();
       return;
     }
 
     event.preventDefault();
     event.stopPropagation();
-    showValidationError(invalidElement);
+    showValidationErrors(invalidElements, true);
   };
 
   const handleSubmitCapture = (event) => {
-    const invalidElement = findInvalidElement();
-    if (!invalidElement) {
-      clearValidationError();
+    const invalidElements = findInvalidElements();
+    if (!invalidElements.length) {
+      resetValidation();
       return;
     }
 
     event.preventDefault();
     event.stopPropagation();
-    showValidationError(invalidElement);
+    showValidationErrors(invalidElements, true);
   };
 
   const handleInvalidCapture = (event) => {
     event.preventDefault();
-    showValidationError(event.target);
+    const invalidElements = findInvalidElements(true);
+    if (invalidElements.length) {
+      showValidationErrors(invalidElements, true);
+      return;
+    }
+    const control = event.target;
+    showValidationErrors([{ element: control, control, target: control, message: control.dataset?.modalMessage }], true);
   };
 
   useEffect(() => {
@@ -302,8 +347,8 @@ export default function Modal({
           onClickCapture={handleActionCapture}
           onSubmitCapture={handleSubmitCapture}
           onInvalidCapture={handleInvalidCapture}
-          onChangeCapture={clearValidationError}
-          onInputCapture={clearValidationError}
+          onChangeCapture={refreshValidationAfterInteraction}
+          onInputCapture={refreshValidationAfterInteraction}
         >
           <button
             type="button"
@@ -330,7 +375,7 @@ export default function Modal({
             style={{ WebkitOverflowScrolling: "touch" }}
           >
             {validationMessage && (
-              <p className="modal-validation-message mb-4 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-2.5 text-sm text-rose-200" role="alert" aria-live="assertive">
+              <p className="modal-validation-message mb-4 rounded-xl border border-rose-400/25 px-3 py-2.5 text-sm text-rose-200" role="alert" aria-live="assertive">
                 {validationMessage}
               </p>
             )}

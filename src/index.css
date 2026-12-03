@@ -71,6 +71,17 @@
   top: -1rem;
   z-index: 4;
   flex: 0 0 auto;
+  background: rgba(16, 19, 28, .96);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+}
+
+html.light-theme .modal-validation-message {
+  background: rgba(255, 255, 255, .96);
+  border-color: rgba(244, 63, 94, .25);
+  color: #be123c !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .12);
 }
 
 .modal-sheet :is(input, select, textarea)[aria-invalid="true"] {
