@@ -324,7 +324,7 @@ export default function Modal({
   return createPortal(
     <>
       <div
-        className="fixed inset-0 z-100 bg-black/65 backdrop-blur-sm"
+        className="modal-backdrop fixed inset-0 z-100 bg-black/65 backdrop-blur-sm"
         style={{ animation: "fadeIn .2s both" }}
         aria-hidden="true"
       />
