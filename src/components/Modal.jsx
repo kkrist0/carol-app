@@ -113,7 +113,7 @@ export default function Modal({
     setValidation({ open, message: "" });
   };
 
-  const showValidationErrors = (invalidElements, focusFirst = false) => {
+  const showValidationErrors = (invalidElements) => {
     if (!invalidElements.length) {
       resetValidation();
       return;
@@ -125,18 +125,6 @@ export default function Modal({
 
     const message = invalidElements[0].message || DEFAULT_VALIDATION_MESSAGE;
     setValidation({ open: true, message });
-
-    if (focusFirst) {
-      const firstInvalid = invalidElements[0];
-      const focusTarget = firstInvalid.control || firstInvalid.target;
-      if (focusTarget.matches?.(`${CONTROL_SELECTOR}, button`)) {
-        window.setTimeout(() => {
-          if (!focusTarget.isConnected) return;
-          focusWithoutScroll(focusTarget);
-          revealInSheet(focusTarget);
-        }, 0);
-      }
-    }
   };
 
   const refreshValidationAfterInteraction = () => {
@@ -182,7 +170,7 @@ export default function Modal({
 
     event.preventDefault();
     event.stopPropagation();
-    showValidationErrors(invalidElements, true);
+    showValidationErrors(invalidElements);
   };
 
   const handleSubmitCapture = (event) => {
@@ -194,18 +182,18 @@ export default function Modal({
 
     event.preventDefault();
     event.stopPropagation();
-    showValidationErrors(invalidElements, true);
+    showValidationErrors(invalidElements);
   };
 
   const handleInvalidCapture = (event) => {
     event.preventDefault();
     const invalidElements = findInvalidElements(true);
     if (invalidElements.length) {
-      showValidationErrors(invalidElements, true);
+      showValidationErrors(invalidElements);
       return;
     }
     const control = event.target;
-    showValidationErrors([{ element: control, control, target: control, message: control.dataset?.modalMessage }], true);
+    showValidationErrors([{ element: control, control, target: control, message: control.dataset?.modalMessage }]);
   };
 
   useEffect(() => {

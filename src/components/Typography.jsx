@@ -38,9 +38,12 @@ export function StyleTag() {
         .modal-viewport { overflow-x: clip; touch-action: pan-y pinch-zoom; }
         .modal-sheet { min-width: 0; overflow-x: clip; touch-action: pan-y pinch-zoom; background: rgba(16,19,28,.98); border: 0; margin-bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); box-shadow: 0 -12px 40px rgba(0,0,0,.32); }
         .modal-sheet-content { min-width: 0; overflow-x: hidden; }
-        .modal-sheet-content :is(.grid, .flex) > * { min-width: 0; }
+        .modal-sheet-content > * { min-width: 0; max-width: 100%; }
+        .modal-sheet-content :is(.grid, .flex) > * { min-width: 0; max-width: 100%; }
         .modal-sheet :is(input, select, textarea) { box-sizing: border-box; min-width: 0; max-width: 100%; }
+        .modal-sheet :is(input[type="date"], input[type="datetime-local"]) { display: block; width: 100%; min-width: 0; max-width: 100%; }
         .modal-sheet :is(input:not([type]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="color"]):not([type="range"]):not([type="submit"]):not([type="reset"]):not([type="button"]):not([type="image"]), select, textarea) {
+          width: 100%;
           min-height: 44px;
           font-size: 16px;
           scroll-margin-block: 1rem;
