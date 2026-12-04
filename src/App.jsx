@@ -47,6 +47,8 @@ import { useBottomSheetDrag } from "./hooks/useBottomSheetDrag";
 // --- MODALI ---
 import { TxModal } from "./components/shared/TxModal";
 
+const PAGE_HISTORY_KEY = "__carolPage";
+
 // --- PAGINE ---
 const Dashboard = lazy(() =>
   import("./pages/Dashboard").then((module) => ({ default: module.Dashboard }))
@@ -355,7 +357,19 @@ export default function App() {
 function FinanceApp({ user = null, onSignOut, signOutError }) {
   const [data, setData] = useState(null);
   const [loaded, setLoaded] = useState(false);
-  const [page, setPage] = useState("dashboard");
+  const [page, setPageState] = useState("dashboard");
+  const pageHistoryRootRef = useRef(null);
+  const setPage = useCallback((nextPage) => {
+    const resolvedPage = typeof nextPage === "function" ? nextPage(page) : nextPage;
+    if (resolvedPage === page) return;
+
+    window.history.pushState(
+      { ...window.history.state, [PAGE_HISTORY_KEY]: resolvedPage },
+      "",
+      window.location.href,
+    );
+    setPageState(resolvedPage);
+  }, [page]);
   const [saveState, setSaveState] = useState("saved");
   const [toast, setToast] = useState(null);
   const [txModal, setTxModal] = useState(null); // null | {} | tx
@@ -377,6 +391,38 @@ function FinanceApp({ user = null, onSignOut, signOutError }) {
   const [syncError, setSyncError] = useState(null);
   const [pendingPush, setPendingPush] = useState(false);
   const [quickTripExpense, setQuickTripExpense] = useState(null); // null | { trip }
+
+  useEffect(() => {
+    if (!pageHistoryRootRef.current) {
+      pageHistoryRootRef.current = {
+        ...window.history.state,
+        [PAGE_HISTORY_KEY]: "dashboard",
+      };
+      window.history.pushState(
+        pageHistoryRootRef.current,
+        "",
+        window.location.href,
+      );
+    }
+
+    const handlePopState = (event) => {
+      const previousPage = event.state?.[PAGE_HISTORY_KEY];
+      if (typeof previousPage === "string") {
+        setPageState(previousPage);
+        return;
+      }
+
+      window.history.pushState(
+        pageHistoryRootRef.current,
+        "",
+        window.location.href,
+      );
+      setPageState("dashboard");
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   const saveTimer = useRef(null);
   const pushTimer = useRef(null);
