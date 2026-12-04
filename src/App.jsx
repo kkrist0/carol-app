@@ -1,6 +1,7 @@
 import {
   useState,
   useEffect,
+  useLayoutEffect,
   useRef,
   useMemo,
   useCallback,
@@ -393,6 +394,9 @@ function FinanceApp({ user = null, onSignOut, signOutError }) {
   const [quickTripExpense, setQuickTripExpense] = useState(null); // null | { trip }
 
   useEffect(() => {
+    const previousScrollRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+
     if (!pageHistoryRootRef.current) {
       pageHistoryRootRef.current = {
         ...window.history.state,
@@ -409,19 +413,22 @@ function FinanceApp({ user = null, onSignOut, signOutError }) {
       const previousPage = event.state?.[PAGE_HISTORY_KEY];
       if (typeof previousPage === "string") {
         setPageState(previousPage);
-        return;
+      } else {
+        window.history.pushState(
+          pageHistoryRootRef.current,
+          "",
+          window.location.href,
+        );
+        setPageState("dashboard");
       }
-
-      window.history.pushState(
-        pageHistoryRootRef.current,
-        "",
-        window.location.href,
-      );
-      setPageState("dashboard");
+      setMenuOpen(false);
     };
 
     window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+      window.history.scrollRestoration = previousScrollRestoration;
+    };
   }, []);
 
   const saveTimer = useRef(null);
@@ -1373,7 +1380,7 @@ useEffect(() => {
 
   const mainRef = useRef(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!menuOpen) return undefined;
 
     const previousOverflow = document.body.style.overflow;
@@ -1383,11 +1390,11 @@ useEffect(() => {
 
     return () => {
       document.body.style.overflow = previousOverflow;
-      trigger?.focus();
+      trigger?.focus({ preventScroll: true });
     };
   }, [menuOpen]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     mainRef.current?.scrollTo({
       top: 0,
       behavior: "auto",
