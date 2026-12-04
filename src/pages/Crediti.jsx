@@ -6,6 +6,7 @@ import { Input, Label, Select } from "../components/Forms";
 import Modal from "../components/Modal";
 import { Spinner } from "../components/Spinner";
 import { beginGoogleMailConnection } from "../services/googleMailAuth";
+import { mailService } from "../services/mail";
 import { eur, fmtDate, todayISO, uid } from "../utils/helpers";
 
 const amountLabel = (amount) => Number(amount).toLocaleString("it-IT", { maximumFractionDigits: 2 });
@@ -44,14 +45,36 @@ function refreshCreditTag(data, movementId) {
   if (outstanding > 0) movement.tags.push(`Da prendere ${amountLabel(outstanding)} euro`);
 }
 
-export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user, sendDebtReminder }) {
+export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user, sendDebtReminder, openSettings }) {
   const [editing, setEditing] = useState(null);
   const [collecting, setCollecting] = useState(null);
   const [sendingReminderId, setSendingReminderId] = useState(null);
+  const [mailSettingsState, setMailSettingsState] = useState({ userId: null, status: null, error: null });
   const [gmailReconnectNeeded, setGmailReconnectNeeded] = useState(false);
   const [reconnectingGoogle, setReconnectingGoogle] = useState(false);
   const [openCreditsOpen, setOpenCreditsOpen] = useState(true);
   const [archivedOpen, setArchivedOpen] = useState(false);
+  const userId = user?.id;
+  const mailSettingsLoading = Boolean(userId && mailSettingsState.userId !== userId);
+  const mailStatus = mailSettingsState.userId === userId ? mailSettingsState.status : null;
+  const gmailStatus = mailStatus?.gmail?.status;
+  const mailReady = gmailStatus === "connected" ||
+    (gmailStatus !== "expired" && Boolean(mailStatus?.smtp?.configured));
+  const mailSettingsError = mailSettingsState.userId === userId ? mailSettingsState.error : null;
+
+  useEffect(() => {
+    if (!userId) return undefined;
+    let active = true;
+    mailService.getSettings()
+      .then((status) => {
+        if (active) setMailSettingsState({ userId, status, error: null });
+      })
+      .catch((error) => {
+        if (active) setMailSettingsState({ userId, status: null, error: error.message || "Impossibile verificare il metodo email." });
+      });
+    return () => { active = false; };
+  }, [userId]);
+
   useEffect(() => {
     if (quickCreate?.type !== "credito") return;
     const timer = setTimeout(() => {
@@ -198,16 +221,24 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
         return d;
       });
       setGmailReconnectNeeded(false);
-      const provider = result.providerUsed === "gmail"
-        ? "Gmail"
-        : result.providerUsed === "smtp"
-          ? "SMTP"
-          : "fallback";
+      const provider = result.providerUsed === "gmail" ? "Gmail" : "SMTP";
       notify(`Promemoria inviato via ${provider}`);
     } catch (error) {
       if (error.code === "GMAIL_TOKEN_EXPIRED") {
         setGmailReconnectNeeded(true);
+        setMailSettingsState((current) => current.status
+          ? {
+              ...current,
+              status: {
+                ...current.status,
+                gmail: { ...current.status.gmail, status: "expired" },
+              },
+            }
+          : current);
         notify("Accesso Gmail scaduto. Ricollega l’account dalle impostazioni.");
+      } else if (error.code === "NO_EMAIL_PROVIDER") {
+        notify("Configura Google o SMTP nelle Impostazioni per inviare i promemoria.");
+        openSettings?.();
       } else {
         notify(error.message || "Invio del promemoria non riuscito");
       }
@@ -274,7 +305,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
                 <li key={entry.id || `${entry.sentAt}-${historyIndex}`} className="text-[11px] text-slate-400">
                   {entry.sentAt ? new Date(entry.sentAt).toLocaleString("it-IT") : "Data non disponibile"}
                   {" · "}
-                  {entry.provider === "gmail" ? "Gmail" : entry.provider === "smtp" ? "SMTP" : "Fallback"}
+                  {entry.provider === "gmail" ? "Gmail" : entry.provider === "smtp" ? "SMTP" : "Altro"}
                   {entry.recipient ? ` · ${entry.recipient}` : ""}
                 </li>
               ))}
@@ -291,11 +322,17 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
             <span className="text-xs text-rose-300 px-2 py-2">Movimento non disponibile</span>
           )}
           {paid && <span className="text-xs text-emerald-300 px-2 py-2"><CircleCheck className="w-3.5 h-3.5 inline mr-1" />Credito saldato</span>}
-          {canSendReminder ? (
+          {canSendReminder && !user ? (
+            <span className="w-full text-[11px] text-slate-500">Accedi a un account Supabase per inviare il promemoria.</span>
+          ) : canSendReminder && mailSettingsLoading ? (
+            <button type="button" disabled className="px-3 py-1.5 rounded-xl border border-white/10 text-xs text-slate-400 opacity-60">
+              <Spinner /><span className="ml-1">Verifica metodo email…</span>
+            </button>
+          ) : canSendReminder && mailReady ? (
             <button
               type="button"
               onClick={() => sendReminder(credit)}
-              disabled={!user || Boolean(sendingReminderId)}
+              disabled={Boolean(sendingReminderId)}
               aria-busy={sendingReminderId === credit.id}
               className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-slate-200 text-xs hover:bg-white/10 hover:border-white/20 transition-all disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -303,12 +340,17 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
                 ? <><Spinner /><span className="ml-1">Invio…</span></>
                 : <><Mail className="w-3.5 h-3.5 inline mr-1" />Invia promemoria</>}
             </button>
+          ) : canSendReminder ? (
+            <button
+              type="button"
+              onClick={openSettings}
+              className="px-3 py-1.5 rounded-xl border border-indigo-300/20 bg-indigo-400/10 text-xs text-indigo-100 hover:bg-indigo-400/15"
+            >
+              {mailSettingsError ? "Verifica/configura email" : "Configura email per inviare"}
+            </button>
           ) : credit.email && !paid ? (
             <span className="text-[11px] text-slate-500 py-2">Aggiungi un IBAN ai conti per preparare l’email</span>
           ) : null}
-          {!user && canSendReminder && (
-            <span className="w-full text-[11px] text-slate-500">Accedi a un account Supabase per inviare il promemoria.</span>
-          )}
           <BtnGhost onClick={() => setEditing(credit)} className="px-3! py-1.5! text-xs!">Modifica</BtnGhost>
           <button onClick={() => deleteCredit(credit)} aria-label={`Elimina credito di ${credit.persona}`} className="ml-auto text-slate-600 hover:text-rose-300 p-1">
             <Trash2 className="w-4 h-4" />
@@ -327,12 +369,15 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
         </div>
         <BtnPrimary onClick={() => setEditing({})}><Plus className="w-4 h-4 inline mr-1" />Nuovo</BtnPrimary>
       </header>
-      {gmailReconnectNeeded && (
+      {(gmailReconnectNeeded || gmailStatus === "expired") && (
         <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-400/[0.07] p-3 text-xs text-amber-100">
-          <span>Il token Gmail è scaduto. Ricollega Google per continuare a inviare da quell’account oppure configura SMTP in Impostazioni.</span>
+          <span>Il token Gmail è scaduto. Ricollega Google per continuare a inviare da quell’account oppure configura SMTP.</span>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={reconnectGoogle} disabled={reconnectingGoogle} className="rounded-lg border border-amber-300/30 px-3 py-1.5 font-medium hover:bg-amber-300/10 disabled:opacity-50">
               {reconnectingGoogle ? "Ricollegamento…" : "Ricollega account Google"}
+            </button>
+            <button type="button" onClick={openSettings} className="rounded-lg border border-white/10 px-3 py-1.5 text-slate-200 hover:bg-white/5">
+              Impostazioni email
             </button>
           </div>
         </div>

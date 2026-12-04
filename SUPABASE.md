@@ -56,7 +56,7 @@ L'invio parte solo dal pulsante in **Crediti**. Non sono attivi scheduler, `pg_c
 
 ### Provider email
 
-L'ordine è Gmail → SMTP → Resend, scegliendo il primo metodo configurato. Se il metodo scelto fallisce, l'invio si ferma e mostra un errore: non viene usato silenziosamente un mittente diverso. Resend è il fallback solo se l'utente non ha collegato Gmail o SMTP; usa il mittente verificato impostato in `RESEND_FROM` e `Reply-To` sull'email dell'account C.A.R.O.L.
+L'ordine è Gmail → SMTP, scegliendo il primo metodo configurato. Se il metodo scelto fallisce, l'invio si ferma e mostra un errore: non viene usato silenziosamente un mittente diverso. Se nessun metodo è configurato, il pulsante di invio non è disponibile e la UI porta alle Impostazioni.
 
 Supabase Edge Functions non consentono connessioni SMTP in uscita sulle porte **25** e **587**. Il form rifiuta tali porte; usa una porta supportata dal provider, per esempio **465 con SSL/TLS**. Mittente SMTP e account C.A.R.O.L. devono coincidere. Il test SMTP invia un messaggio all'email registrata dell'utente.
 
@@ -77,7 +77,6 @@ Fonti: [Gmail API quotas](https://developers.google.com/workspace/gmail/api/guid
 I seguenti valori vanno configurati nei **Supabase Edge Function Secrets**, mai in `VITE_*`, nel bundle o nel repository:
 
 - `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` dello stesso OAuth Web Client usato dal provider Google Supabase.
-- `RESEND_API_KEY` e `RESEND_FROM`, per esempio `C.A.R.O.L. <notifiche@dominio-verificato>` dopo aver verificato il dominio in Resend.
 - `MAIL_ENCRYPTION_KEY`: 32 byte casuali codificati Base64. Le credenziali persistenti sono cifrate con AES-256-GCM prima di essere salvate.
 
 Si può caricare un file `.env` **fuori dal repository** con:

@@ -540,6 +540,8 @@ function MailSettings({ user, connectionError }) {
     smtp.fromEmail.trim()
   );
   const disabled = !user || loading || Boolean(busy);
+  const mailReady = status?.gmail?.status === "connected" ||
+    (status?.gmail?.status !== "expired" && Boolean(status?.smtp?.configured));
 
   return (
     <Card className="p-5 mb-4" hover={false}>
@@ -547,15 +549,15 @@ function MailSettings({ user, connectionError }) {
         <div>
           <h2 className="font-display text-white">Email promemoria crediti</h2>
           <p className="text-xs text-slate-500 mt-1">
-            Le credenziali vengono cifrate lato server. Gmail ha priorità su SMTP; Resend viene usato solo se non hai configurato un metodo diretto.
+            Le credenziali vengono cifrate lato server. Gmail ha priorità su SMTP; senza uno dei due metodi il promemoria non può essere inviato.
           </p>
         </div>
         <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] ${
-          status?.fallback?.available
+          mailReady
             ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
             : "border-white/10 text-slate-500"
         }`}>
-          {status?.fallback?.available ? "Fallback attivo" : "Fallback non configurato"}
+          {loading ? "Verifica…" : mailReady ? "Invio pronto" : "Da configurare"}
         </span>
       </div>
 
@@ -707,7 +709,7 @@ function MailSettings({ user, connectionError }) {
           </section>
 
           <p className="text-[11px] text-slate-500">
-            Le email inviate tramite fallback usano il mittente verificato dell’app e impostano Reply-To su {user.email}. Nessun promemoria viene inviato automaticamente.
+            Configura Gmail o SMTP per abilitare l’invio manuale. Nessun promemoria viene inviato automaticamente.
           </p>
         </div>
       )}

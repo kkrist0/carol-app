@@ -1732,7 +1732,10 @@ useEffect(() => {
               <Ricorrenti {...{ data, update, notify, setConfirmDlg, quickCreate }} />
             )}
             {page === "crediti" && (
-              <Crediti {...{ data, update, notify, setConfirmDlg, quickCreate, user, sendDebtReminder }} />
+              <Crediti
+                {...{ data, update, notify, setConfirmDlg, quickCreate, user, sendDebtReminder }}
+                openSettings={() => setPage("impostazioni")}
+              />
             )}
             {page === "budget" && (
               <BudgetPage {...{ data, update, cur, catById, notify }} />

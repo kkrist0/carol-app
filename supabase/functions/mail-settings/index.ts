@@ -3,7 +3,6 @@ import { decryptMailSecret, encryptMailSecret } from "../_shared/mail-crypto.ts"
 import { connectGoogleRefreshToken } from "../_shared/mail-gmail.ts";
 import { getMailConnection, updateMailConnection } from "../_shared/mail-db.ts";
 import { errorResponse, MailError, parseJson, respond, respondOptions } from "../_shared/mail-http.ts";
-import { resendIsConfigured } from "../_shared/mail-resend.ts";
 import { sendSmtpEmail, validateSmtpConfig } from "../_shared/mail-smtp.ts";
 
 type SettingsPayload = Record<string, unknown> & { action?: string };
@@ -58,7 +57,6 @@ async function statusResponse(admin: Parameters<typeof getMailConnection>[0], us
       fromName: smtp?.fromName || "",
       fromEmail: smtp?.fromEmail || "",
     },
-    fallback: { available: resendIsConfigured() },
   };
 }
 

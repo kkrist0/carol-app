@@ -4,7 +4,6 @@ import { decryptMailSecret } from "./mail-crypto.ts";
 import { MailError } from "./mail-http.ts";
 import { buildReminderContent, validEmail } from "./mail-content.js";
 import { sendGmailReminder } from "./mail-gmail.ts";
-import { sendResendReminder, resendIsConfigured } from "./mail-resend.ts";
 import { sendSmtpEmail, validateSmtpConfig } from "./mail-smtp.ts";
 
 type UserIdentity = {
@@ -78,14 +77,13 @@ async function selectProvider(admin: SupabaseClient, userId: string) {
     }
     return { provider: "smtp" as const, connection };
   }
-  if (resendIsConfigured()) return { provider: "resend" as const, connection };
-  throw new MailError("NO_EMAIL_PROVIDER", "Configura Gmail o SMTP, oppure chiedi all’amministratore di attivare il provider di fallback.", 503);
+  throw new MailError("NO_EMAIL_PROVIDER", "Configura un account Google o SMTP nelle Impostazioni per inviare i promemoria.", 503);
 }
 
 async function sendWithProvider(
   admin: SupabaseClient,
   user: UserIdentity,
-  provider: "gmail" | "smtp" | "resend",
+  provider: "gmail" | "smtp",
   connection: Record<string, unknown> | null,
   message: { to: string; subject: string; text: string }
 ) {
@@ -113,7 +111,7 @@ async function sendWithProvider(
     const config = validateSmtpConfig(savedConfig, email);
     return sendSmtpEmail(config, message);
   }
-  return sendResendReminder(email, name, message);
+  throw new MailError("INVALID_PROVIDER", "Metodo email non supportato.", 500);
 }
 
 export async function sendDebtReminder(
