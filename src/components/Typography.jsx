@@ -88,6 +88,125 @@ export function StyleTag() {
       .card-hover, .glass-strong { will-change: transform; }
       .btn-shine::after { content: ""; position: absolute; inset: 0; transform: translateX(-110%) skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); transition: transform .55s ease; }
       .btn-shine:hover::after { transform: translateX(110%) skewX(-18deg); }
+      @media (max-width: 767px) {
+        .mobile-liquid-nav {
+          position: relative;
+          isolation: isolate;
+          overflow: hidden;
+          background:
+            radial-gradient(120% var(--liquid-base-distance) at 50% 0%, rgba(255,255,255,calc(var(--liquid-base-intensity) + var(--liquid-rim-intensity))) 0%, transparent 100%),
+            linear-gradient(145deg, rgba(255,255,255,var(--liquid-tint-opacity)) 0%, rgba(255,255,255,var(--liquid-base-intensity)) var(--liquid-edge-distance), rgba(15,23,42,.68) var(--liquid-rim-distance));
+          border-color: rgba(255,255,255,calc(.12 + var(--liquid-edge-intensity) + var(--liquid-corner-boost)));
+          backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
+          -webkit-backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
+          box-shadow: inset 0 1px 0 rgba(255,255,255,calc(.12 + var(--liquid-rim-intensity))), 0 12px 30px rgba(0,0,0,.3);
+        }
+        .mobile-liquid-nav::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          border-radius: inherit;
+          pointer-events: none;
+          background: linear-gradient(180deg, rgba(255,255,255,calc(var(--liquid-rim-intensity) + var(--liquid-corner-boost))) 0%, transparent var(--liquid-rim-distance));
+        }
+        .mobile-liquid-nav > button { position: relative; z-index: 1; }
+        .mobile-liquid-nav > button[aria-current="page"] {
+          background: rgba(255,255,255,calc(.1 + var(--liquid-tint-opacity)));
+          border-color: rgba(255,255,255,calc(.14 + var(--liquid-edge-intensity)));
+          box-shadow: inset 0 1px 0 rgba(255,255,255,calc(.1 + var(--liquid-rim-intensity)));
+        }
+        .mobile-liquid-fab {
+          position: relative;
+          isolation: isolate;
+          overflow: hidden;
+          border-width: 1px;
+          backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
+          -webkit-backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
+          box-shadow: inset 0 1px 0 rgba(255,255,255,calc(var(--liquid-rim-intensity) + .12)), 0 14px 28px rgba(15,23,42,.34);
+        }
+        .mobile-liquid-fab::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          border-radius: inherit;
+          pointer-events: none;
+          background: linear-gradient(145deg, rgba(255,255,255,calc(var(--liquid-rim-intensity) + .12)), transparent var(--liquid-edge-distance));
+        }
+        .mobile-liquid-fab > svg { position: relative; z-index: 1; }
+        .mobile-liquid-fab--violet {
+          background: linear-gradient(140deg, rgba(129,140,248,var(--liquid-tint-opacity)), rgba(99,102,241,calc(var(--liquid-tint-opacity) - .04)));
+          border-color: rgba(165,180,252,calc(.25 + var(--liquid-edge-intensity) + var(--liquid-corner-boost)));
+          color: #c7d2fe;
+        }
+        .mobile-liquid-fab--teal {
+          background: linear-gradient(140deg, rgba(45,212,191,var(--liquid-tint-opacity)), rgba(20,184,166,calc(var(--liquid-tint-opacity) - .04)));
+          border-color: rgba(94,234,212,calc(.25 + var(--liquid-edge-intensity) + var(--liquid-corner-boost)));
+          color: #99f6e4;
+        }
+        .modal-sheet .modal-actions { background: linear-gradient(to top, rgba(16,19,28,.78) 62%, rgba(16,19,28,0)); }
+        .modal-sheet .modal-actions button:not(.btn-shine) {
+          background: linear-gradient(140deg, rgba(255,255,255,.12), rgba(255,255,255,.045));
+          border: 1px solid rgba(255,255,255,calc(.14 + var(--liquid-edge-intensity)));
+          color: #e2e8f0;
+          backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
+          -webkit-backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
+          box-shadow: inset 0 1px 0 rgba(255,255,255,calc(.1 + var(--liquid-rim-intensity))), 0 6px 16px rgba(0,0,0,.16);
+        }
+        .modal-sheet .modal-actions .btn-shine {
+          background: linear-gradient(140deg, rgba(129,140,248,.78), rgba(139,92,246,.7)) !important;
+          border: 1px solid rgba(199,210,254,calc(.3 + var(--liquid-edge-intensity) + var(--liquid-corner-boost)));
+          color: #fff;
+          backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
+          -webkit-backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
+          box-shadow: inset 0 1px 0 rgba(255,255,255,calc(.18 + var(--liquid-rim-intensity))), 0 8px 18px rgba(99,102,241,.2);
+        }
+        .modal-sheet .modal-validation-message {
+          background: linear-gradient(135deg, rgba(244,63,94,.24), rgba(136,19,55,.16));
+          border-color: rgba(253,164,175,.5);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,calc(var(--liquid-rim-intensity) + .08)), 0 8px 24px rgba(0,0,0,.28);
+        }
+        html.light-theme .modal-sheet .modal-validation-message {
+          background: linear-gradient(135deg, rgba(254,205,211,.78), rgba(255,241,242,.58)) !important;
+          border-color: rgba(190,18,60,.45) !important;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 8px 24px rgba(190,18,60,.12);
+        }
+        html.light-theme .mobile-liquid-nav {
+          background:
+            radial-gradient(120% var(--liquid-base-distance) at 50% 0%, rgba(255,255,255,.72) 0%, transparent 100%),
+            linear-gradient(145deg, rgba(255,255,255,.94) 0%, rgba(248,250,252,.78) var(--liquid-edge-distance), rgba(226,232,240,.72) var(--liquid-rim-distance));
+          border-color: rgba(100,116,139,.24);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 12px 30px rgba(15,23,42,.14);
+        }
+        html.light-theme .mobile-liquid-nav > button { color: #64748b; }
+        html.light-theme .mobile-liquid-nav > button[aria-current="page"] {
+          background: rgba(20,184,166,.12);
+          border-color: rgba(13,148,136,.24);
+          color: #0f766e;
+        }
+        html.light-theme .mobile-liquid-fab--violet {
+          background: linear-gradient(140deg, rgba(129,140,248,.22), rgba(99,102,241,.16));
+          border-color: rgba(79,70,229,.28);
+          color: #4338ca;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.88), 0 12px 24px rgba(79,70,229,.16);
+        }
+        html.light-theme .mobile-liquid-fab--teal {
+          background: linear-gradient(140deg, rgba(45,212,191,.22), rgba(20,184,166,.16));
+          border-color: rgba(13,148,136,.28);
+          color: #0f766e;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.88), 0 12px 24px rgba(13,148,136,.14);
+        }
+        html.light-theme .modal-sheet .modal-actions button:not(.btn-shine) {
+          background: linear-gradient(140deg, rgba(255,255,255,.88), rgba(241,245,249,.72));
+          border-color: rgba(100,116,139,.24);
+          color: #334155;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 6px 16px rgba(15,23,42,.08);
+        }
+        html.light-theme .modal-sheet .modal-actions .btn-shine {
+          background: linear-gradient(140deg, rgba(99,102,241,.86), rgba(124,58,237,.82)) !important;
+          border-color: rgba(79,70,229,.36);
+          color: #fff;
+        }
+      }
       :focus-visible { outline: 2px solid rgba(139,157,249,.65); outline-offset: 2px; border-radius: 10px; }
       ::selection { background: rgba(139,157,249,.35); color: #fff; }
       tbody tr { transition: background .18s ease; }

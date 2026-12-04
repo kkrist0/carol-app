@@ -2012,13 +2012,14 @@ useEffect(() => {
         }}
       >
         {/* Nav Bassa Mobile (80% larghezza) */}
-        <nav className="flex-1 h-14 bg-white/3 border border-white/10 backdrop-blur-xl rounded-full flex justify-around items-center px-2">
+        <nav className="mobile-liquid-nav flex-1 h-14 bg-white/3 border border-white/10 backdrop-blur-xl rounded-full flex justify-around items-center px-2">
           {orderedNav.slice(0,4)
             .map((n) => (
               <button
                 key={n.id}
                 onClick={() => setPage(n.id)}
                 aria-label={n.label}
+                aria-current={page === n.id ? "page" : undefined}
                 className={`flex-1 h-10 rounded-full grid place-items-center transition-all ${
                   page === n.id
                     ? "bg-white/10 text-teal-300 border border-white/15 shadow-sm scale-105"
@@ -2045,7 +2046,7 @@ useEffect(() => {
           /* FAB Viaggio Rapido */
           <button
             onClick={() => setQuickTripExpense({ trip: currentTrip })}
-            className="w-14 h-14 rounded-full bg-teal-500/15 border border-teal-400/30 backdrop-blur-xl text-teal-300 shadow-xl shadow-teal-500/10 hover:bg-teal-500/25 active:scale-95 transition-all grid place-items-center shrink-0 px-2"
+            className="mobile-liquid-fab mobile-liquid-fab--teal w-14 h-14 rounded-full bg-teal-500/15 border border-teal-400/30 backdrop-blur-xl text-teal-300 shadow-xl shadow-teal-500/10 hover:bg-teal-500/25 active:scale-95 transition-all grid place-items-center shrink-0 px-2"
             title={`Aggiungi spesa a ${currentTrip.nome}`}
           >
             <Plane className="w-6 h-6 stroke-[2.2]"/>
@@ -2054,7 +2055,7 @@ useEffect(() => {
           /* FAB Principale (Standard) */
           <button
             onClick={() => setTxModal({})}
-            className="w-14 h-14 rounded-full bg-indigo-500/15 border border-indigo-400/30 backdrop-blur-xl text-indigo-300 shadow-xl shadow-indigo-500/10 hover:bg-indigo-500/25 active:scale-95 transition-all grid place-items-center shrink-0 px-2"
+            className="mobile-liquid-fab mobile-liquid-fab--violet w-14 h-14 rounded-full bg-indigo-500/15 border border-indigo-400/30 backdrop-blur-xl text-indigo-300 shadow-xl shadow-indigo-500/10 hover:bg-indigo-500/25 active:scale-95 transition-all grid place-items-center shrink-0 px-2"
             title="Nuovo movimento"
           >
             <Plus className="w-6 h-6 stroke-[2.2]" />
