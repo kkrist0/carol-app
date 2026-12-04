@@ -68,6 +68,38 @@ export function buildReminderContent({ person, description, remaining, iban }) {
   return { subject, text };
 }
 
+export function buildReminderBatchContent({ person, credits }) {
+  const safePerson = String(person || "Ciao").trim() || "Ciao";
+  const formatAmount = (amount) => new Intl.NumberFormat("it-IT", {
+    style: "currency",
+    currency: "EUR",
+  }).format(amount);
+  const total = credits.reduce((sum, credit) => sum + Number(credit.remaining), 0);
+  const creditLines = credits.flatMap((credit, index) => {
+    const description = String(credit.description || "Credito personale")
+      .trim()
+      .replace(/\s+/g, " ");
+    const iban = String(credit.iban || "").trim().replace(/\s+/g, " ");
+    return [
+      `${index + 1}. ${description}: ${formatAmount(credit.remaining)}`,
+      `   IBAN: ${iban}`,
+    ];
+  });
+  const subject = `Promemoria rimborsi · ${credits.length} ${credits.length === 1 ? "credito" : "crediti"}`;
+  const text = [
+    `Ciao ${safePerson},`,
+    "",
+    "ecco il riepilogo degli importi ancora da rimborsare:",
+    "",
+    ...creditLines,
+    "",
+    `Totale da rimborsare: ${formatAmount(total)}`,
+    "",
+    "Grazie!",
+  ].join("\r\n");
+  return { subject, text };
+}
+
 export function buildMimeMessage({ fromName, fromEmail, to, subject, text, date = new Date() }) {
   const safeFromEmail = safeHeader(fromEmail);
   const safeTo = safeHeader(to);

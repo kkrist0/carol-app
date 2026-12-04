@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import test from "node:test";
-import { buildMimeMessage, encodeGmailRaw, gmailSenderEmail, validEmail, verifiedGoogleEmail } from "./mail-content.js";
+import { buildMimeMessage, buildReminderBatchContent, encodeGmailRaw, gmailSenderEmail, validEmail, verifiedGoogleEmail } from "./mail-content.js";
 
 test("builds UTF-8 RFC 2822 MIME that Gmail accepts as base64url", () => {
   const mime = buildMimeMessage({
@@ -22,6 +22,24 @@ test("builds UTF-8 RFC 2822 MIME that Gmail accepts as base64url", () => {
   assert.match(decoded, /Content-Transfer-Encoding: base64\r\n/);
   assert.equal(Buffer.from(encodedBody, "base64").toString("utf8"), "Ciao, importo residuo: 12,50 €.");
   assert.doesNotMatch(raw, /[+/=]/);
+});
+
+test("builds one reminder email with the per-credit balances and IBANs", () => {
+  const message = buildReminderBatchContent({
+    person: "Simone Rossi",
+    credits: [
+      { description: "Cena condivisa", remaining: 12.5, iban: "IT00 0000 0000 0000 0000 0000 000" },
+      { description: "Viaggio", remaining: 20, iban: "IT11 1111 1111 1111 1111 1111 111" },
+    ],
+  });
+
+  assert.equal(message.subject, "Promemoria rimborsi · 2 crediti");
+  assert.match(message.text, /Ciao Simone Rossi,/);
+  assert.match(message.text, /Cena condivisa: 12,50/);
+  assert.match(message.text, /Viaggio: 20,00/);
+  assert.match(message.text, /IT00 0000/);
+  assert.match(message.text, /IT11 1111/);
+  assert.match(message.text, /Totale da rimborsare: 32,50/);
 });
 
 test("rejects malformed addresses and prevents header injection", () => {

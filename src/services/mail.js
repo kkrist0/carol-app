@@ -56,4 +56,7 @@ export const mailService = {
   sendReminder(creditId, requestId) {
     return invoke("send-debt-reminder", { creditId, requestId });
   },
+  sendReminderBatch(creditIds, requestId) {
+    return invoke("send-debt-reminder", { creditIds, requestId });
+  },
 };

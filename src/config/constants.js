@@ -70,6 +70,7 @@ export function freshData(withDemo) {
     ],
     recurringPayments: [],
     credits: [],
+    contacts: [],
     trips: [],
     tripExpenses: [],
     wishlist: [],

@@ -153,7 +153,7 @@ export function StyleTag() {
           box-shadow: inset 0 1px 0 rgba(255,255,255,calc(.1 + var(--liquid-rim-intensity))), 0 6px 16px rgba(0,0,0,.16);
         }
         .modal-sheet .modal-actions .btn-shine {
-          background: linear-gradient(140deg, rgba(129,140,248,.78), rgba(139,92,246,.7)) !important;
+          background: linear-gradient(140deg, rgba(129,140,248,var(--liquid-tint-opacity)), rgba(99,102,241,calc(var(--liquid-tint-opacity) - .04))) !important;
           border: 1px solid rgba(199,210,254,calc(.3 + var(--liquid-edge-intensity) + var(--liquid-corner-boost)));
           color: #fff;
           backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
@@ -202,9 +202,9 @@ export function StyleTag() {
           box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 6px 16px rgba(15,23,42,.08);
         }
         html.light-theme .modal-sheet .modal-actions .btn-shine {
-          background: linear-gradient(140deg, rgba(99,102,241,.86), rgba(124,58,237,.82)) !important;
+          background: linear-gradient(140deg, rgba(129,140,248,var(--liquid-tint-opacity)), rgba(99,102,241,calc(var(--liquid-tint-opacity) - .04))) !important;
           border-color: rgba(79,70,229,.36);
-          color: #fff;
+          color: #4338ca;
         }
       }
       :focus-visible { outline: 2px solid rgba(139,157,249,.65); outline-offset: 2px; border-radius: 10px; }

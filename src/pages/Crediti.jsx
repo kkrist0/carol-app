@@ -7,6 +7,7 @@ import Modal from "../components/Modal";
 import { Spinner } from "../components/Spinner";
 import { beginGoogleMailConnection } from "../services/googleMailAuth";
 import { mailService } from "../services/mail";
+import { contactFullName, creditPersonKey } from "../utils/contacts";
 import { eur, fmtDate, todayISO, uid } from "../utils/helpers";
 
 const amountLabel = (amount) => Number(amount).toLocaleString("it-IT", { maximumFractionDigits: 2 });
@@ -45,10 +46,12 @@ function refreshCreditTag(data, movementId) {
   if (outstanding > 0) movement.tags.push(`Da prendere ${amountLabel(outstanding)} euro`);
 }
 
-export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user, sendDebtReminder, openSettings }) {
+export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user, sendDebtReminderBatch, openSettings }) {
+  const contacts = data.contacts || [];
   const [editing, setEditing] = useState(null);
   const [collecting, setCollecting] = useState(null);
-  const [sendingReminderId, setSendingReminderId] = useState(null);
+  const [bulkCollecting, setBulkCollecting] = useState(null);
+  const [sendingReminderKey, setSendingReminderKey] = useState(null);
   const [mailSettingsState, setMailSettingsState] = useState({ userId: null, status: null, error: null });
   const [gmailReconnectNeeded, setGmailReconnectNeeded] = useState(false);
   const [reconnectingGoogle, setReconnectingGoogle] = useState(false);
@@ -101,17 +104,25 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
     credits.forEach((credit) => {
       const remaining = Math.max(0, credit.importo - credit.riscosso);
       if (!remaining) return;
-      const name = credit.persona.trim();
-      const key = name.toLocaleLowerCase("it-IT");
-      const summary = byPerson.get(key) || { name, amount: 0, count: 0 };
+      const name = credit.persona.trim().replace(/\s+/g, " ");
+      const email = String(credit.email || "").trim();
+      const key = creditPersonKey(name, email);
+      const summary = byPerson.get(key) || { key, name, email, amount: 0, count: 0, credits: [], creditIds: [] };
       summary.amount += remaining;
       summary.count += 1;
+      summary.credits.push(credit);
+      summary.creditIds.push(credit.id);
       byPerson.set(key, summary);
     });
-    return [...byPerson.values()].sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, "it-IT"));
+    return [...byPerson.values()].sort((a, b) => (
+      b.amount - a.amount
+      || a.name.localeCompare(b.name, "it-IT")
+      || a.email.localeCompare(b.email, "it-IT")
+    ));
   }, [credits]);
   const outstanding = credits.reduce((sum, credit) => sum + Math.max(0, credit.importo - credit.riscosso), 0);
   const collected = credits.reduce((sum, credit) => sum + credit.riscosso, 0);
+  const hasReminderIban = (data.accounts || []).some((account) => account.iban?.trim());
 
   const deleteCredit = (credit) => setConfirmDlg({
     msg: `Eliminare il credito di "${credit.persona}"?`,
@@ -193,36 +204,101 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
     setCollecting(null);
   };
 
-  const sendReminder = async (credit) => {
+  const recordBulkCollection = (person, form) => {
+    const creditsToCollect = person.creditIds.map((id) => data.credits.find((credit) => credit.id === id));
+    if (creditsToCollect.some((credit) => !credit || credit.importo <= credit.riscosso)) {
+      notify("Uno dei crediti non è più aperto. Aggiorna il riepilogo e riprova.");
+      return;
+    }
+
+    const remainingByMovement = new Map();
+    for (const credit of creditsToCollect) {
+      if (!credit.movimentoId) continue;
+      const movement = data.transactions.find((transaction) => transaction.id === credit.movimentoId && transaction.tipo === "spesa");
+      if (!movement) {
+        notify("Un movimento collegato non è disponibile. Nessun rimborso è stato registrato.");
+        return;
+      }
+      const amount = Math.max(0, credit.importo - credit.riscosso);
+      remainingByMovement.set(credit.movimentoId, (remainingByMovement.get(credit.movimentoId) || 0) + amount);
+    }
+
+    for (const [movementId, remaining] of remainingByMovement) {
+      const movement = data.transactions.find((transaction) => transaction.id === movementId);
+      if (remaining > Number(movement?.importo || 0) + 0.000001) {
+        notify("Il residuo dei crediti supera il movimento collegato. Nessun rimborso è stato registrato.");
+        return;
+      }
+    }
+
+    if (!form.data || (creditsToCollect.some((credit) => !credit.movimentoId) && !form.conto)) {
+      notify("Seleziona la data e il conto per registrare i rimborsi.");
+      return;
+    }
+
+    update((draft) => {
+      creditsToCollect.forEach((credit) => {
+        const current = draft.credits.find((entry) => entry.id === credit.id);
+        const amount = Math.max(0, current.importo - current.riscosso);
+        current.riscosso += amount;
+        if (current.movimentoId) {
+          const transaction = draft.transactions.find((entry) => entry.id === current.movimentoId);
+          transaction.importo = Math.max(0, transaction.importo - amount);
+          if (transaction.importo === 0) transaction.deletedAt = new Date().toISOString();
+          refreshCreditTag(draft, current.movimentoId);
+        } else {
+          draft.transactions.unshift({
+            id: uid(),
+            tipo: "entrata",
+            importo: amount,
+            data: form.data,
+            categoria: null,
+            conto: form.conto,
+            metodo: "Bonifico",
+            note: `Rimborso da ${current.persona}${current.descrizione ? `: ${current.descrizione}` : ""}`,
+            tags: ["credito"],
+          });
+        }
+      });
+      draft.transactions.sort((a, b) => b.data.localeCompare(a.data));
+      return draft;
+    });
+    notify(`Rimborsi registrati per ${creditsToCollect.length} crediti`);
+    setBulkCollecting(null);
+  };
+
+  const sendPersonReminder = async (person) => {
     if (!user?.id) {
       notify("Accedi a un account Supabase per inviare i promemoria");
       return;
     }
-    if (sendingReminderId || !sendDebtReminder) return;
+    if (sendingReminderKey || !sendDebtReminderBatch) return;
 
-    setSendingReminderId(credit.id);
+    setSendingReminderKey(person.key);
     try {
       const requestId = crypto.randomUUID();
-      const result = await sendDebtReminder(credit.id, requestId);
+      const result = await sendDebtReminderBatch(person.creditIds, requestId);
       const historyId = result.historyId || requestId;
+      const creditIds = new Set(person.creditIds);
       update((d) => {
-        const current = d.credits.find((entry) => entry.id === credit.id);
-        if (!current) return d;
-        if (!Array.isArray(current.remindersSent)) current.remindersSent = [];
-        if (!current.remindersSent.some((entry) => entry.id === historyId)) {
+        d.credits.forEach((current) => {
+          if (!creditIds.has(current.id)) return;
+          if (!Array.isArray(current.remindersSent)) current.remindersSent = [];
+          if (current.remindersSent.some((entry) => entry.id === historyId)) return;
           current.remindersSent.unshift({
             id: historyId,
             sentAt: result.sentAt,
             provider: result.providerUsed,
-            recipient: result.recipient || credit.email,
+            recipient: result.recipient || person.email,
             messageId: result.messageId || null,
+            batch: true,
           });
-        }
+        });
         return d;
       });
       setGmailReconnectNeeded(false);
       const provider = result.providerUsed === "gmail" ? "Gmail" : "SMTP";
-      notify(`Promemoria inviato via ${provider}`);
+      notify(`Riepilogo promemoria inviato via ${provider}`);
     } catch (error) {
       if (error.code === "GMAIL_TOKEN_EXPIRED") {
         setGmailReconnectNeeded(true);
@@ -243,7 +319,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
         notify(error.message || "Invio del promemoria non riuscito");
       }
     } finally {
-      setSendingReminderId(null);
+      setSendingReminderKey(null);
     }
   };
 
@@ -262,8 +338,6 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
     const remaining = Math.max(0, credit.importo - credit.riscosso);
     const excessReceived = Math.max(0, credit.riscosso - credit.importo);
     const paid = remaining === 0;
-    const reimbursementAccount = data.accounts.find((account) => account.id === credit.contoRimborso) || data.accounts.find((account) => account.iban?.trim());
-    const canSendReminder = Boolean(credit.email?.trim() && reimbursementAccount?.iban?.trim() && remaining > 0);
     const reminderHistory = Array.isArray(credit.remindersSent)
       ? [...credit.remindersSent].sort((a, b) => String(b.sentAt || "").localeCompare(String(a.sentAt || "")))
       : [];
@@ -322,35 +396,6 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
             <span className="text-xs text-rose-300 px-2 py-2">Movimento non disponibile</span>
           )}
           {paid && <span className="text-xs text-emerald-300 px-2 py-2"><CircleCheck className="w-3.5 h-3.5 inline mr-1" />Credito saldato</span>}
-          {canSendReminder && !user ? (
-            <span className="w-full text-[11px] text-slate-500">Accedi a un account Supabase per inviare il promemoria.</span>
-          ) : canSendReminder && mailSettingsLoading ? (
-            <button type="button" disabled className="px-3 py-1.5 rounded-xl border border-white/10 text-xs text-slate-400 opacity-60">
-              <Spinner /><span className="ml-1">Verifica metodo email…</span>
-            </button>
-          ) : canSendReminder && mailReady ? (
-            <button
-              type="button"
-              onClick={() => sendReminder(credit)}
-              disabled={Boolean(sendingReminderId)}
-              aria-busy={sendingReminderId === credit.id}
-              className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-slate-200 text-xs hover:bg-white/10 hover:border-white/20 transition-all disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {sendingReminderId === credit.id
-                ? <><Spinner /><span className="ml-1">Invio…</span></>
-                : <><Mail className="w-3.5 h-3.5 inline mr-1" />Invia promemoria</>}
-            </button>
-          ) : canSendReminder ? (
-            <button
-              type="button"
-              onClick={openSettings}
-              className="px-3 py-1.5 rounded-xl border border-indigo-300/20 bg-indigo-400/10 text-xs text-indigo-100 hover:bg-indigo-400/15"
-            >
-              {mailSettingsError ? "Verifica/configura email" : "Configura email per inviare"}
-            </button>
-          ) : credit.email && !paid ? (
-            <span className="text-[11px] text-slate-500 py-2">Aggiungi un IBAN ai conti per preparare l’email</span>
-          ) : null}
           <BtnGhost onClick={() => setEditing(credit)} className="px-3! py-1.5! text-xs!">Modifica</BtnGhost>
           <button onClick={() => deleteCredit(credit)} aria-label={`Elimina credito di ${credit.persona}`} className="ml-auto text-slate-600 hover:text-rose-300 p-1">
             <Trash2 className="w-4 h-4" />
@@ -400,15 +445,60 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
         {personSummaries.length ? (
           <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
             {personSummaries.map((person) => (
-              <Card key={person.name.toLocaleLowerCase("it-IT")} className="p-4 flex items-center justify-between gap-3" hover={false}>
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-9 h-9 rounded-xl grid place-items-center bg-amber-300/10 text-amber-200 shrink-0"><UserRound className="w-4 h-4" /></span>
-                  <div className="min-w-0">
-                    <p className="text-white truncate">{person.name}</p>
-                    <p className="text-xs text-slate-500">{person.count} {person.count === 1 ? "credito aperto" : "crediti aperti"}</p>
+              <Card key={person.key} className="p-4" hover={false}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-300/10 text-amber-200"><UserRound className="h-4 w-4" /></span>
+                    <div className="min-w-0">
+                      <p className="truncate text-white">{person.name}</p>
+                      <p className="text-xs text-slate-500">{person.count} {person.count === 1 ? "credito aperto" : "crediti aperti"}</p>
+                      <p className="truncate text-[11px] text-slate-500">{person.email || "Email non indicata"}</p>
+                    </div>
                   </div>
+                  <p className="shrink-0 font-display text-lg tabular-nums text-amber-200">{eur(person.amount)}</p>
                 </div>
-                <p className="font-display text-lg text-amber-200 tabular-nums shrink-0">{eur(person.amount)}</p>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  {person.count > 1 && (
+                    <BtnGhost
+                      type="button"
+                      onClick={() => setBulkCollecting(person)}
+                      className="px-3! py-1.5! text-xs!"
+                    >
+                      Registra tutti come rimborsati
+                    </BtnGhost>
+                  )}
+                  {person.email && (
+                    !user ? (
+                      <span className="text-[11px] text-slate-500">Accedi a un account Supabase per inviare il promemoria.</span>
+                    ) : !hasReminderIban ? (
+                      <span className="text-[11px] text-slate-500">Aggiungi un IBAN ai conti per preparare l’email</span>
+                    ) : mailSettingsLoading ? (
+                      <button type="button" disabled className="rounded-xl border border-white/10 px-3 py-1.5 text-xs text-slate-400 opacity-60">
+                        <Spinner /><span className="ml-1">Verifica metodo email…</span>
+                      </button>
+                    ) : mailReady ? (
+                      <button
+                        type="button"
+                        onClick={() => sendPersonReminder(person)}
+                        disabled={Boolean(sendingReminderKey)}
+                        aria-busy={sendingReminderKey === person.key}
+                        className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-200 transition-all hover:border-white/20 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {sendingReminderKey === person.key
+                          ? <><Spinner /><span className="ml-1">Invio riepilogo…</span></>
+                          : <><Mail className="mr-1 inline h-3.5 w-3.5" />Invia promemoria</>}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={openSettings}
+                        className="rounded-xl border border-indigo-300/20 bg-indigo-400/10 px-3 py-1.5 text-xs text-indigo-100 hover:bg-indigo-400/15"
+                      >
+                        {mailSettingsError ? "Verifica/configura email" : "Configura email per inviare"}
+                      </button>
+                    )
+                  )}
+                </div>
               </Card>
             ))}
           </div>
@@ -470,6 +560,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
           entry={editing}
           expenses={expenses}
           accounts={data.accounts}
+          contacts={contacts}
           onClose={() => setEditing(null)}
           onSave={(creditsToSave) => {
             const creditsToSaveList = Array.isArray(creditsToSave) ? creditsToSave : [creditsToSave];
@@ -517,11 +608,20 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
           onSave={(form) => recordCollection(collecting, form)}
         />
       )}
+      {bulkCollecting && (
+        <BulkCollectionModal
+          key={bulkCollecting.key}
+          person={bulkCollecting}
+          accounts={data.accounts}
+          onClose={() => setBulkCollecting(null)}
+          onSave={(form) => recordBulkCollection(bulkCollecting, form)}
+        />
+      )}
     </div>
   );
 }
 
-function CreditModal({ entry, expenses, accounts, onClose, onSave }) {
+function CreditModal({ entry, expenses, accounts, contacts, onClose, onSave }) {
   const [form, setForm] = useState(() => ({
     descrizione: entry?.descrizione || "",
     scadenza: entry?.scadenza || "",
@@ -533,6 +633,7 @@ function CreditModal({ entry, expenses, accounts, onClose, onSave }) {
     persona: entry?.persona || "",
     importo: entry?.importo ?? "",
     email: entry?.email || "",
+    contattoId: entry?.contattoId || "",
   }]);
   const [amountMode, setAmountMode] = useState("individual");
   const [totalAmount, setTotalAmount] = useState("");
@@ -555,9 +656,30 @@ function CreditModal({ entry, expenses, accounts, onClose, onSave }) {
   };
   const setPerson = (index, key, value) => setPeople((current) => current.map((person, personIndex) => (
     personIndex === index
-      ? { ...person, [key]: value, ...(key === "importo" && amountMode === "equal" ? { manualAmount: true } : {}) }
+      ? {
+        ...person,
+        [key]: value,
+        ...(["persona", "email"].includes(key) ? { contattoId: null } : {}),
+        ...(key === "importo" && amountMode === "equal" ? { manualAmount: true } : {}),
+      }
       : person
   )));
+  const selectContact = (index, contactId) => {
+    const contact = contacts.find((entry) => entry.id === contactId);
+    setPeople((current) => current.map((person, personIndex) => {
+      if (personIndex !== index) return person;
+      if (!contact) return { ...person, contattoId: null };
+      return {
+        ...person,
+        contattoId: contact.id,
+        persona: contactFullName(contact),
+        email: contact.email || "",
+      };
+    }));
+  };
+  const availableContacts = [...contacts].sort((a, b) => (
+    contactFullName(a).localeCompare(contactFullName(b), "it-IT")
+  ));
   const maxPersonAmount = (index) => {
     const totalCents = Math.round((Number(totalAmount) || 0) * 100);
     const otherManualCents = people.reduce((sum, person, personIndex) => (
@@ -590,6 +712,7 @@ function CreditModal({ entry, expenses, accounts, onClose, onSave }) {
       note: form.note.trim(),
       movimentoId: form.movimentoId || null,
       email: person.email.trim(),
+      contattoId: person.contattoId || null,
       contoRimborso: form.contoRimborso || null,
     }));
     if (!credits.every((credit) => credit.persona && credit.importo > 0)) return;
@@ -621,6 +744,25 @@ function CreditModal({ entry, expenses, accounts, onClose, onSave }) {
             )}
             {people.map((person, index) => (
               <div key={index} className="mt-2 rounded-xl border border-white/10 bg-white/[0.025] p-3">
+                <div className="mb-3">
+                  <Label>Contatto in Rubrica (facoltativo)</Label>
+                  <Select
+                    value={person.contattoId || ""}
+                    onChange={(event) => selectContact(index, event.target.value)}
+                    disabled={!availableContacts.length}
+                  >
+                    <option value="">{availableContacts.length ? "Seleziona un contatto..." : "Rubrica vuota"}</option>
+                    {availableContacts.map((contact) => {
+                      const details = [contact.email, contact.telefono].filter(Boolean).join(" · ");
+                      return (
+                        <option key={contact.id} value={contact.id}>
+                          {contactFullName(contact)}{details ? ` · ${details}` : ""}
+                        </option>
+                      );
+                    })}
+                  </Select>
+                  {!availableContacts.length && <p className="mt-1 text-[11px] text-slate-500">Aggiungi prima un contatto nella Rubrica.</p>}
+                </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div><Label>Persona</Label><Input required data-modal-invalid={String(!person.persona.trim())} value={person.persona} onChange={(event) => setPerson(index, "persona", event.target.value)} placeholder="Es. Marco" /></div>
                   {entry.id || amountMode === "individual" ? (
@@ -750,6 +892,81 @@ function CollectionModal({ credit, accounts, onClose, onSave }) {
           <div className="modal-actions flex justify-end"><BtnGhost onClick={onClose}>Chiudi</BtnGhost></div>
         </div>
       )}
+    </Modal>
+  );
+}
+
+function BulkCollectionModal({ person, accounts, onClose, onSave }) {
+  const [form, setForm] = useState(() => ({
+    data: todayISO(),
+    conto: accounts[0]?.id || "",
+  }));
+  const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  const hasUnlinkedCredits = person.credits.some((credit) => !credit.movimentoId);
+  const total = person.credits.reduce(
+    (sum, credit) => sum + Math.max(0, credit.importo - credit.riscosso),
+    0,
+  );
+
+  const save = (event) => {
+    event.preventDefault();
+    if (!form.data || (hasUnlinkedCredits && !form.conto)) return;
+    onSave(form);
+  };
+
+  return (
+    <Modal open onClose={onClose} title={`Rimborsi · ${person.name}`}>
+      <form onSubmit={save} className="space-y-4">
+        <div>
+          <p className="text-sm text-slate-300">
+            Registra i {person.count} crediti aperti usando il residuo esatto di ciascuno.
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            Totale da registrare: <span className="font-medium text-amber-200">{eur(total)}</span>. Non verranno create eccedenze.
+          </p>
+        </div>
+        <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.025] p-3">
+          {person.credits.map((credit) => (
+            <div key={credit.id} className="flex items-start justify-between gap-3 text-xs">
+              <div className="min-w-0">
+                <p className="truncate text-slate-200">{credit.descrizione || "Credito personale"}</p>
+                <p className="text-[11px] text-slate-500">
+                  {credit.movimentoId ? "Riduce il movimento collegato" : "Registra un’entrata sul conto selezionato"}
+                </p>
+              </div>
+              <p className="shrink-0 tabular-nums text-amber-200">
+                {eur(Math.max(0, credit.importo - credit.riscosso))}
+              </p>
+            </div>
+          ))}
+        </div>
+        <div>
+          <Label>Data del rimborso</Label>
+          <Input required type="date" value={form.data} onChange={(event) => set("data", event.target.value)} />
+        </div>
+        {hasUnlinkedCredits && accounts.length > 0 && (
+          <div>
+            <Label>Accredita i rimborsi non collegati su</Label>
+            <Select required value={form.conto} onChange={(event) => set("conto", event.target.value)}>
+              <option value="">Seleziona un conto</option>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>{account.nome}</option>
+              ))}
+            </Select>
+          </div>
+        )}
+        {hasUnlinkedCredits && !accounts.length && (
+          <p role="alert" className="text-sm text-rose-300">
+            Aggiungi un conto prima di registrare i rimborsi non collegati.
+          </p>
+        )}
+        <div className="modal-actions flex justify-end gap-2 pt-2">
+          <BtnGhost type="button" onClick={onClose}>Annulla</BtnGhost>
+          <BtnPrimary type="submit" disabled={hasUnlinkedCredits && !accounts.length}>
+            Registra tutti i rimborsi
+          </BtnPrimary>
+        </div>
+      </form>
     </Modal>
   );
 }

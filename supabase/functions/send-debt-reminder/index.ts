@@ -1,5 +1,5 @@
 import { authenticateRequest } from "../_shared/mail-auth.ts";
-import { sendDebtReminder } from "../_shared/debt-reminder.ts";
+import { sendDebtReminder, sendDebtReminderBatch } from "../_shared/debt-reminder.ts";
 import { errorResponse, MailError, parseJson, respond, respondOptions } from "../_shared/mail-http.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -16,8 +16,28 @@ async function handleReminder(request: Request) {
   const payload = await parseJson(request);
   if (!isRecord(payload)) throw new MailError("INVALID_REQUEST", "Richiesta non valida.");
 
-  const creditId = typeof payload.creditId === "string" ? payload.creditId.trim() : "";
   const requestId = typeof payload.requestId === "string" ? payload.requestId.trim() : "";
+  if ("creditIds" in payload) {
+    if ("creditId" in payload || !Array.isArray(payload.creditIds)) {
+      throw new MailError("INVALID_CREDIT_IDS", "Elenco crediti non valido.");
+    }
+    const creditIds = payload.creditIds.map((creditId) => (
+      typeof creditId === "string" ? creditId.trim() : ""
+    ));
+    if (
+      !creditIds.length
+      || creditIds.some((creditId) => !creditId || creditId.length > 200)
+      || new Set(creditIds).size !== creditIds.length
+    ) {
+      throw new MailError("INVALID_CREDIT_IDS", "Elenco crediti non valido.");
+    }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+      throw new MailError("INVALID_REQUEST_ID", "Identificativo richiesta non valido.");
+    }
+    return respond(await sendDebtReminderBatch(admin, user, creditIds, requestId));
+  }
+
+  const creditId = typeof payload.creditId === "string" ? payload.creditId.trim() : "";
   if (!creditId || creditId.length > 200) {
     throw new MailError("INVALID_CREDIT_ID", "Identificativo credito non valido.");
   }

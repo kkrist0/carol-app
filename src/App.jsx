@@ -96,11 +96,14 @@ const Ricorrenti = lazy(() =>
 const Crediti = lazy(() =>
   import("./pages/Crediti").then((module) => ({ default: module.Crediti }))
 );
+const Rubrica = lazy(() =>
+  import("./pages/Rubrica").then((module) => ({ default: module.Rubrica }))
+);
 import { storage } from "./services/storage";
 import { Spinner } from "./components/Spinner";
 import { StyleTag } from "./components/Typography";
 import { marketData } from "./services/markets";
-import { ArrowDown, ArrowUp, BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, LayoutDashboard, LogOut, Menu as MenuIcon, Plane, Plus, Search, Settings, Tags, Target, Trophy, WalletCards, X } from "lucide-react";
+import { BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, LayoutDashboard, LogOut, Menu as MenuIcon, Plane, Plus, Search, Settings, Tags, Target, Trophy, UserRound, WalletCards, X } from "lucide-react";
 import { supabase, supabaseConfigured } from "./services/supabase";
 import { AuthScreen } from "./components/AuthScreen";
 import { AccountSetup } from "./components/AccountSetup";
@@ -420,9 +423,18 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
   const [palette, setPalette] = useState(false);
   const [quickCreate, setQuickCreate] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [reorderMode, setReorderMode] = useState(false);
-  const [mobileReorderMode, setMobileReorderMode] = useState(false);
   const [draggedNavId, setDraggedNavId] = useState(null);
+  const [navEntranceComplete, setNavEntranceComplete] = useState(false);
+  const [desktopNavDropTarget, setDesktopNavDropTarget] = useState(null);
+  const [mobileDropTarget, setMobileDropTarget] = useState(null);
+  const mobileNavGridRef = useRef(null);
+  const desktopNavDragRef = useRef(null);
+  const suppressDesktopNavClickRef = useRef(false);
+  const desktopNavClickResetRef = useRef(null);
+  const mobileTouchDragRef = useRef(null);
+  const mobileNavReorderRef = useRef(null);
+  const suppressMobileNavClickRef = useRef(false);
+  const mobileNavClickResetRef = useRef(null);
   const menuTriggerRef = useRef(null);
   const menuCloseRef = useRef(null);
   const menuSheetRef = useRef(null);
@@ -509,6 +521,7 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
     if (!d.goals) d.goals = [];
     if (!d.recurringPayments) d.recurringPayments = [];
     if (!d.credits) d.credits = [];
+    if (!Array.isArray(d.contacts)) d.contacts = [];
     if (!d.trips) d.trips = [];
     if (!d.tripExpenses) d.tripExpenses = [];
     if (!d.wishlist) d.wishlist = [];
@@ -676,10 +689,10 @@ useEffect(() => {
         return false;
       }
     },
-    [notify, isAuthenticated]
+    [notify, isAuthenticated, setSyncError]
   );
 
-  const sendDebtReminder = useCallback(async (creditId, requestId) => {
+  const sendDebtReminderBatch = useCallback(async (creditIds, requestId) => {
     if (!user?.id) {
       throw new MailServiceError("AUTH_REQUIRED", "Accedi a un account Supabase per inviare i promemoria.");
     }
@@ -687,7 +700,7 @@ useEffect(() => {
     if (!saved) {
       throw new MailServiceError("SYNC_FAILED", "Impossibile sincronizzare i dati prima dell’invio. Riprova quando la connessione è disponibile.");
     }
-    return mailService.sendReminder(creditId, requestId);
+    return mailService.sendReminderBatch(creditIds, requestId);
   }, [data, pushNow, user?.id]);
 
   const pullNow = useCallback(async () => {
@@ -722,7 +735,7 @@ useEffect(() => {
       });
       notify(isAuthenticated ? "Lettura account non riuscita" : "Lettura dal foglio non riuscita");
     }
-  }, [notify, normalize, isAuthenticated]);
+  }, [notify, normalize, isAuthenticated, setSyncError]);
 
   /* ---------- Autosave + backup rotativi ---------- */
   useEffect(() => {
@@ -1399,7 +1412,8 @@ useEffect(() => {
     { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard className="w-4 h-4"/> },
     { id: "movimenti", label: "Movimenti", icon: <HandCoins className="w-4 h-4"/> },
     { id: "ricorrenti", label: "Ricorrenti", icon: <CalendarClock className="w-4 h-4"/> },
-    { id: "crediti", label: "Crediti", icon: <HandCoins className="w-4 h-4"/> },
+    { id: "crediti", label: "Crediti", icon: <HandCoins className="w-4 h-4" style={{ transform: "scaleX(-1)" }} /> },
+    { id: "rubrica", label: "Rubrica", icon: <UserRound className="w-4 h-4"/> },
     { id: "budget", label: "Budget", icon: <Target className="w-4 h-4"/> },
     { id: "categorie", label: "Categorie", icon: <Tags className="w-4 h-4"/> },
     { id: "conti", label: "Conti", icon: <WalletCards className="w-4 h-4"/> },
@@ -1421,22 +1435,243 @@ useEffect(() => {
       .filter(Boolean);
   }, [data, NAV]);
 
-  const moveNavItem = (sourceId, targetId) => {
-    if (!sourceId || !targetId || sourceId === targetId) return;
-    const ids = orderedNav.map((n) => n.id);
-    const from = ids.indexOf(sourceId);
-    const to = ids.indexOf(targetId);
-    if (from < 0 || to < 0) return;
-    const next = [...ids];
-    next.splice(from, 1);
-    next.splice(to, 0, sourceId);
+  const saveNavOrder = (next) => {
     update((d) => {
       if (!d.settings) d.settings = {};
       d.settings.navOrder = next;
       return d;
     });
-    setDraggedNavId(null);
   };
+
+  const swapNavItems = (sourceId, targetId) => {
+    if (!sourceId || !targetId || sourceId === targetId) return;
+    setNavEntranceComplete(true);
+    const ids = orderedNav.map((n) => n.id);
+    const sourceIndex = ids.indexOf(sourceId);
+    const targetIndex = ids.indexOf(targetId);
+    if (sourceIndex < 0 || targetIndex < 0) return;
+
+    const next = [...ids];
+    [next[sourceIndex], next[targetIndex]] = [next[targetIndex], next[sourceIndex]];
+
+    saveNavOrder(next);
+    setDraggedNavId(null);
+    setDesktopNavDropTarget(null);
+    setMobileDropTarget(null);
+  };
+
+  const startDesktopNavDrag = (event, sourceId) => {
+    if (!event.isPrimary || event.pointerType === "touch" || event.button !== 0) return;
+
+    const drag = {
+      sourceId,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+      targetId: null,
+      timer: null,
+    };
+    desktopNavDragRef.current = drag;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.timer = window.setTimeout(() => {
+      if (desktopNavDragRef.current !== drag) return;
+      drag.active = true;
+      setNavEntranceComplete(true);
+      setDraggedNavId(sourceId);
+    }, 300);
+  };
+
+  const handleDesktopNavPointerMove = (event) => {
+    const drag = desktopNavDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    if (!drag.active) {
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 10) {
+        window.clearTimeout(drag.timer);
+        desktopNavDragRef.current = null;
+      }
+      return;
+    }
+
+    const target = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest?.("[data-desktop-nav-id]");
+    const targetId = target?.dataset.desktopNavId;
+    drag.targetId = targetId && targetId !== drag.sourceId ? targetId : null;
+    setDesktopNavDropTarget((current) => current === drag.targetId ? current : drag.targetId);
+  };
+
+  const finishDesktopNavDrag = (event, cancelled = false) => {
+    const drag = desktopNavDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    window.clearTimeout(drag.timer);
+    desktopNavDragRef.current = null;
+    if (!drag.active) return;
+
+    if (!cancelled && drag.targetId) swapNavItems(drag.sourceId, drag.targetId);
+    setDraggedNavId(null);
+    setDesktopNavDropTarget(null);
+    suppressDesktopNavClickRef.current = true;
+    window.clearTimeout(desktopNavClickResetRef.current);
+    desktopNavClickResetRef.current = window.setTimeout(() => {
+      suppressDesktopNavClickRef.current = false;
+    }, 250);
+  };
+
+  useEffect(() => {
+    mobileNavReorderRef.current = swapNavItems;
+  });
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const grid = mobileNavGridRef.current;
+    if (!grid) return undefined;
+
+    const resetClickSuppression = () => {
+      suppressMobileNavClickRef.current = true;
+      window.clearTimeout(mobileNavClickResetRef.current);
+      mobileNavClickResetRef.current = window.setTimeout(() => {
+        suppressMobileNavClickRef.current = false;
+      }, 250);
+    };
+
+    const cancelTouchDrag = () => {
+      const drag = mobileTouchDragRef.current;
+      if (drag?.timer) window.clearTimeout(drag.timer);
+      mobileTouchDragRef.current = null;
+      if (drag?.active) {
+        resetClickSuppression();
+        setDraggedNavId(null);
+        setMobileDropTarget(null);
+      }
+    };
+
+    const handleTouchStart = (event) => {
+      if (event.touches.length !== 1) {
+        cancelTouchDrag();
+        return;
+      }
+
+      const item = event.target.closest?.("[data-mobile-nav-id]");
+      if (!item || !grid.contains(item)) return;
+
+      const touch = event.touches[0];
+      const drag = {
+        sourceId: item.dataset.mobileNavId,
+        startX: touch.clientX,
+        startY: touch.clientY,
+        active: false,
+        targetId: null,
+        timer: null,
+      };
+      mobileTouchDragRef.current = drag;
+      drag.timer = window.setTimeout(() => {
+        if (mobileTouchDragRef.current !== drag) return;
+        drag.active = true;
+        suppressMobileNavClickRef.current = true;
+        setDraggedNavId(drag.sourceId);
+      }, 300);
+    };
+
+    const handleTouchMove = (event) => {
+      const drag = mobileTouchDragRef.current;
+      if (!drag || event.touches.length !== 1) {
+        cancelTouchDrag();
+        return;
+      }
+
+      const touch = event.touches[0];
+      if (!drag.active) {
+        if (Math.hypot(touch.clientX - drag.startX, touch.clientY - drag.startY) > 10) {
+          window.clearTimeout(drag.timer);
+          mobileTouchDragRef.current = null;
+          resetClickSuppression();
+        }
+        return;
+      }
+
+      event.preventDefault();
+      const gridRect = grid.getBoundingClientRect();
+      if (
+        touch.clientX < gridRect.left
+        || touch.clientX > gridRect.right
+        || touch.clientY < gridRect.top
+        || touch.clientY > gridRect.bottom
+      ) {
+        drag.targetId = null;
+        setMobileDropTarget(null);
+        return;
+      }
+
+      const element = document.elementFromPoint(touch.clientX, touch.clientY);
+      let target = element?.closest?.("[data-mobile-nav-id]");
+      if (target?.dataset.mobileNavId === drag.sourceId) {
+        drag.targetId = null;
+        setMobileDropTarget(null);
+        return;
+      }
+
+      if (!target || !grid.contains(target)) {
+        let nearestDistance = Infinity;
+        for (const candidate of grid.querySelectorAll("[data-mobile-nav-id]")) {
+          if (candidate.dataset.mobileNavId === drag.sourceId) continue;
+          const rect = candidate.getBoundingClientRect();
+          const distanceX = Math.max(rect.left - touch.clientX, 0, touch.clientX - rect.right);
+          const distanceY = Math.max(rect.top - touch.clientY, 0, touch.clientY - rect.bottom);
+          const distance = distanceX ** 2 + distanceY ** 2;
+          if (distance < nearestDistance) {
+            nearestDistance = distance;
+            target = candidate;
+          }
+        }
+      }
+
+      if (!target) return;
+      const targetId = target.dataset.mobileNavId;
+      drag.targetId = targetId;
+      setMobileDropTarget((current) => (
+        current?.navId === targetId && current.position === "swap"
+          ? current
+          : { navId: targetId, position: "swap" }
+      ));
+    };
+
+    const handleTouchEnd = (event) => {
+      const drag = mobileTouchDragRef.current;
+      if (!drag) return;
+      window.clearTimeout(drag.timer);
+      mobileTouchDragRef.current = null;
+      if (!drag.active) return;
+
+      event.preventDefault();
+      if (drag.targetId) {
+        mobileNavReorderRef.current?.(drag.sourceId, drag.targetId);
+      }
+      setDraggedNavId(null);
+      setMobileDropTarget(null);
+      resetClickSuppression();
+    };
+
+    grid.addEventListener("touchstart", handleTouchStart, { passive: true });
+    grid.addEventListener("touchmove", handleTouchMove, { passive: false });
+    grid.addEventListener("touchend", handleTouchEnd, { passive: false });
+    grid.addEventListener("touchcancel", cancelTouchDrag, { passive: true });
+
+    return () => {
+      grid.removeEventListener("touchstart", handleTouchStart);
+      grid.removeEventListener("touchmove", handleTouchMove);
+      grid.removeEventListener("touchend", handleTouchEnd);
+      grid.removeEventListener("touchcancel", cancelTouchDrag);
+      cancelTouchDrag();
+    };
+  }, [menuOpen]);
+
+  useEffect(() => () => {
+    window.clearTimeout(mobileNavClickResetRef.current);
+    window.clearTimeout(desktopNavClickResetRef.current);
+  }, []);
 
   const mainRef = useRef(null);
 
@@ -1535,28 +1770,42 @@ useEffect(() => {
               </span>
             </div>
           </div>
-          {orderedNav.map((n, i) => (
+          {orderedNav.map((n) => (
             <button
               key={n.id}
-              draggable={reorderMode}
-              onClick={() => {
-                if (reorderMode) return;
+              data-desktop-nav-id={n.id}
+              onClick={(event) => {
+                if (suppressDesktopNavClickRef.current) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  suppressDesktopNavClickRef.current = false;
+                  window.clearTimeout(desktopNavClickResetRef.current);
+                  return;
+                }
                 setPage(n.id);
               }}
-              onDragStart={() => setDraggedNavId(n.id)}
-              onDragOver={(e) => {
-                e.preventDefault();
+              onPointerDown={(event) => startDesktopNavDrag(event, n.id)}
+              onPointerMove={handleDesktopNavPointerMove}
+              onPointerUp={finishDesktopNavDrag}
+              onPointerCancel={(event) => finishDesktopNavDrag(event, true)}
+              onAnimationEnd={(event) => {
+                if (n.id === NAV[NAV.length - 1].id && event.animationName === "fadeUp") {
+                  setNavEntranceComplete(true);
+                }
               }}
-              onDrop={() => moveNavItem(draggedNavId, n.id)}
-              onDragEnd={() => setDraggedNavId(null)}
+              aria-description="Tieni premuto e trascina sopra un'altra voce per invertirle; fai clic per aprire la sezione."
               className={`relative flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition-all duration-200 ${
                 page === n.id
                   ? "bg-white/8 text-white font-medium active-nav-btn"
                 : "text-slate-400 hover:text-white hover:bg-white/5 hover:translate-x-0.5"
-              } ${reorderMode ? "cursor-grab" : "cursor-pointer"}`}
+              } ${draggedNavId === n.id ? "cursor-grabbing opacity-50" : "cursor-grab"} ${
+                desktopNavDropTarget === n.id ? "ring-1 ring-indigo-300/70 bg-indigo-400/10" : ""
+              } select-none`}
               style={{
-                animation: `fadeUp .5s both`,
-                animationDelay: `${60 + i * 40}ms`,
+                animationName: navEntranceComplete ? "none" : "fadeUp",
+                animationDuration: "0.5s",
+                animationFillMode: "both",
+                animationDelay: `${60 + NAV.findIndex((item) => item.id === n.id) * 40}ms`,
               }}
             >
               {page === n.id && (
@@ -1565,7 +1814,6 @@ useEffect(() => {
                   style={{ animation: "fadeIn .25s both" }}
                 />
               )}
-              {reorderMode && <span className="text-slate-500 text-sm">⋮⋮</span>}
               <span
                 className={`text-base transition-opacity ${
                   page === n.id ? "opacity-100" : "opacity-60"
@@ -1576,12 +1824,6 @@ useEffect(() => {
               {n.label}
             </button>
           ))}
-          <button
-            onClick={() => setReorderMode((v) => !v)}
-            className="mt-3 px-2 py-1 rounded-full text-[8px] uppercase tracking-[0.28em] text-slate-500/70 hover:text-slate-300 hover:bg-white/5 transition-all self-center w-fit"
-          >
-            {reorderMode ? "confirm" : "change order"}
-          </button>
           <div className="mt-auto px-2">
             <button
               onClick={() => setPalette(true)}
@@ -1741,9 +1983,12 @@ useEffect(() => {
             )}
             {page === "crediti" && (
               <Crediti
-                {...{ data, update, notify, setConfirmDlg, quickCreate, user, sendDebtReminder }}
+                {...{ data, update, notify, setConfirmDlg, quickCreate, user, sendDebtReminderBatch }}
                 openSettings={() => setPage("impostazioni")}
               />
+            )}
+            {page === "rubrica" && (
+              <Rubrica {...{ data, update, notify, setConfirmDlg }} />
             )}
             {page === "budget" && (
               <BudgetPage {...{ data, update, cur, catById, notify }} />
@@ -1885,18 +2130,6 @@ useEffect(() => {
                     <Search className="h-5 w-5" aria-hidden="true" />
                   </button>
                   <button
-                    type="button"
-                    aria-pressed={mobileReorderMode}
-                    onClick={() => setMobileReorderMode((value) => !value)}
-                    className={`min-h-11 rounded-xl border px-3 text-xs font-medium transition-colors ${
-                      mobileReorderMode
-                        ? "border-indigo-400/40 bg-indigo-500/15 text-indigo-200"
-                        : "border-white/10 bg-white/5 text-slate-300 active:bg-white/10"
-                    }`}
-                  >
-                    {mobileReorderMode ? "Fine" : "Riordina"}
-                  </button>
-                  <button
                     ref={menuCloseRef}
                     type="button"
                     onClick={() => setMenuOpen(false)}
@@ -1913,58 +2146,38 @@ useEffect(() => {
               aria-label="Sezioni dell'app"
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4"
             >
-              <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
-                {orderedNav.map((n, i) => (
+              <div ref={mobileNavGridRef} className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
+                {orderedNav.map((n) => (
                   <div key={n.id} className="min-w-0">
-                    {mobileReorderMode ? (
-                      <div className="flex min-h-[68px] items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
-                        <div className="flex min-w-0 items-center gap-2.5 text-slate-200">
-                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/5 text-slate-300">
-                            {n.icon}
-                          </span>
-                          <span className="truncate text-sm font-medium">{n.label}</span>
-                        </div>
-                        <div className="flex shrink-0 gap-1">
-                          <button
-                            type="button"
-                            aria-label={`Sposta ${n.label} in alto`}
-                            disabled={i === 0}
-                            onClick={() => moveNavItem(n.id, orderedNav[i - 1]?.id)}
-                            className="grid min-h-11 min-w-11 place-items-center rounded-xl bg-white/5 text-slate-300 transition-colors active:bg-white/15 disabled:opacity-30"
-                          >
-                            <ArrowUp className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Sposta ${n.label} in basso`}
-                            disabled={i === orderedNav.length - 1}
-                            onClick={() => moveNavItem(n.id, orderedNav[i + 1]?.id)}
-                            className="grid min-h-11 min-w-11 place-items-center rounded-xl bg-white/5 text-slate-300 transition-colors active:bg-white/15 disabled:opacity-30"
-                          >
-                            <ArrowDown className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPage(n.id);
-                          setMenuOpen(false);
-                        }}
-                        aria-current={page === n.id ? "page" : undefined}
-                        className={`flex min-h-[68px] w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors active:scale-[0.98] ${
-                          page === n.id
-                            ? "border-indigo-400/40 bg-indigo-500/15 text-white"
-                            : "border-white/10 bg-white/5 text-slate-300 active:bg-white/10"
-                        }`}
-                      >
-                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/5 text-slate-200">
-                          {n.icon}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-sm font-medium">{n.label}</span>
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      data-mobile-nav-id={n.id}
+                      data-dragging={draggedNavId === n.id ? "true" : undefined}
+                      data-drop-position={mobileDropTarget?.navId === n.id ? mobileDropTarget.position : undefined}
+                      onClick={(event) => {
+                        if (suppressMobileNavClickRef.current) {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          suppressMobileNavClickRef.current = false;
+                          window.clearTimeout(mobileNavClickResetRef.current);
+                          return;
+                        }
+                        setPage(n.id);
+                        setMenuOpen(false);
+                      }}
+                      aria-current={page === n.id ? "page" : undefined}
+                      aria-description="Tieni premuto e trascina per riordinare; tocca per aprire la sezione."
+                      className={`mobile-nav-sort-item flex min-h-[68px] w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors active:scale-[0.98] ${
+                        page === n.id
+                          ? "border-indigo-400/40 bg-indigo-500/15 text-white"
+                          : "border-white/10 bg-white/5 text-slate-300 active:bg-white/10"
+                      }`}
+                    >
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/5 text-slate-200">
+                        {n.icon}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium">{n.label}</span>
+                    </button>
                   </div>
                 ))}
               </div>
