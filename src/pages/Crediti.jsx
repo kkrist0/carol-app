@@ -4,6 +4,8 @@ import { BtnGhost, BtnPrimary } from "../components/Buttons";
 import { Card } from "../components/Card";
 import { Input, Label, Select } from "../components/Forms";
 import Modal from "../components/Modal";
+import { Spinner } from "../components/Spinner";
+import { beginGoogleMailConnection } from "../services/googleMailAuth";
 import { eur, fmtDate, todayISO, uid } from "../utils/helpers";
 
 const amountLabel = (amount) => Number(amount).toLocaleString("it-IT", { maximumFractionDigits: 2 });
@@ -42,9 +44,12 @@ function refreshCreditTag(data, movementId) {
   if (outstanding > 0) movement.tags.push(`Da prendere ${amountLabel(outstanding)} euro`);
 }
 
-export function Crediti({ data, update, notify, setConfirmDlg, quickCreate }) {
+export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user, sendDebtReminder }) {
   const [editing, setEditing] = useState(null);
   const [collecting, setCollecting] = useState(null);
+  const [sendingReminderId, setSendingReminderId] = useState(null);
+  const [gmailReconnectNeeded, setGmailReconnectNeeded] = useState(false);
+  const [reconnectingGoogle, setReconnectingGoogle] = useState(false);
   const [openCreditsOpen, setOpenCreditsOpen] = useState(true);
   const [archivedOpen, setArchivedOpen] = useState(false);
   useEffect(() => {
@@ -165,24 +170,72 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate }) {
     setCollecting(null);
   };
 
+  const sendReminder = async (credit) => {
+    if (!user?.id) {
+      notify("Accedi a un account Supabase per inviare i promemoria");
+      return;
+    }
+    if (sendingReminderId || !sendDebtReminder) return;
+
+    setSendingReminderId(credit.id);
+    try {
+      const requestId = crypto.randomUUID();
+      const result = await sendDebtReminder(credit.id, requestId);
+      const historyId = result.historyId || requestId;
+      update((d) => {
+        const current = d.credits.find((entry) => entry.id === credit.id);
+        if (!current) return d;
+        if (!Array.isArray(current.remindersSent)) current.remindersSent = [];
+        if (!current.remindersSent.some((entry) => entry.id === historyId)) {
+          current.remindersSent.unshift({
+            id: historyId,
+            sentAt: result.sentAt,
+            provider: result.providerUsed,
+            recipient: result.recipient || credit.email,
+            messageId: result.messageId || null,
+          });
+        }
+        return d;
+      });
+      setGmailReconnectNeeded(false);
+      const provider = result.providerUsed === "gmail"
+        ? "Gmail"
+        : result.providerUsed === "smtp"
+          ? "SMTP"
+          : "fallback";
+      notify(`Promemoria inviato via ${provider}`);
+    } catch (error) {
+      if (error.code === "GMAIL_TOKEN_EXPIRED") {
+        setGmailReconnectNeeded(true);
+        notify("Accesso Gmail scaduto. Ricollega l’account dalle impostazioni.");
+      } else {
+        notify(error.message || "Invio del promemoria non riuscito");
+      }
+    } finally {
+      setSendingReminderId(null);
+    }
+  };
+
+  const reconnectGoogle = async () => {
+    if (!user || reconnectingGoogle) return;
+    setReconnectingGoogle(true);
+    try {
+      await beginGoogleMailConnection(user);
+    } catch (error) {
+      notify(error.message || "Ricollegamento Google non riuscito");
+      setReconnectingGoogle(false);
+    }
+  };
+
   const renderCreditCards = (entries) => entries.map((credit, index) => {
     const remaining = Math.max(0, credit.importo - credit.riscosso);
     const excessReceived = Math.max(0, credit.riscosso - credit.importo);
     const paid = remaining === 0;
     const reimbursementAccount = data.accounts.find((account) => account.id === credit.contoRimborso) || data.accounts.find((account) => account.iban?.trim());
     const canSendReminder = Boolean(credit.email?.trim() && reimbursementAccount?.iban?.trim() && remaining > 0);
-    const emailSubject = `Promemoria rimborso${credit.descrizione ? ` · ${credit.descrizione}` : ""}`;
-    const emailBody = [
-      `Ciao ${credit.persona},`,
-      "",
-      `ti scrivo per ricordarti l'importo ancora da rimborsare${credit.descrizione ? ` per ${credit.descrizione}` : ""}: ${eur(remaining)}.`,
-      "",
-      `Puoi effettuare il bonifico a questo IBAN: ${reimbursementAccount?.iban || ""}`,
-      "",
-      "Grazie!",
-    ].join("\n");
-    const mailto = `mailto:${encodeURIComponent(credit.email || "")}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
-    const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(credit.email || "")}&su=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
+    const reminderHistory = Array.isArray(credit.remindersSent)
+      ? [...credit.remindersSent].sort((a, b) => String(b.sentAt || "").localeCompare(String(a.sentAt || "")))
+      : [];
     return (
       <Card key={credit.id} className="p-5 relative overflow-hidden" delay={60 + index * 50}>
         <div className="flex items-start justify-between gap-3">
@@ -211,6 +264,23 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate }) {
           </p>
         )}
         {credit.email && <p className="text-xs text-slate-500 mt-2 truncate">{credit.email}</p>}
+        {reminderHistory.length > 0 && (
+          <div className="mt-3 rounded-xl border border-white/6 bg-white/[0.025] p-3">
+            <p className="mb-1.5 text-[11px] uppercase tracking-wider text-slate-500">
+              Promemoria inviati · {reminderHistory.length}
+            </p>
+            <ul className="space-y-1">
+              {reminderHistory.slice(0, 4).map((entry, historyIndex) => (
+                <li key={entry.id || `${entry.sentAt}-${historyIndex}`} className="text-[11px] text-slate-400">
+                  {entry.sentAt ? new Date(entry.sentAt).toLocaleString("it-IT") : "Data non disponibile"}
+                  {" · "}
+                  {entry.provider === "gmail" ? "Gmail" : entry.provider === "smtp" ? "SMTP" : "Fallback"}
+                  {entry.recipient ? ` · ${entry.recipient}` : ""}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2 mt-4">
           {(!paid || credit.movimentoId) && (!credit.movimentoId || data.transactions.some((transaction) => transaction.id === credit.movimentoId && transaction.tipo === "spesa")) && (
             <BtnPrimary onClick={() => setCollecting(credit)} className="px-3! py-1.5! text-xs!">
@@ -222,20 +292,23 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate }) {
           )}
           {paid && <span className="text-xs text-emerald-300 px-2 py-2"><CircleCheck className="w-3.5 h-3.5 inline mr-1" />Credito saldato</span>}
           {canSendReminder ? (
-            <a
-              href={mailto}
-              onClick={(event) => {
-                if (window.matchMedia("(pointer: coarse)").matches) return;
-                event.preventDefault();
-                window.open(gmailComposeUrl, "_blank", "noopener,noreferrer");
-              }}
-              className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-slate-200 text-xs hover:bg-white/10 hover:border-white/20 transition-all"
+            <button
+              type="button"
+              onClick={() => sendReminder(credit)}
+              disabled={!user || Boolean(sendingReminderId)}
+              aria-busy={sendingReminderId === credit.id}
+              className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-slate-200 text-xs hover:bg-white/10 hover:border-white/20 transition-all disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Mail className="w-3.5 h-3.5 inline mr-1" />Prepara email
-            </a>
+              {sendingReminderId === credit.id
+                ? <><Spinner /><span className="ml-1">Invio…</span></>
+                : <><Mail className="w-3.5 h-3.5 inline mr-1" />Invia promemoria</>}
+            </button>
           ) : credit.email && !paid ? (
             <span className="text-[11px] text-slate-500 py-2">Aggiungi un IBAN ai conti per preparare l’email</span>
           ) : null}
+          {!user && canSendReminder && (
+            <span className="w-full text-[11px] text-slate-500">Accedi a un account Supabase per inviare il promemoria.</span>
+          )}
           <BtnGhost onClick={() => setEditing(credit)} className="px-3! py-1.5! text-xs!">Modifica</BtnGhost>
           <button onClick={() => deleteCredit(credit)} aria-label={`Elimina credito di ${credit.persona}`} className="ml-auto text-slate-600 hover:text-rose-300 p-1">
             <Trash2 className="w-4 h-4" />
@@ -254,6 +327,16 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate }) {
         </div>
         <BtnPrimary onClick={() => setEditing({})}><Plus className="w-4 h-4 inline mr-1" />Nuovo</BtnPrimary>
       </header>
+      {gmailReconnectNeeded && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-400/[0.07] p-3 text-xs text-amber-100">
+          <span>Il token Gmail è scaduto. Ricollega Google per continuare a inviare da quell’account oppure configura SMTP in Impostazioni.</span>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={reconnectGoogle} disabled={reconnectingGoogle} className="rounded-lg border border-amber-300/30 px-3 py-1.5 font-medium hover:bg-amber-300/10 disabled:opacity-50">
+              {reconnectingGoogle ? "Ricollegamento…" : "Ricollega account Google"}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 mb-5">
         <Card className="p-4" hover={false}>
           <p className="text-xs text-slate-400">Ancora da ricevere</p>
@@ -451,7 +534,9 @@ function CreditModal({ entry, expenses, accounts, onClose, onSave }) {
   const save = (event) => {
     event.preventDefault();
     const credits = people.map((person, index) => ({
+      ...entry,
       id: entry.id || uid(),
+      reminderSchedule: entry.reminderSchedule ?? null,
       ...form,
       persona: person.persona.trim(),
       descrizione: form.descrizione.trim(),

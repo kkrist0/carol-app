@@ -50,6 +50,68 @@ I provider possono limitare o cambiare i propri endpoint e le quotazioni non son
 
 Logo.dev fornisce una **publishable key** da usare direttamente nel client: non è necessario un proxy Edge Function. Imposta `VITE_LOGODEV_TOKEN` nel `.env.local` per lo sviluppo e come **Actions repository variable** per GitHub Pages. La chiave viene inclusa nel bundle browser per contratto; eventuali limiti di utilizzo o restrizioni di dominio vanno configurati nel dashboard Logo.dev. Con la variabile presente, i loghi si attivano per tutti e la configurazione individuale viene nascosta; senza di essa, l'app autenticata indica che la configurazione condivisa è in attesa, mentre la modalità solo locale conserva la configurazione personale esistente.
 
+## 6. Promemoria email manuali per i crediti
+
+L'invio parte solo dal pulsante in **Crediti**. Non sono attivi scheduler, `pg_cron` o invii automatici. `send-debt-reminder` verifica il JWT, rilegge credito e conto da `user_app_state`, registra in modo idempotente il tentativo e aggiorna `remindersSent` solo dopo la conferma del provider. Le scritture dello stato passano da `save_user_app_state`, che preserva lo storico server-side. Le tabelle `user_mail_connections` e `reminder_logs` hanno RLS; il client non può leggere i token o le password SMTP.
+
+### Provider email
+
+L'ordine è Gmail → SMTP → Resend, scegliendo il primo metodo configurato. Se il metodo scelto fallisce, l'invio si ferma e mostra un errore: non viene usato silenziosamente un mittente diverso. Resend è il fallback solo se l'utente non ha collegato Gmail o SMTP; usa il mittente verificato impostato in `RESEND_FROM` e `Reply-To` sull'email dell'account C.A.R.O.L.
+
+Supabase Edge Functions non consentono connessioni SMTP in uscita sulle porte **25** e **587**. Il form rifiuta tali porte; usa una porta supportata dal provider, per esempio **465 con SSL/TLS**. Mittente SMTP e account C.A.R.O.L. devono coincidere. Il test SMTP invia un messaggio all'email registrata dell'utente.
+
+### Google Gmail
+
+In Google Cloud:
+
+1. Abilita Gmail API sul progetto e aggiungi lo scope sensibile `https://www.googleapis.com/auth/gmail.send` alla schermata OAuth.
+2. Usa lo stesso OAuth Web Client già configurato nel provider Google di Supabase. Il login Google chiede lo scope; un account Email/Password può collegare Google da Impostazioni. L'indirizzo Gmail collegato deve coincidere con l'email C.A.R.O.L.
+3. Se l'app OAuth è in **Testing**, autorizza gli account come test user. Google limita questa lista a 100 account e i refresh token per autorizzazioni con scope aggiuntivi possono scadere dopo 7 giorni. Ricollega l'account per recuperare l'accesso; per eliminare i limiti serve la verifica OAuth, con branding, homepage pubblica, privacy policy e demo dello scope.
+
+Google dichiara che l'uso standard di Gmail API non ha costo per richiesta, ma applica quote; gratuito non significa illimitato. Prima di aumentare i volumi o aggiungere invii schedulati, ricontrolla le quote e le tariffe aggiornate.
+
+Fonti: [Gmail API quotas](https://developers.google.com/workspace/gmail/api/guides/quotas), [Gmail API scopes](https://developers.google.com/workspace/gmail/api/auth/scopes), [OAuth audience e Testing](https://support.google.com/cloud/answer/15549945?hl=en), [verifica scope sensibili](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification), [limiti Supabase Edge Functions](https://supabase.com/docs/guides/functions/limits).
+
+### Secret e deploy
+
+I seguenti valori vanno configurati nei **Supabase Edge Function Secrets**, mai in `VITE_*`, nel bundle o nel repository:
+
+- `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` dello stesso OAuth Web Client usato dal provider Google Supabase.
+- `RESEND_API_KEY` e `RESEND_FROM`, per esempio `C.A.R.O.L. <notifiche@dominio-verificato>` dopo aver verificato il dominio in Resend.
+- `MAIL_ENCRYPTION_KEY`: 32 byte casuali codificati Base64. Le credenziali persistenti sono cifrate con AES-256-GCM prima di essere salvate.
+
+Si può caricare un file `.env` **fuori dal repository** con:
+
+```powershell
+supabase secrets set --env-file "$env:USERPROFILE\.copilot\mail-reminder-secrets.env"
+```
+
+Per generare la chiave di cifratura in PowerShell e salvarla direttamente in quel file:
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$key = [Convert]::ToBase64String($bytes)
+Add-Content -LiteralPath "$env:USERPROFILE\.copilot\mail-reminder-secrets.env" -Value "MAIL_ENCRYPTION_KEY=$key"
+$rng.Dispose()
+Remove-Variable key,bytes,rng
+```
+
+Dopo aver collegato il progetto:
+
+```powershell
+supabase config push
+supabase db push --remote
+supabase functions deploy mail-settings send-debt-reminder --use-api
+```
+
+`mail-settings` e `send-debt-reminder` mantengono `verify_jwt = true`. Le funzioni gestiscono `OPTIONS` per CORS e verificano di nuovo l'utente con `getUser()`.
+
+### Metadata e schedulazione futura
+
+`remindersSent` è la cronologia manuale di ogni credito: elementi con `id`, `sentAt`, `provider`, `recipient` e `messageId`. Il campo opzionale `reminderSchedule` è riservato ai metadati v2, per esempio `{ enabled, cadence, nextAt, timezone }`; in v1 non viene interpretato e non esistono job schedulati. `reminder_logs` include già `source` (`manual`/`scheduled`) e `scheduled_for` per la futura pianificazione.
+
 ## Dati già presenti
 
 Al primo accesso con un nuovo account, se il browser contiene dati locali precedenti, l'app chiede esplicitamente se importarli. La copia locale originale non viene cancellata. Scegliendo di iniziare senza importazione, l'app avvia un nuovo spazio con le impostazioni iniziali standard, senza importare transazioni o altri dati personali. I dati del record Supabase legacy condiviso non vengono trasferiti automaticamente, perché non hanno un proprietario verificabile e potrebbero appartenere a un altro utente.

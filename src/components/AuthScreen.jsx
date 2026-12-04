@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { supabase } from "../services/supabase";
 import { GoogleMark } from "./GoogleMark";
+import { googleMailConsentNeeded, googleMailOAuthOptions } from "../services/googleMailAuth";
 
 export function AuthScreen({ initialMode = "login", onPasswordUpdated }) {
   const [mode, setMode] = useState(initialMode);
@@ -48,7 +49,7 @@ export function AuthScreen({ initialMode = "login", onPasswordUpdated }) {
     try {
       const { error: authError } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: window.location.href.split("#")[0] },
+        options: googleMailOAuthOptions({ forceConsent: googleMailConsentNeeded() }),
       });
       if (authError) throw authError;
     } catch (authError) {

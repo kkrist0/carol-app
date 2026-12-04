@@ -1,2 +1,11 @@
+[auth]
+enable_manual_linking = true
+
 [functions.market-data]
+verify_jwt = true
+
+[functions.mail-settings]
+verify_jwt = true
+
+[functions.send-debt-reminder]
 verify_jwt = true

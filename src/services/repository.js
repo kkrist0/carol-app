@@ -292,6 +292,12 @@ class SupabaseProvider extends DataProvider {
   }
   
   async write(state) {
+    if (this.userId) {
+      const { data, error } = await this.client.rpc('save_user_app_state', { p_data: state });
+      if (error) throw new SyncError("Errore scrittura Supabase", { hint: error.message });
+      return data || new Date().toISOString();
+    }
+
     const payload = this.userId ? { user_id: this.userId, data: state } : { id: 'carol_main', data: state };
     const table = this.userId ? 'user_app_state' : 'app_state';
     const { error } = await this.client.from(table).upsert(payload);

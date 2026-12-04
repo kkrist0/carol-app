@@ -108,6 +108,14 @@ import { supabase, supabaseConfigured } from "./services/supabase";
 import { AuthScreen } from "./components/AuthScreen";
 import { AccountSetup } from "./components/AccountSetup";
 import { GoogleMark } from "./components/GoogleMark";
+import { MailServiceError, mailService } from "./services/mail";
+import { rememberGoogleMailConsent } from "./services/googleMailAuth";
+
+function hasGoogleIdentity(user) {
+  return user?.app_metadata?.provider === "google" ||
+    user?.app_metadata?.providers?.includes("google") ||
+    user?.identities?.some((identity) => identity.provider === "google");
+}
 
 function AccountIdentity({ user }) {
   const isGoogleUser =
@@ -259,6 +267,8 @@ export default function App() {
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [accountState, setAccountState] = useState({ status: "loading", userId: null, legacyData: null });
   const [signOutError, setSignOutError] = useState("");
+  const [mailConnectionError, setMailConnectionError] = useState("");
+  const capturedGoogleRefreshToken = useRef(null);
 
   useEffect(() => {
     if (!supabaseConfigured) return undefined;
@@ -278,6 +288,26 @@ export default function App() {
     });
     return () => subscription.unsubscribe();
   }, []);
+
+  const googleRefreshToken = session?.provider_refresh_token;
+  const googleIdentity = hasGoogleIdentity(session?.user);
+  useEffect(() => {
+    if (!googleRefreshToken || !googleIdentity || !session?.user?.id) return undefined;
+    if (capturedGoogleRefreshToken.current === googleRefreshToken) return undefined;
+
+    let active = true;
+    capturedGoogleRefreshToken.current = googleRefreshToken;
+    mailService.saveGoogleRefreshToken(googleRefreshToken)
+      .then(() => {
+        rememberGoogleMailConsent();
+        if (active) setMailConnectionError("");
+      })
+      .catch((error) => {
+        if (active) setMailConnectionError(error.message || "Collegamento Gmail non riuscito.");
+      });
+
+    return () => { active = false; };
+  }, [googleIdentity, googleRefreshToken, session?.user?.id]);
 
   useEffect(() => {
     if (!supabaseConfigured) {
@@ -352,13 +382,22 @@ export default function App() {
       </>
     );
   }
-  return <FinanceApp user={session.user} onSignOut={signOut} signOutError={signOutError} />;
+  return <FinanceApp
+    user={session.user}
+    mailConnectionError={mailConnectionError}
+    onSignOut={signOut}
+    signOutError={signOutError}
+  />;
 }
 
-function FinanceApp({ user = null, onSignOut, signOutError }) {
+function FinanceApp({ user = null, mailConnectionError = "", onSignOut, signOutError }) {
   const [data, setData] = useState(null);
   const [loaded, setLoaded] = useState(false);
-  const [page, setPageState] = useState("dashboard");
+  const [page, setPageState] = useState(() => (
+    new URLSearchParams(window.location.search).get("page") === "impostazioni"
+      ? "impostazioni"
+      : "dashboard"
+  ));
   const pageHistoryRootRef = useRef(null);
   const setPage = useCallback((nextPage) => {
     const resolvedPage = typeof nextPage === "function" ? nextPage(page) : nextPage;
@@ -602,7 +641,7 @@ useEffect(() => {
   /* ---------- Push / Pull manuali ---------- */
   const pushNow = useCallback(
     async (state, silent) => {
-      if (!repository.hasRemote || !state) return;
+      if (!repository.hasRemote || !state) return false;
       setSyncState("pushing");
       try {
         const ts = await repository.push(syncableState(state));
@@ -615,6 +654,7 @@ useEffect(() => {
           return next;
         });
         if (!silent) notify(isAuthenticated ? "Account aggiornato" : "Foglio aggiornato");
+        return true;
       } catch (e) {
         setSyncState("error");
         setPendingPush(true);
@@ -624,10 +664,22 @@ useEffect(() => {
           retriable: e.retriable !== false,
         });
         if (!silent) notify("Sincronizzazione non riuscita");
+        return false;
       }
     },
     [notify, isAuthenticated]
   );
+
+  const sendDebtReminder = useCallback(async (creditId, requestId) => {
+    if (!user?.id) {
+      throw new MailServiceError("AUTH_REQUIRED", "Accedi a un account Supabase per inviare i promemoria.");
+    }
+    const saved = await pushNow(data, true);
+    if (!saved) {
+      throw new MailServiceError("SYNC_FAILED", "Impossibile sincronizzare i dati prima dell’invio. Riprova quando la connessione è disponibile.");
+    }
+    return mailService.sendReminder(creditId, requestId);
+  }, [data, pushNow, user?.id]);
 
   const pullNow = useCallback(async () => {
     if (!repository.hasRemote) {
@@ -1680,7 +1732,7 @@ useEffect(() => {
               <Ricorrenti {...{ data, update, notify, setConfirmDlg, quickCreate }} />
             )}
             {page === "crediti" && (
-              <Crediti {...{ data, update, notify, setConfirmDlg, quickCreate }} />
+              <Crediti {...{ data, update, notify, setConfirmDlg, quickCreate, user, sendDebtReminder }} />
             )}
             {page === "budget" && (
               <BudgetPage {...{ data, update, cur, catById, notify }} />
@@ -1757,6 +1809,7 @@ useEffect(() => {
                   pullNow,
                   pendingPush,
                   user,
+                  mailConnectionError,
                   onSignOut,
                   signOutError,
                 }}
