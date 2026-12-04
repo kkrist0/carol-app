@@ -142,33 +142,26 @@ SHEET_SCHEMA.portfolioSnapshots = {
 };
 SHEET_SCHEMA.payslips = {
   sheet: "Buste paga",
-  headers: ["ID", "LavoroID", "Mese", "RALPeriodo", "Lordo", "Netto", "Bonus", "Straordinari", "Rimborsi", "Premio", "Tredicesima", "Quattordicesima", "AltreCompetenze", "Trattenute", "TFRMese", "Generata", "Cedolino", "CedolinoNome", "Note", "DriveFileId", "DataCaricamento"],
-  pack: (st) => (st.payslips || []).map((p) => [p.id, s(p.jobId), p.mese, p.ral, p.lordo, p.netto, p.bonus, p.straordinari, p.rimborsi, p.premio, p.tredicesima, p.quattordicesima, p.altre, p.trattenute, p.tfr, p.auto ? "SI" : "NO", s(p.cedolino?.url), s(p.cedolino?.nome), s(p.note), s(p.cedolino?.driveFileId), s(p.cedolino?.dataCaricamento)]),
-  unpack: (rows) => rows.filter((r) => s(r[0])).map((r) => {
-    const url = s(r[16]), nome = s(r[17]);
-    return {
-      id: s(r[0]), jobId: s(r[1]), mese: s(r[2]).slice(0, 7), ral: n(r[3]), lordo: n(r[4]), netto: n(r[5]),
-      bonus: n(r[6]), straordinari: n(r[7]), rimborsi: n(r[8]), premio: n(r[9]),
-      tredicesima: n(r[10]), quattordicesima: n(r[11]), altre: n(r[12]), trattenute: n(r[13]),
-      tfr: n(r[14]), auto: s(r[15]).toUpperCase() === "SI",
-      cedolino: (() => {
-        const driveId = s(r[19]);
-        if (driveId) return { tipo: "drive", driveFileId: driveId, nome: nome || "cedolino", url, dataCaricamento: s(r[20]) };
-        return url || nome ? { tipo: url ? "link" : "file", url, nome: nome || "cedolino" } : null;
-      })(),
-      note: s(r[18]),
-    };
-  }),
-};
-SHEET_SCHEMA.documenti = {
-  sheet: "Documenti",
-  headers: ["ID", "Tipo", "Titolo", "NomeFile", "DriveFileId", "Cartella", "Anno", "Mese", "DataCaricamento", "Dimensione", "Mime", "Collegato", "Note"],
-  pack: (st) => (st.documenti || []).map((d) => [d.id, d.tipo, s(d.titolo), d.nomeFile, d.driveFileId, s(d.cartella), s(d.anno), s(d.mese), s(d.dataCaricamento), d.dimensione, s(d.mime), s(d.collegatoA), s(d.note)]),
-  unpack: (rows) => rows.filter((r) => s(r[0])).map((r) => ({
-    id: s(r[0]), tipo: s(r[1]) || "altro", titolo: s(r[2]), nomeFile: s(r[3]), driveFileId: s(r[4]),
-    cartella: s(r[5]), anno: s(r[6]), mese: s(r[7]), dataCaricamento: s(r[8]),
-    dimensione: n(r[9]), mime: s(r[10]), collegatoA: s(r[11]), note: s(r[12]),
-  })),
+  headers: ["ID", "LavoroID", "Mese", "RALPeriodo", "Lordo", "Netto", "Bonus", "Straordinari", "Rimborsi", "Premio", "Tredicesima", "Quattordicesima", "AltreCompetenze", "Trattenute", "TFRMese", "Generata", "Cedolino", "CedolinoNome", "Note", "DataCaricamento"],
+  pack: (st) => (st.payslips || []).map((p) => [p.id, s(p.jobId), p.mese, p.ral, p.lordo, p.netto, p.bonus, p.straordinari, p.rimborsi, p.premio, p.tredicesima, p.quattordicesima, p.altre, p.trattenute, p.tfr, p.auto ? "SI" : "NO", s(p.cedolino?.url), s(p.cedolino?.nome), s(p.note), s(p.cedolino?.dataCaricamento)]),
+  unpack: (rows, headers = []) => {
+    const legacyAttachmentIndex = headers.findIndex((header) => String(header).toLowerCase() === "drivefileid");
+    const capturedAtIndex = headers.findIndex((header) => String(header).toLowerCase() === "datacaricamento");
+    return rows.filter((r) => s(r[0])).map((r) => {
+      const url = s(r[16]), nome = s(r[17]);
+      const hasLegacyAttachment = legacyAttachmentIndex >= 0 && Boolean(s(r[legacyAttachmentIndex]));
+      return {
+        id: s(r[0]), jobId: s(r[1]), mese: s(r[2]).slice(0, 7), ral: n(r[3]), lordo: n(r[4]), netto: n(r[5]),
+        bonus: n(r[6]), straordinari: n(r[7]), rimborsi: n(r[8]), premio: n(r[9]),
+        tredicesima: n(r[10]), quattordicesima: n(r[11]), altre: n(r[12]), trattenute: n(r[13]),
+        tfr: n(r[14]), auto: s(r[15]).toUpperCase() === "SI",
+        cedolino: !hasLegacyAttachment && (url || nome)
+          ? { tipo: url ? "link" : "file", url, nome: nome || "cedolino", dataCaricamento: s(r[capturedAtIndex]) }
+          : null,
+        note: s(r[18]),
+      };
+    });
+  },
 };
 SHEET_SCHEMA.tfrEntries = {
   sheet: "TFR",
@@ -255,9 +248,10 @@ class GoogleSheetsProvider extends DataProvider {
          sezione nuova non ancora inviata) la chiave viene omessa, così il successivo
          merge non azzera i dati che esistono solo in locale. */
       if (raw == null) return;
-      const body = raw.length && String(raw[0][0]).toLowerCase() === String(def.headers[0]).toLowerCase() ? raw.slice(1) : raw;
+      const hasHeader = raw.length && String(raw[0][0]).toLowerCase() === String(def.headers[0]).toLowerCase();
+      const body = hasHeader ? raw.slice(1) : raw;
       totalRows += body.length;
-      out[k] = def.unpack(body);
+      out[k] = def.unpack(body, hasHeader ? raw[0] : []);
     });
     return totalRows === 0 ? null : out;
   }
@@ -349,7 +343,7 @@ export function uniscePreservando(locale, remoto) {
   });
   return out;
 };
-export const syncableState = (d) => ({ transactions: d.transactions, accounts: d.accounts, accountTypes: d.accountTypes, categories: d.categories, budgets: d.budgets, goals: d.goals, recurringPayments: d.recurringPayments || [], credits: d.credits || [], groups: d.groups, trips: d.trips || [], tripExpenses: d.tripExpenses || [], wishlist: d.wishlist || [], jobs: d.jobs || [], salaryEvents: d.salaryEvents || [], assets: d.assets || [], trades: d.trades || [], portfolioSnapshots: d.portfolioSnapshots || [], payslips: d.payslips || [], tfrEntries: d.tfrEntries || [], documenti: d.documenti || [], quotes: d.quotes || {} });
+export const syncableState = (d) => ({ transactions: d.transactions, accounts: d.accounts, accountTypes: d.accountTypes, categories: d.categories, budgets: d.budgets, goals: d.goals, recurringPayments: d.recurringPayments || [], credits: d.credits || [], groups: d.groups, trips: d.trips || [], tripExpenses: d.tripExpenses || [], wishlist: d.wishlist || [], jobs: d.jobs || [], salaryEvents: d.salaryEvents || [], assets: d.assets || [], trades: d.trades || [], portfolioSnapshots: d.portfolioSnapshots || [], payslips: (d.payslips || []).map((p) => p.cedolino?.tipo === "drive" || p.cedolino?.driveFileId ? { ...p, cedolino: null } : p), tfrEntries: d.tfrEntries || [], quotes: d.quotes || {} });
 
 export const repository = new FinanceRepository();
 export const SCHEMA_KEYS = Object.keys(SHEET_SCHEMA);

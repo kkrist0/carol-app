@@ -27,13 +27,6 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
     ? pf.timeline
     : pf.timeline.slice(-chartRange);
 
-  useEffect(() => { 
-    const cfg = data.settings?.market || {};
-    if (marketData?.configura) {
-      marketData.configura(cfg); 
-    }
-  }, [data.settings?.market]);
-
   const [esitoAgg, setEsitoAgg] = useState(null);
   const [vista, setVista] = useState("portafoglio");
   const [snapshotModalOpen, setSnapshotModalOpen] = useState(false);

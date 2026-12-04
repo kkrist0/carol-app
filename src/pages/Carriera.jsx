@@ -2,13 +2,12 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { ResponsiveContainer, ComposedChart, Area, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip } from "recharts";
 import { eur, fmtDate, todayISO, monthKey, labelMk, parseMk, mkOf, uid } from "../utils/helpers";
-import { driveService, cedoliniStore, nomeFileDocumento, docCat } from "../services/drive";
+import { cedoliniStore } from "../services/cedoliniStore";
 import { Card } from "../components/Card";
 import { BtnPrimary, BtnGhost } from "../components/Buttons";
 import { Input, Select, Label } from "../components/Forms";
 import { Chip, EmptyState } from "../components/Typography";
 import Modal from "../components/Modal";
-import ImportDriveModal from "../components/shared/ImportDriveModal";
 import { EVENT_TYPES, MESI } from "../config/constants";
 import { ChartTip } from "../components/charts/ChartTip";
 import { Spinner } from "../components/Spinner";
@@ -91,48 +90,6 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
     });
     setGenOpen(false);
     notify(`Mesi del ${anno} generati · puoi modificarli uno per uno`);
-  };
-
-  const onImporta = (abbinamenti) => {
-    update((d) => {
-      if (!d.payslips) d.payslips = [];
-      abbinamenti.forEach(({ mese, file }) => {
-        let p = d.payslips.find((x) => x.mese === mese);
-        if (!p) {
-          p = {
-            id: uid(),
-            jobId: d.jobs?.[0]?.id || "",
-            mese,
-            ral: 0,
-            lordo: 0,
-            netto: 0,
-            bonus: 0,
-            straordinari: 0,
-            rimborsi: 0,
-            premio: 0,
-            tredicesima: 0,
-            quattordicesima: 0,
-            altre: 0,
-            trattenute: 0,
-            tfr: 0,
-            auto: false,
-            note: "Creata dall'importazione",
-          };
-          d.payslips.push(p);
-        }
-        p.cedolino = {
-          tipo: "drive",
-          driveFileId: file.id,
-          nome: file.name,
-          mime: file.mimeType,
-          dimensione: Number(file.size) || 0,
-          dataCaricamento: (file.createdTime || "").slice(0, 10),
-        };
-      });
-      d.payslips.sort((a, x) => a.mese.localeCompare(x.mese));
-      return d;
-    });
-    notify(`${abbinamenti.length} cedolini collegati`);
   };
 
   const salvaTfr = (t) => {
@@ -244,7 +201,6 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
             eliminaBusta,
             setGenOpen,
             jobAttivo,
-            onImporta,
           }}
         />
       )}
@@ -295,9 +251,7 @@ function SezioneStipendio({
   eliminaBusta,
   setGenOpen,
   jobAttivo,
-  onImporta,
 }) {
-  const [importOpen, setImportOpen] = useState(false);
   const [vista, setVista] = useState("mensile");
   const [cedolinoAperto, setCedolinoAperto] = useState(null);
 
@@ -691,14 +645,6 @@ function SezioneStipendio({
         </div>
       </Card>
 
-      {importOpen && (
-        <ImportDriveModal
-          anno={anno}
-          payslips={st.payslips}
-          onClose={() => setImportOpen(false)}
-          onImporta={onImporta}
-        />
-      )}
       {cedolinoAperto && (
         <VisoreCedolino
           valore={cedolinoAperto.valore}
@@ -714,14 +660,6 @@ function SezioneStipendio({
             <BtnGhost onClick={() => setGenOpen(true)} className="py-1.5! text-xs!">
               ⚡ Genera anno
             </BtnGhost>
-            {driveService.collegato && (
-              <BtnGhost
-                onClick={() => setImportOpen(true)}
-                className="py-1.5! text-xs!"
-              >
-                ☁️ Importa da Drive
-              </BtnGhost>
-            )}
             <BtnPrimary
               onClick={() =>
                 setBustaEdit({
@@ -1110,8 +1048,7 @@ function SezioneContratti({ st, setJobEdit, setConfirmDlg, update, notify }) {
   );
 }
 
-function CedolinoBox({ payslipId, valore, onChange, notify, mese }) {
-  const [suDrive, setSuDrive] = useState(driveService.collegato);
+function CedolinoBox({ payslipId, valore, onChange, notify }) {
   const [drag, setDrag] = useState(false);
   const [caricando, setCaricando] = useState(false);
   const [errore, setErrore] = useState("");
@@ -1146,25 +1083,9 @@ function CedolinoBox({ payslipId, valore, onChange, notify, mese }) {
     setErrore("");
     setCaricando(true);
     try {
-      if (suDrive && driveService.collegato) {
-        const meseRif = mese || monthKey(new Date());
-        const nomeFile = nomeFileDocumento({
-          tipo: "cedolini",
-          mese: meseRif,
-          originale: file.name,
-        });
-        const doc = await driveService.carica(file, {
-          categoria: docCat("cedolini").cartella,
-          anno: meseRif.slice(0, 4),
-          nomeFile,
-        });
-        onChange({ tipo: "drive", ...doc, nome: doc.nomeFile });
-        notify?.("Cedolino salvato su Google Drive");
-      } else {
-        const meta = await cedoliniStore.salva(payslipId, file);
-        onChange(meta);
-        notify?.("Cedolino allegato su questo dispositivo");
-      }
+      const meta = await cedoliniStore.salva(payslipId, file);
+      onChange(meta);
+      notify?.("Cedolino allegato su questo dispositivo");
     } catch (e) {
       setErrore(e.suggerimento ? `${e.message} ${e.suggerimento}` : e.message);
     }
@@ -1172,13 +1093,6 @@ function CedolinoBox({ payslipId, valore, onChange, notify, mese }) {
   };
 
   const rimuovi = async () => {
-    if (valore?.tipo === "drive" && valore.driveFileId) {
-      try {
-        await driveService.elimina(valore.driveFileId);
-      } catch {
-        //ignore the exception
-      }
-    }
     await cedoliniStore.elimina(payslipId);
     onChange(null);
     setAnteprima(null);
@@ -1193,19 +1107,6 @@ function CedolinoBox({ payslipId, valore, onChange, notify, mese }) {
           Cedolino
         </label>
         <div className="flex items-center gap-2">
-          {driveService.collegato && !modoLink && (
-            <button
-              type="button"
-              onClick={() => setSuDrive((v) => !v)}
-              className={`text-[11px] px-2 py-0.5 rounded-full border transition-all ${
-                suDrive
-                  ? "text-emerald-200 border-emerald-400/40 bg-emerald-400/10"
-                  : "text-slate-500 border-white/10"
-              }`}
-            >
-              {suDrive ? "su Google Drive" : "su questo dispositivo"}
-            </button>
-          )}
           <button
             type="button"
             onClick={() => setModoLink((v) => !v)}
@@ -1219,7 +1120,7 @@ function CedolinoBox({ payslipId, valore, onChange, notify, mese }) {
       {modoLink ? (
         <div className="flex gap-2">
           <Input
-            placeholder="https://drive.google.com/…"
+            placeholder="https://..."
             value={link}
             onChange={(e) => setLink(e.target.value)}
           />
@@ -1277,8 +1178,6 @@ function CedolinoBox({ payslipId, valore, onChange, notify, mese }) {
                 alt=""
                 className="w-full h-full object-cover"
               />
-            ) : valore.tipo === "drive" ? (
-              "☁️"
             ) : valore.tipo === "link" ? (
               "🔗"
             ) : (
@@ -1290,17 +1189,7 @@ function CedolinoBox({ payslipId, valore, onChange, notify, mese }) {
               {valore.nome || "Cedolino"}
             </p>
             <p className="text-[11px] text-slate-500">
-              {valore.tipo === "drive"
-                ? `Google Drive${
-                    valore.dataCaricamento
-                      ? " · " + fmtDate(valore.dataCaricamento)
-                      : ""
-                  }${
-                    valore.dimensione
-                      ? " · " + (valore.dimensione / 1024).toFixed(0) + " KB"
-                      : ""
-                  }`
-                : valore.tipo === "link"
+              {valore.tipo === "link"
                 ? "collegamento esterno"
                 : anteprima
                 ? `${(anteprima.dimensione / 1024).toFixed(
@@ -1347,9 +1236,7 @@ function CedolinoBox({ payslipId, valore, onChange, notify, mese }) {
       {errore && <p className="text-[11px] text-amber-300 mt-1.5">{errore}</p>}
       {!modoLink && vuoto && (
         <p className="text-[11px] text-slate-500 mt-1.5">
-          {suDrive && driveService.collegato
-            ? "Il file viene salvato nel tuo Google Drive, in Finance Manager › Documenti › Cedolini. Nel foglio finisce solo il riferimento."
-            : "Il file resta su questo dispositivo. Collega Google Drive in Impostazioni per ritrovarlo anche da telefono."}
+          Il file resta in locale su questo dispositivo; in alternativa puoi collegare un URL esterno.
         </p>
       )}
       {visore && (
@@ -1366,31 +1253,14 @@ function CedolinoBox({ payslipId, valore, onChange, notify, mese }) {
 export function VisoreCedolino({ valore, dati, onClose }) {
   const [zoom, setZoom] = useState(1);
   const [pos, setPos] = useState({ x: 0, y: 0 });
-  const [daDrive, setDaDrive] = useState(null);
-  const [setErroreDrive] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const drag = useRef(null);
-
-  useEffect(() => {
-    let vivo = true;
-    if (valore?.tipo === "drive" && valore.driveFileId) {
-      driveService
-        .contenuto(valore.driveFileId)
-        .then((u) => vivo && setDaDrive(u))
-        .catch((e) => vivo && setErroreDrive(e.suggerimento || e.message));
-    }
-    return () => {
-      vivo = false;
-    };
-  }, [valore, setErroreDrive]);
 
   const isImg =
     dati?.mime?.startsWith("image/") ||
     /\.(png|jpe?g|webp|gif)$/i.test(valore?.nome || "");
   const src =
-    valore?.tipo === "drive"
-      ? daDrive
-      : valore?.tipo === "link"
+    valore?.tipo === "link"
       ? valore.url
       : dati
       ? cedoliniStore.dataUrl(dati)
@@ -1791,7 +1661,6 @@ function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify }) {
           valore={f.cedolino}
           onChange={(c) => set("cedolino", c)}
           notify={notify}
-          mese={f.mese}
         />
 
         <div className="rounded-xl bg-white/4 border border-white/[0.07] p-3 flex items-center justify-between">

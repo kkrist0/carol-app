@@ -87,9 +87,6 @@ const Report = lazy(() =>
 const Obiettivi = lazy(() =>
   import("./pages/Obiettivi").then((module) => ({ default: module.Obiettivi }))
 );
-const ArchivioPage = lazy(() =>
-  import("./pages/Archivio").then((module) => ({ default: module.ArchivioPage }))
-);
 const Impostazioni = lazy(() =>
   import("./pages/Impostazioni").then((module) => ({ default: module.Impostazioni }))
 );
@@ -103,7 +100,7 @@ import { storage } from "./services/storage";
 import { Spinner } from "./components/Spinner";
 import { StyleTag } from "./components/Typography";
 import { marketData } from "./services/markets";
-import { Archive, ArrowDown, ArrowUp, BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, LayoutDashboard, LogOut, Menu as MenuIcon, Plane, Plus, Search, Settings, Tags, Target, Trophy, WalletCards, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, LayoutDashboard, LogOut, Menu as MenuIcon, Plane, Plus, Search, Settings, Tags, Target, Trophy, WalletCards, X } from "lucide-react";
 import { supabase, supabaseConfigured } from "./services/supabase";
 import { AuthScreen } from "./components/AuthScreen";
 import { AccountSetup } from "./components/AccountSetup";
@@ -524,12 +521,19 @@ function FinanceApp({ user = null, mailConnectionError = "", onSignOut, signOutE
 
     if (!d.jobs) d.jobs = [];
     if (!d.payslips) d.payslips = [];
+    d.payslips.forEach((payslip) => {
+      if (payslip.cedolino?.tipo === "drive" || payslip.cedolino?.driveFileId) {
+        payslip.cedolino = null;
+      }
+    });
     if (!d.tfrEntries) d.tfrEntries = [];
-    if (!d.documenti) d.documenti = [];
+    delete d.documenti;
     if (!d.salaryEvents) d.salaryEvents = [];
     if (!d.assets) d.assets = [];
     if (!d.trades) d.trades = [];
     if (!d.quotes) d.quotes = {};
+    delete d.settings.drive;
+    delete d.settings.market;
     return d;
   }, []);
   /* ---------- Gestione Tema Chiaro / Scuro ---------- */
@@ -1399,7 +1403,6 @@ useEffect(() => {
     { id: "carriera", label: "Lavoro", icon: <BriefcaseBusiness className="w-4 h-4"/> },
     { id: "report", label: "Report", icon: <ChartColumnBig className="w-4 h-4"/> },
     { id: "obiettivi", label: "Obiettivi", icon: <Trophy className="w-4 h-4"/> },
-    { id: "archivio", label: "Archivio", icon: <Archive className="w-4 h-4"/> },
     { id: "impostazioni", label: "Impostazioni", icon: <Settings className="w-4 h-4"/> },
   ], []);
 
@@ -1781,11 +1784,6 @@ useEffect(() => {
             )}
             {page === "obiettivi" && (
               <Obiettivi {...{ data, update, notify, setConfirmDlg, quickCreate }} />
-            )}
-            {page === "archivio" && (
-              <ArchivioPage
-                {...{ data, update, notify, setConfirmDlg }}
-              />
             )}
             {page === "impostazioni" && (
               <Impostazioni

@@ -76,9 +76,6 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
     if (!pf.aperte || pf.aperte.length === 0 || isUpdatingQuotes) return;
     setIsUpdatingQuotes(true);
 
-    const cfg = data.settings?.market || {};
-    marketData.configura(cfg);
-
     let ciSonoAggiornamenti = false;
     const nuoviDati = {};
 
@@ -114,7 +111,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
     }
     
     setIsUpdatingQuotes(false);
-  }, [pf.aperte, isUpdatingQuotes, data.settings?.market, update]);
+  }, [pf.aperte, isUpdatingQuotes, update]);
 
   // Esegue l'aggiornamento in automatico all'apertura della pagina
   useEffect(() => {

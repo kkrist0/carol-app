@@ -77,7 +77,6 @@ export function freshData(withDemo) {
     salaryEvents: [],
     payslips: [],
     tfrEntries: [],
-    documenti: [],
     assets: [],
     trades: [],
     quotes: {},
@@ -139,11 +138,6 @@ function out(obj) {
 }`;
 
 export const CEDOLINO_PREFIX = "C.A.R.O.L.:cedolino:";
-export const DRIVE_CFG_KEY = "C.A.R.O.L.:drive";
-export const DRIVE_SCOPE_BASE = "https://www.googleapis.com/auth/drive.file";
-export const DRIVE_SCOPE_LETTURA = "https://www.googleapis.com/auth/drive.readonly";
-export const DRIVE_ROOT = ["Finance Manager", "Documenti"];
-export const MARKET_CFG_KEY = "C.A.R.O.L.:market";
 
 export const SYNC_CFG_KEY = "C.A.R.O.L.:sync";
 export const DEFAULT_SYNC_CFG = { 

@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef } from "react";
+import { ChevronDown, Moon, Sun } from "lucide-react";
 import { eur } from "../utils/helpers";
 import { hasLogoDevKey } from "../utils/logoDev";
-import { driveService, origineCorrente } from "../services/drive";
-import { marketData, viaPonte } from "../services/markets";
 import { Card } from "../components/Card";
 import { BtnPrimary, BtnGhost } from "../components/Buttons";
 import { Input, Select, Label } from "../components/Forms";
 import { freshData, SUPPORTED_CURRENCIES } from "../config/constants";
 import { Spinner } from "../components/Spinner";
+import { GoogleMark } from "../components/GoogleMark";
 import { supabaseConfigured } from "../services/supabase";
 import { mailService } from "../services/mail";
 import { beginGoogleMailConnection } from "../services/googleMailAuth";
@@ -41,18 +41,9 @@ export function Impostazioni({
 }) {
   const trash = data.transactions.filter((t) => t.deletedAt);
   const fileRef = useRef(null);
-  const marketSettings = data.settings?.market || {};
-  const configuredMarketSources = [
-    marketSettings.twelvedata,
-    marketSettings.alphavantage,
-    marketSettings.finnhub,
-    ...(!supabaseConfigured ? [marketSettings.proxy] : []),
-  ].filter((value) => value?.trim()).length;
   const configuredServices = [
     user || syncCfg.enabled,
-    data.settings?.drive?.clientId?.trim(),
     hasLogoDevKey(),
-    configuredMarketSources > 0,
   ].filter(Boolean).length;
 
   return (
@@ -75,7 +66,7 @@ export function Impostazioni({
         className="glass-strong sticky top-2 z-20 mb-7 grid grid-cols-2 gap-2 rounded-2xl p-2 shadow-xl sm:grid-cols-4"
       >
         <SettingsJump href="#settings-preferences" title="Preferenze" summary={`${data.settings?.theme === "light" ? "Chiaro" : "Scuro"} · ${data.settings?.currency || "EUR"}`} />
-        <SettingsJump href="#settings-services" title="Collegamenti" summary={`${configuredServices}/4 configurati`} />
+        <SettingsJump href="#settings-services" title="Collegamenti" summary={`${configuredServices}/2 configurati`} />
         <SettingsJump href="#settings-data" title="Dati e backup" summary={`${backups.length} backup`} />
         <SettingsJump href="#settings-maintenance" title="Manutenzione" summary={`${trash.length} nel cestino`} />
       </nav>
@@ -92,8 +83,8 @@ export function Impostazioni({
       <SettingsSection
         id="settings-services"
         title="Collegamenti e servizi"
-        description="Configura sincronizzazione, documenti e servizi esterni."
-        summary={`${configuredServices} di 4 configurati`}
+        description="Configura account, accesso Google e invio email."
+        summary={`${configuredServices} di 2 configurati`}
       >
         {user ? (
           <AccountSettings user={user} onSignOut={onSignOut} signOutError={signOutError} />
@@ -101,8 +92,6 @@ export function Impostazioni({
           <SyncSettings data={data} syncCfg={syncCfg} saveSyncCfg={saveSyncCfg} syncState={syncState} pushNow={pushNow} pullNow={pullNow} pendingPush={pendingPush} />
         )}
         <MailSettings user={user} connectionError={mailConnectionError} />
-        <DriveSettings data={data} update={update} notify={notify} />
-        <QuotesSettings data={data} update={update} notify={notify} />
       </SettingsSection>
 
       <SettingsSection
@@ -326,7 +315,8 @@ export function PreferenzeSettings({ data, update, notify }) {
                   : "text-slate-400 hover:text-white"
               }`}
             >
-              <span>🌙</span> Scuro
+              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+              Scuro
             </button>
 
             <button
@@ -345,7 +335,8 @@ export function PreferenzeSettings({ data, update, notify }) {
                   : "text-slate-400 hover:text-white"
               }`}
             >
-              <span>☀️</span> Chiaro
+              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+              Chiaro
             </button>
           </div>
         </div>
@@ -391,13 +382,51 @@ export function PreferenzeSettings({ data, update, notify }) {
 }
 
 function AccountSettings({ user, onSignOut, signOutError }) {
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
+  const [linkError, setLinkError] = useState("");
+  const googleLinked = user?.app_metadata?.provider === "google" ||
+    user?.app_metadata?.providers?.includes("google") ||
+    user?.identities?.some((identity) => identity.provider === "google");
+  const loginProvider = user?.app_metadata?.provider === "google"
+    ? "Google"
+    : "email e password";
+
+  const linkGoogle = async () => {
+    setLinkingGoogle(true);
+    setLinkError("");
+    try {
+      await beginGoogleMailConnection(user);
+    } catch (error) {
+      setLinkError(error.message || "Collegamento Google non riuscito.");
+      setLinkingGoogle(false);
+    }
+  };
+
   return (
     <Card className="p-5 mb-4" hover={false}>
       <h2 className="font-display text-white mb-1">Account e sincronizzazione</h2>
       <p className="text-xs text-slate-400 mb-4">
-        Accesso come {user.email}. I tuoi dati vengono salvati automaticamente nel tuo spazio privato Supabase.
+        Accesso con <b className="text-slate-200">{loginProvider}</b> · {user.email}. I tuoi dati vengono salvati nel tuo spazio privato Supabase.
       </p>
       {signOutError && <p role="alert" className="mb-3 text-xs text-rose-300">{signOutError}</p>}
+      {googleLinked ? (
+        <p role="status" className="mb-3 flex items-center gap-2 text-xs text-emerald-200">
+          <GoogleMark className="h-4 w-4" />
+          Account Google collegato per l’accesso.
+        </p>
+      ) : (
+        <div className="mb-3 rounded-xl border border-white/8 bg-white/[0.025] p-3">
+          <p className="mb-2 text-xs text-slate-400">
+            Collega il Google account con la stessa email per poter accedere anche con Google e inviare i promemoria da Gmail. Google richiederà il consenso `gmail.send`.
+          </p>
+          <BtnGhost onClick={linkGoogle} disabled={linkingGoogle}>
+            {linkingGoogle
+              ? <span className="flex items-center gap-2"><Spinner />Collego Google…</span>
+              : <span className="flex items-center gap-2"><GoogleMark className="h-4 w-4" />Collega account Google</span>}
+          </BtnGhost>
+          {linkError && <p role="alert" className="mt-2 text-xs text-rose-300">{linkError}</p>}
+        </div>
+      )}
       <BtnGhost onClick={onSignOut}>Esci dall’account</BtnGhost>
     </Card>
   );
@@ -421,6 +450,9 @@ function MailSettings({ user, connectionError }) {
   const loading = Boolean(user && supabaseConfigured && loadedUserId !== user.id);
   const userId = user?.id;
   const userEmail = user?.email;
+  const googleIdentity = user?.app_metadata?.provider === "google" ||
+    user?.app_metadata?.providers?.includes("google") ||
+    user?.identities?.some((identity) => identity.provider === "google");
 
   useEffect(() => {
     let active = true;
@@ -612,37 +644,47 @@ function MailSettings({ user, connectionError }) {
               </span>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <BtnPrimary onClick={connectGoogle} disabled={disabled}>
-                {busy === "google" ? <span className="flex items-center gap-2"><Spinner />Collego Google…</span> : status?.gmail?.status === "connected" ? "Ricollega account Google" : "Collega account Google"}
-              </BtnPrimary>
-              {status?.gmail?.status !== "disconnected" && (
+              {googleIdentity && status?.gmail?.status !== "connected" && (
+                <BtnPrimary onClick={connectGoogle} disabled={disabled}>
+                  {busy === "google"
+                    ? <span className="flex items-center gap-2"><Spinner />Collego Google…</span>
+                    : status?.gmail?.status === "expired" ? "Ricollega Gmail" : "Concedi accesso Gmail"}
+                </BtnPrimary>
+              )}
+              {status?.gmail?.status === "connected" && (
                 <BtnGhost onClick={() => disconnect("gmail")} disabled={disabled}>
-                  Scollega Google
+                  Rimuovi Gmail per invio
                 </BtnGhost>
               )}
             </div>
             <p className="mt-2 text-[11px] text-slate-500">
-              Richiede il consenso Google per `gmail.send`. L’indirizzo collegato deve coincidere con quello del tuo account C.A.R.O.L.
+              {googleIdentity
+                ? "Richiede il consenso Google per gmail.send. L’indirizzo collegato deve coincidere con quello del tuo account C.A.R.O.L."
+                : "Collega prima Google da Account e sincronizzazione: quel collegamento abilita sia il login Google sia l’invio Gmail."}
             </p>
           </section>
 
-          <section className="rounded-xl border border-white/8 bg-white/[0.025] p-4">
-            <div className="mb-3 flex items-start justify-between gap-3">
+          <details className="group rounded-xl border border-white/8 bg-white/[0.025] p-4">
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
               <div>
                 <h3 className="text-sm font-medium text-white">SMTP manuale</h3>
                 <p className="mt-1 text-xs text-slate-400">
                   Per Gmail con App Password o altri provider. Il test invia un messaggio al tuo indirizzo registrato.
                 </p>
               </div>
-              <span className={`rounded-full border px-2 py-1 text-[11px] ${
-                status?.smtp?.configured
-                  ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
-                  : "border-white/10 text-slate-500"
-              }`}>
-                {status?.smtp?.configured ? "configurato" : "non configurato"}
+              <span className="flex shrink-0 items-center gap-2">
+                <span className={`rounded-full border px-2 py-1 text-[11px] ${
+                  status?.smtp?.configured
+                    ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
+                    : "border-white/10 text-slate-500"
+                }`}>
+                  {status?.smtp?.configured ? "configurato" : "non configurato"}
+                </span>
+                <ChevronDown className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
               </span>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            </summary>
+            <div className="mt-4 border-t border-white/5 pt-4">
+              <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label>Host</Label>
                 <Input value={smtp.host} onChange={(event) => setSmtpField("host", event.target.value)} placeholder="smtp.gmail.com" autoComplete="url" />
@@ -673,8 +715,8 @@ function MailSettings({ user, connectionError }) {
                 <Label>Email mittente</Label>
                 <Input type="email" value={smtp.fromEmail} onChange={(event) => setSmtpField("fromEmail", event.target.value)} autoComplete="email" />
               </div>
-            </div>
-            <label className="mt-3 flex items-center gap-2 text-xs text-slate-300">
+              </div>
+              <label className="mt-3 flex items-center gap-2 text-xs text-slate-300">
               <input
                 type="checkbox"
                 checked={smtp.secure}
@@ -682,18 +724,18 @@ function MailSettings({ user, connectionError }) {
                 className="rounded border-white/10 bg-white/5 text-indigo-400 focus:ring-indigo-400/30"
               />
               Connessione SSL/TLS diretta (es. porta 465)
-            </label>
-            {blockedSmtpPort && (
+              </label>
+              {blockedSmtpPort && (
               <p role="alert" className="mt-2 text-xs text-amber-200">
                 Supabase Edge Functions non consentono connessioni SMTP sulle porte 25 e 587. Usa una porta supportata dal provider, ad esempio 465 SSL.
               </p>
-            )}
-            {smtp.fromEmail.trim().toLowerCase() !== user.email?.trim().toLowerCase() && smtp.fromEmail.trim() && (
+              )}
+              {smtp.fromEmail.trim().toLowerCase() !== user.email?.trim().toLowerCase() && smtp.fromEmail.trim() && (
               <p role="alert" className="mt-2 text-xs text-amber-200">
                 L’indirizzo mittente deve coincidere con quello del tuo account C.A.R.O.L.
               </p>
-            )}
-            <div className="mt-3 flex flex-wrap gap-2">
+              )}
+              <div className="mt-3 flex flex-wrap gap-2">
               <BtnPrimary onClick={runSmtpTest} disabled={disabled || !canTestSmtp}>
                 {busy === "test" ? <span className="flex items-center gap-2"><Spinner />Invio test…</span> : "Invia email di test"}
               </BtnPrimary>
@@ -705,8 +747,9 @@ function MailSettings({ user, connectionError }) {
                   Scollega SMTP
                 </BtnGhost>
               )}
+              </div>
             </div>
-          </section>
+          </details>
 
           <p className="text-[11px] text-slate-500">
             Configura Gmail o SMTP per abilitare l’invio manuale. Nessun promemoria viene inviato automaticamente.
@@ -882,424 +925,3 @@ function SyncSettings({ data, syncCfg, saveSyncCfg, syncState, pushNow, pullNow,
     </Card>
   );
 }
-
-function DriveSettings({ data, update, notify }) {
-  const cfg = data.settings?.drive || {
-    clientId: "",
-    letturaEsterna: false,
-    cartellaImport: "",
-  };
-  const [f, setF] = useState(cfg);
-  const [stato, setStato] = useState(
-    driveService.collegato ? "collegato" : "scollegato"
-  );
-  const [msg, setMsg] = useState(null);
-  const [lavoro, setLavoro] = useState(false);
-
-  useEffect(() => {
-  const settingsDrive = data.settings?.drive || {};
-  driveService.configura(settingsDrive);
-  const timer = setTimeout(() => {
-    setF(settingsDrive);
-  }, 0);
-  return () => clearTimeout(timer);
-}, [data.settings?.drive]);
-
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  const salva = () => {
-    update((d) => {
-      d.settings.drive = f;
-      return d;
-    });
-    driveService.configura(f);
-    notify("Configurazione Drive salvata");
-  };
-
-  const collega = async () => {
-    setLavoro(true);
-    setMsg(null);
-    driveService.configura(f);
-    try {
-      await driveService.collega();
-      setStato("collegato");
-      setMsg({
-        ok: true,
-        t: "Account collegato. I documenti verranno salvati nel tuo Drive.",
-      });
-    } catch (e) {
-      setStato("scollegato");
-      setMsg({ ok: false, t: e.message, hint: e.suggerimento });
-    }
-    setLavoro(false);
-  };
-
-  const scollega = () => {
-    driveService.scollega();
-    setStato("scollegato");
-    setMsg({
-      ok: true,
-      t: "Account scollegato. I file restano nel tuo Drive.",
-    });
-  };
-
-  const daFile = typeof location !== "undefined" && location.protocol === "file:";
-
-  return (
-    <Card className="p-5 mb-4" hover={false} delay={70}>
-      <div className="flex items-start justify-between gap-3 mb-1">
-        <div>
-          <h2 className="font-display text-white">Documenti su Google Drive</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Cedolini e altri documenti restano nel tuo Drive, in{" "}
-            <b className="text-slate-400">Finance Manager › Documenti</b>. L'app
-            salva solo il riferimento, così li ritrovi da PC e da telefono.
-          </p>
-        </div>
-        <span
-          className={`shrink-0 text-[11px] px-2.5 py-1 rounded-full border ${
-            stato === "collegato"
-              ? "text-emerald-200 border-emerald-400/30 bg-emerald-400/10"
-              : "text-slate-500 border-white/10"
-          }`}
-        >
-          {stato === "collegato" ? "collegato" : "non collegato"}
-        </span>
-      </div>
-
-      {daFile && (
-        <div className="rounded-xl border border-amber-400/25 bg-amber-500/[0.07] p-3 my-3">
-          <p className="text-xs text-amber-200">
-            Aprendo l'app come file locale, Google non consente l'accesso.
-          </p>
-          <p className="text-[11px] text-slate-400 mt-0.5">
-            Pubblica il file su un indirizzo https — per esempio GitHub Pages — e
-            autorizza quell'origine nel progetto Google Cloud.
-          </p>
-        </div>
-      )}
-
-      <div className="space-y-3 mt-3">
-        <div>
-          <Label>ID client OAuth</Label>
-          <Input
-            placeholder="123456-abc.apps.googleusercontent.com"
-            value={f.clientId || ""}
-            onChange={(e) => set("clientId", e.target.value.trim())}
-          />
-          <p className="text-[11px] text-slate-500 mt-1">
-            Da Google Cloud → Credenziali → ID client OAuth di tipo{" "}
-            <b className="text-slate-400">Applicazione web</b>. Non serve alcun
-            segreto: l'app non lo usa e non lo conserva.
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-indigo-400/25 bg-indigo-400/[0.07] p-3">
-          <p className="text-[11px] uppercase tracking-wider text-indigo-200/80 mb-1.5">
-            Origine da autorizzare in Google Cloud
-          </p>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 min-w-0 truncate text-sm text-white bg-black/30 rounded-lg px-2.5 py-1.5">
-              {origineCorrente() || "—"}
-            </code>
-            <BtnGhost
-              className="py-1.5! text-xs! shrink-0"
-              onClick={() => {
-                navigator.clipboard?.writeText(origineCorrente());
-                notify("Origine copiata");
-              }}
-            >
-              Copia
-            </BtnGhost>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-2">
-            Incollala in{" "}
-            <b className="text-slate-300">Origini JavaScript autorizzate</b>{" "}
-            (non in "URI di reindirizzamento"). Deve essere solo schema e
-            dominio: niente cartelle, niente barra finale.
-            {typeof window !== "undefined" &&
-              window.location?.pathname &&
-              window.location.pathname !== "/" && (
-                <span className="block mt-1 text-amber-300/80">
-                  Attenzione: il tuo indirizzo contiene il percorso{" "}
-                  <code>{window.location.pathname}</code>, che <b>non</b> va
-                  incluso.
-                </span>
-              )}
-          </p>
-          <p className="text-[11px] text-slate-500 mt-1.5">
-            Dopo il salvataggio su Google possono servire alcuni minuti prima
-            che la modifica abbia effetto.
-          </p>
-        </div>
-        <button
-          onClick={() => set("letturaEsterna", !f.letturaEsterna)}
-          className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all ${
-            f.letturaEsterna
-              ? "bg-indigo-400/10 border-indigo-400/40"
-              : "bg-white/5 border-white/10"
-          }`}
-        >
-          <span
-            className={`w-10 rounded-full transition-all relative shrink-0 ${
-              f.letturaEsterna
-                ? "bg-linear-to-r from-indigo-400 to-violet-400"
-                : "bg-white/10"
-            }`}
-            style={{ height: 22 }}
-          >
-            <span
-              className={`absolute top-0.5 w-4.5 h-4.5 rounded-full bg-white transition-all ${
-                f.letturaEsterna ? "left-5.5" : "left-0.5"
-              }`}
-            />
-          </span>
-          <span className="text-xs text-slate-300 text-left">
-            Consenti anche la lettura di cartelle esistenti
-            <span className="block text-slate-500 mt-0.5">
-              Serve solo per importare cedolini già presenti nel tuo Drive.
-              Senza, l'app vede unicamente i file che crea lei.
-            </span>
-          </span>
-        </button>
-        <div className="flex flex-wrap gap-2">
-          <BtnPrimary onClick={salva}>Salva</BtnPrimary>
-          {stato === "collegato" ? (
-            <BtnGhost onClick={scollega}>Scollega</BtnGhost>
-          ) : (
-            <BtnGhost onClick={collega} disabled={lavoro || !f.clientId}>
-              {lavoro ? (
-                <span className="flex items-center gap-2">
-                  <Spinner />
-                  Autorizzo…
-                </span>
-              ) : (
-                "Collega Google Drive"
-              )}
-            </BtnGhost>
-          )}
-        </div>
-        {msg && (
-          <div
-            className={`rounded-xl p-3 text-xs border ${
-              msg.ok
-                ? "border-emerald-400/25 bg-emerald-500/[0.07] text-emerald-200"
-                : "border-amber-400/25 bg-amber-500/[0.07] text-amber-200"
-            }`}
-            style={{ animation: "fadeUp .3s both" }}
-          >
-            {msg.ok ? "✓ " : "ⓘ "}
-            {msg.t}
-            {msg.hint && <p className="text-slate-400 mt-1">{msg.hint}</p>}
-          </div>
-        )}
-        <div className="rounded-xl bg-white/3 border border-white/6 p-3">
-          <p className="text-[11px] uppercase tracking-wider text-slate-500 mb-1.5">
-            Come vengono trattati i documenti
-          </p>
-          <ul className="text-[11px] text-slate-400 space-y-1">
-            <li>
-              · L'ambito richiesto è il più ristretto: l'app accede solo ai
-              file che ha creato.
-            </li>
-            <li>
-              · I PDF non vengono mai resi pubblici: si aprono scaricandoli con
-              la tua autorizzazione.
-            </li>
-            <li>
-              · L'autorizzazione dura circa un'ora e si rinnova da sola finché
-              la usi.
-            </li>
-            <li>
-              · Scollegando, i file restano nel tuo Drive e l'app perde
-              l'accesso.
-            </li>
-          </ul>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-function QuotesSettings({ data, update, notify }) {
-  const cfg = data.settings?.market || {
-    twelvedata: "",
-    finnhub: "",
-    alphavantage: "",
-    proxy: "",
-  };
-  const [f, setF] = useState(cfg);
-  const [prova, setProva] = useState(null);
-  const [testing, setTesting] = useState(false);
-
-  useEffect(() => {
-  const settingsMarket = data.settings?.market || {};
-  const timer = setTimeout(() => {
-    setF(settingsMarket);
-  }, 0);
-
-  return () => clearTimeout(timer);
-}, [data.settings?.market]);
-
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  const salva = () => {
-    update((d) => {
-      d.settings.market = f;
-      return d;
-    });
-    marketData.configura(f);
-    notify("Impostazioni quotazioni salvate");
-  };
-
-  const testa = async () => {
-    setTesting(true);
-    setProva(null);
-    marketData.configura(f);
-    const campione = {
-      nome: "Vanguard FTSE All-World",
-      ticker: "VWCE",
-      isin: "IE00BK5BQT80",
-      tipo: "ETF",
-      valuta: "EUR",
-      mercato: "Xetra",
-    };
-    try {
-      const q = await marketData.quote(campione, { forza: true });
-      setProva({
-        ok: true,
-        msg: `VWCE a ${eur(q.prezzo)} · fonte: ${q.fonte}`,
-      });
-    } catch (e) {
-      setProva({ ok: false, msg: e.message, hint: e.suggerimento });
-    }
-    setTesting(false);
-  };
-
-  return (
-    <Card className="p-5 mb-4" hover={false} delay={90}>
-      <h2 className="font-display text-white mb-1">
-        Quotazioni degli investimenti
-      </h2>
-      <p className="text-xs text-slate-500 mb-4">
-        {supabaseConfigured
-          ? "L'app prova più fonti in sequenza: Yahoo e Stooq sono condivisi per tutti gli account; le chiavi degli altri provider restano personali."
-          : "L'app prova più fonti in sequenza. Le criptovalute funzionano senza configurazione; nella modalità locale puoi aggiungere chiavi personali o un ponte."}
-      </p>
-
-      <div className="space-y-3">
-        <div className="grid sm:grid-cols-3 gap-3">
-          <div>
-            <Label>Twelve Data</Label>
-            <Input
-              type="password"
-              placeholder="chiave (facoltativa)"
-              value={f.twelvedata || ""}
-              onChange={(e) => set("twelvedata", e.target.value.trim())}
-            />
-          </div>
-          <div>
-            <Label>Alpha Vantage</Label>
-            <Input
-              type="password"
-              placeholder="chiave (facoltativa)"
-              value={f.alphavantage || ""}
-              onChange={(e) => set("alphavantage", e.target.value.trim())}
-            />
-          </div>
-          <div>
-            <Label>Finnhub</Label>
-            <Input
-              type="password"
-              placeholder="chiave (facoltativa)"
-              value={f.finnhub || ""}
-              onChange={(e) => set("finnhub", e.target.value.trim())}
-            />
-          </div>
-        </div>
-        {supabaseConfigured ? (
-          <div className="rounded-xl border border-indigo-300/15 bg-indigo-400/[0.04] p-3">
-            <Label>Yahoo e Stooq</Label>
-            <p className="text-[11px] text-slate-400 mt-1">
-              Le quotazioni e gli storici sono disponibili tramite il servizio condiviso dell’app. Non serve inserire chiavi o configurare un ponte.
-            </p>
-          </div>
-        ) : (
-          <div>
-            <Label>Ponte per Yahoo e Stooq (facoltativo)</Label>
-            <Input
-              placeholder="https://corsproxy.io/?{url}"
-              value={f.proxy || ""}
-              onChange={(e) => set("proxy", e.target.value.trim())}
-            />
-            <p className="text-[11px] text-slate-500 mt-1">
-              Nella modalità locale, Yahoo e Stooq richiedono un servizio ponte per aggirare i limiti CORS.
-            </p>
-            {f.proxy?.trim() && (
-              <p className="text-[11px] mt-1 text-slate-400 break-all">
-                Esempio: {viaPonte(f.proxy, "https://query1.finance.yahoo.com/…").slice(0, 90)}…
-              </p>
-            )}
-          </div>
-        )}
-        <div className="flex flex-wrap gap-2 pt-1">
-          <BtnPrimary onClick={salva}>Salva</BtnPrimary>
-          <BtnGhost onClick={testa} disabled={testing}>
-            {testing ? (
-              <span className="flex items-center gap-2">
-                <Spinner />
-                Provo…
-              </span>
-            ) : (
-              "Prova con VWCE"
-            )}
-          </BtnGhost>
-        </div>
-        {prova && (
-          <div
-            className={`rounded-xl p-3 text-xs border ${
-              prova.ok
-                ? "border-emerald-400/25 bg-emerald-500/[0.07] text-emerald-200"
-                : "border-amber-400/25 bg-amber-500/[0.07] text-amber-200"
-            }`}
-            style={{ animation: "fadeUp .3s both" }}
-          >
-            {prova.ok ? "✓ " : "ⓘ "}
-            {prova.msg}
-            {prova.hint && <p className="text-slate-400 mt-1">{prova.hint}</p>}
-            {!prova.ok && (
-              <p className="text-slate-500 mt-1">
-                Puoi comunque aggiornare i prezzi a mano: il portafoglio resta
-                accurato.
-              </p>
-            )}
-          </div>
-        )}
-        <div className="rounded-xl bg-white/3 border border-white/6 p-3">
-          <p className="text-[11px] uppercase tracking-wider text-slate-500 mb-2">
-            Ordine con cui vengono provate le fonti
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {[
-              ["CoinGecko", "crypto · sempre attivo"],
-              ["Twelve Data", f.twelvedata ? "pronto" : "senza chiave"],
-              ["Yahoo", supabaseConfigured || f.proxy ? "pronto" : "serve il ponte"],
-              ["Stooq", supabaseConfigured || f.proxy ? "pronto" : "serve il ponte"],
-              ["Alpha Vantage", f.alphavantage ? "pronto" : "senza chiave"],
-              ["Finnhub", f.finnhub ? "pronto" : "senza chiave"],
-            ].map(([nome, stato], i) => (
-              <span
-                key={nome}
-                className={`text-[11px] px-2 py-1 rounded-lg border ${
-                  /pronto|sempre/.test(stato)
-                    ? "text-emerald-200 border-emerald-400/25 bg-emerald-400/10"
-                    : "text-slate-500 border-white/10"
-                }`}
-              >
-                {i + 1}. {nome} · {stato}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-    </Card>
-  );
-};

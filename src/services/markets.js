@@ -38,8 +38,8 @@ const fetchConTimeout = async (url, ms = 9000, opts = {}) => {
   const t = setTimeout(() => ctrl.abort(), ms);
   try {
     const r = await fetch(url, { ...opts, signal: ctrl.signal });
-    if (r.status === 429) throw new MarketError("limite", "Troppe richieste al provider.", { suggerimento: "Attendi qualche minuto o inserisci una chiave personale." });
-    if (r.status === 401 || r.status === 403) throw new MarketError("chiave", "Chiave non valida o accesso negato.", { suggerimento: "Controlla la chiave nelle impostazioni." });
+    if (r.status === 429) throw new MarketError("limite", "Troppe richieste al provider.", { suggerimento: "Attendi qualche minuto prima di aggiornare di nuovo." });
+    if (r.status === 401 || r.status === 403) throw new MarketError("chiave", "Accesso al servizio quotazioni negato.", { suggerimento: "Riprova più tardi o contatta il supporto." });
     if (r.status === 404) throw new MarketError("nonTrovato", "Simbolo non trovato su questo provider.");
     if (!r.ok) throw new MarketError("rete", `Risposta del server: ${r.status}.`);
     return r;
@@ -49,22 +49,9 @@ const fetchConTimeout = async (url, ms = 9000, opts = {}) => {
     throw new MarketError("rete", "Provider non raggiungibile dal browser.", { suggerimento: "Molte API finanziarie bloccano le chiamate dirette dal browser (CORS)." });
   } finally { clearTimeout(t); }
 };
-export function viaPonte(proxy, url) {
-  const p = (proxy || "").trim();
-  if (!p) return url;
-  if (p.includes("{url}")) return p.replace("{url}", encodeURIComponent(url));
-  if (/[?&](url|u|q|target)=$/.test(p)) return p + encodeURIComponent(url);
-  if (/[?&](url|u|q|target)=https?:\/\//.test(p)) {
-    /* l'utente ha incollato anche un indirizzo di esempio: lo sostituiamo */
-    return p.replace(/([?&](?:url|u|q|target)=).*$/, `$1${encodeURIComponent(url)}`);
-  }
-  if (p.endsWith("=")) return p + encodeURIComponent(url);
-  if (p.endsWith("/")) return p + url;
-  return p + (p.includes("?") ? "&url=" : "?url=") + encodeURIComponent(url);
-};
 /** Interfaccia comune a tutti i provider. */
 class MarketDataProvider {
-  get id() { return "abstract"; } get nome() { return "—"; } get richiedeChiave() { return false; }
+  get id() { return "abstract"; } get nome() { return "—"; }
   supporta() { return false; }
   async quote() { throw new MarketError("rete", "non implementato"); }
   async history() { return null; }
@@ -89,132 +76,38 @@ class CoinGeckoProvider extends MarketDataProvider {
     return (j.prices || []).map(([ts, p]) => ({ data: new Date(ts).toISOString().slice(0, 10), prezzo: p }));
   }
 };
-/** Twelve Data: chiave gratuita, CORS aperto. Il piano free copre soprattutto i mercati USA. */
-class TwelveDataProvider extends MarketDataProvider {
-  constructor(key) { super(); this.key = key; }
-  get id() { return "twelvedata"; } get nome() { return "Twelve Data"; } get richiedeChiave() { return true; }
-  supporta(a) { return !!this.key && a.tipo !== "Crypto"; }
-  async quote(a) {
-    const sym = simboloPer(a, "y") || a.ticker;
-    const r = await fetchConTimeout(`https://api.twelvedata.com/quote?symbol=${encodeURIComponent(sym)}&apikey=${this.key}`);
-    const j = await r.json();
-    if (j.status === "error" || j.code) {
-      if (/limit/i.test(j.message || "")) throw new MarketError("limite", "Limite giornaliero del provider raggiunto.");
-      throw new MarketError("nonTrovato", j.message || "Simbolo non disponibile nel piano in uso.", { suggerimento: "Il piano gratuito copre soprattutto i mercati USA." });
-    }
-    const p = Number(j.close ?? j.price);
-    if (!p) throw new MarketError("vuoto", "Risposta senza prezzo.");
-    return { prezzo: p, variazione: Number(j.percent_change) || null, valuta: j.currency || a.valuta, fonte: this.nome };
-  }
-  async history(a, giorni = 180) {
-    const sym = simboloPer(a, "y") || a.ticker;
-    const r = await fetchConTimeout(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=1day&outputsize=${Math.min(giorni, 500)}&apikey=${this.key}`);
-    const j = await r.json();
-    if (!j.values) return null;
-    return j.values.map((v) => ({ data: v.datetime, prezzo: Number(v.close) })).reverse();
-  }
-};
-/** Finnhub: chiave gratuita, CORS aperto. */
-class FinnhubProvider extends MarketDataProvider {
-  constructor(key) { super(); this.key = key; }
-  get id() { return "finnhub"; } get nome() { return "Finnhub"; } get richiedeChiave() { return true; }
-  supporta(a) { return !!this.key && a.tipo !== "Crypto"; }
-  async quote(a) {
-    const r = await fetchConTimeout(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(a.ticker)}&token=${this.key}`);
-    const j = await r.json();
-    if (!j.c) throw new MarketError("vuoto", "Nessun prezzo per questo simbolo.");
-    return { prezzo: j.c, variazione: j.dp ?? null, valuta: a.valuta, fonte: this.nome };
-  }
-};
-/** Alpha Vantage: chiave gratuita, CORS aperto, 25 richieste al giorno. */
-class AlphaVantageProvider extends MarketDataProvider {
-  constructor(key) { super(); this.key = key; }
-  get id() { return "alphavantage"; } get nome() { return "Alpha Vantage"; } get richiedeChiave() { return true; }
-  supporta(a) { return !!this.key && a.tipo !== "Crypto"; }
-  async quote(a) {
-    const sym = simboloPer(a, "y") || a.ticker;
-    const r = await fetchConTimeout(`https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${encodeURIComponent(sym)}&apikey=${this.key}`);
-    const j = await r.json();
-    if (j.Note || j.Information) throw new MarketError("limite", "Limite giornaliero di Alpha Vantage raggiunto.");
-    const q = j["Global Quote"] || {};
-    const p = Number(q["05. price"]);
-    if (!p) throw new MarketError("nonTrovato", "Simbolo non trovato.");
-    return { prezzo: p, variazione: parseFloat(q["10. change percent"]) || null, valuta: a.valuta, fonte: this.nome };
-  }
-};
 /** In produzione Yahoo e Stooq vengono interrogati dal servizio condiviso. */
 class YahooProvider extends MarketDataProvider {
-  constructor(proxy) { super(); this.proxy = proxy; }
   get id() { return "yahoo"; } get nome() { return "Yahoo Finance"; }
-  supporta(a) { return (supabaseConfigured || !!this.proxy) && a.tipo !== "Crypto"; }
-  _url(u) { return viaPonte(this.proxy, u); }
-  /* una sola richiesta porta a casa prezzo, variazione e serie storica:
-     è il modo più efficace per non esaurire i limiti dei provider */
+  supporta(a) { return supabaseConfigured && a.tipo !== "Crypto"; }
   async quote(a) {
     const sym = simboloPer(a, "y") || a.ticker;
-    if (supabaseConfigured) {
-      return sharedMarketRequest({ provider: "yahoo", action: "quote", symbol: sym });
-    }
-    const r = await fetchConTimeout(this._url(`https://query1.finance.yahoo.com/v8/finance/chart/${sym}?range=3mo&interval=1d`), 11000);
-    const j = await r.json();
-    const res = j?.chart?.result?.[0];
-    if (!res) throw new MarketError("nonTrovato", "Simbolo non trovato su Yahoo.");
-    const meta = res.meta || {};
-    const p = meta.regularMarketPrice;
-    if (!p) throw new MarketError("vuoto", "Risposta senza prezzo.");
-    const prec = meta.chartPreviousClose || meta.previousClose;
-    const chiusure = res.indicators?.quote?.[0]?.close || [];
-    const storico = (res.timestamp || []).map((ts, i) => ({ data: new Date(ts * 1000).toISOString().slice(0, 10), prezzo: chiusure[i] })).filter((x) => x.prezzo != null);
-    return { prezzo: p, variazione: prec ? ((p - prec) / prec) * 100 : null, valuta: meta.currency || a.valuta, fonte: this.nome, storico };
+    return sharedMarketRequest({ provider: "yahoo", action: "quote", symbol: sym });
   }
   async history(a, giorni = 180) {
     const sym = simboloPer(a, "y") || a.ticker;
-    if (supabaseConfigured) {
-      const result = await sharedMarketRequest({ provider: "yahoo", action: "history", symbol: sym, days: giorni });
-      return result.storico || [];
-    }
-    const range = giorni <= 35 ? "1mo" : giorni <= 100 ? "3mo" : giorni <= 200 ? "6mo" : giorni <= 400 ? "1y" : "5y";
-    const r = await fetchConTimeout(this._url(`https://query1.finance.yahoo.com/v8/finance/chart/${sym}?range=${range}&interval=1d`), 12000);
-    const j = await r.json();
-    const res = j?.chart?.result?.[0];
-    if (!res) return null;
-    const chiusure = res.indicators?.quote?.[0]?.close || [];
-    return (res.timestamp || []).map((ts, i) => ({ data: new Date(ts * 1000).toISOString().slice(0, 10), prezzo: chiusure[i] })).filter((x) => x.prezzo != null);
+    const result = await sharedMarketRequest({ provider: "yahoo", action: "history", symbol: sym, days: giorni });
+    return result.storico || [];
   }
 };
 class StooqProvider extends MarketDataProvider {
-  constructor(proxy) { super(); this.proxy = proxy; }
   get id() { return "stooq"; } get nome() { return "Stooq"; }
-  supporta(a) { return (supabaseConfigured || !!this.proxy) && !!simboloPer(a, "s"); }
+  supporta(a) { return supabaseConfigured && !!simboloPer(a, "s"); }
   async quote(a) {
     const sym = simboloPer(a, "s");
-    if (supabaseConfigured) {
-      return sharedMarketRequest({ provider: "stooq", action: "quote", symbol: sym, currency: a.valuta });
-    }
-    const r = await fetchConTimeout(viaPonte(this.proxy, `https://stooq.com/q/l/?s=${sym}&f=sd2t2ohlcv&h&e=csv`));
-    const testo = await r.text();
-    const righe = testo.trim().split("\n");
-    if (righe.length < 2) throw new MarketError("vuoto", "Nessun dato da Stooq.");
-    const c = righe[1].split(",");
-    const p = Number(c[6]);
-    if (!p || Number.isNaN(p)) throw new MarketError("nonTrovato", "Simbolo non quotato su Stooq.");
-    const apertura = Number(c[3]);
-    return { prezzo: p, variazione: apertura ? ((p - apertura) / apertura) * 100 : null, valuta: a.valuta, fonte: this.nome };
+    return sharedMarketRequest({ provider: "stooq", action: "quote", symbol: sym, currency: a.valuta });
   }
   async history(a, giorni = 180) {
     const sym = simboloPer(a, "s");
-    if (!supabaseConfigured) return null;
     const result = await sharedMarketRequest({ provider: "stooq", action: "history", symbol: sym, days: giorni });
     return result.storico || [];
   }
 };
 class MarketDataService {
   constructor() {
-    this.cfg = { twelvedata: "", finnhub: "", alphavantage: "", proxy: "" };
     this.cache = new Map();
     this.sospesi = new Map();   // provider → istante fino al quale non va interrogato
   }
-  configura(cfg) { this.cfg = { ...this.cfg, ...cfg }; this.sospesi.clear(); }
   /** un provider che ha appena rifiutato non va richiamato per ogni simbolo successivo */
   _sospendi(id, tipo) {
     const durata = tipo === "chiave" ? 60 * 60000 : tipo === "limite" ? 10 * 60000 : 60000;
@@ -227,11 +120,8 @@ class MarketDataService {
   get providers() {
     return [
       new CoinGeckoProvider(),
-      new TwelveDataProvider(this.cfg.twelvedata),
-      new YahooProvider(this.cfg.proxy),
-      new StooqProvider(this.cfg.proxy),
-      new AlphaVantageProvider(this.cfg.alphavantage),
-      new FinnhubProvider(this.cfg.finnhub),
+      new YahooProvider(),
+      new StooqProvider(),
     ];
   }
   /** @returns {Promise<{prezzo:number,variazione:number|null,fonte:string}>} */
@@ -253,7 +143,7 @@ class MarketDataService {
         if (e.tipo === "limite" || e.tipo === "chiave") this._sospendi(p.id, e.tipo);
       }
     }
-    const dettaglio = errori[0] || (sospesiOra ? "Tutti i provider disponibili sono momentaneamente in pausa per aver superato il limite." : "Aggiungi una chiave o inserisci il prezzo a mano.");
+    const dettaglio = errori[0] || (sospesiOra ? "Tutti i provider disponibili sono momentaneamente in pausa per aver superato il limite." : "Riprova più tardi o inserisci il prezzo manualmente.");
     throw new MarketError("nessunProvider", "Nessun provider ha risposto.", { suggerimento: dettaglio });
   }
   async history(asset, giorni = 180) {
