@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getMailConnection, updateMailConnection } from "./mail-db.ts";
 import { MailError } from "./mail-http.ts";
-import { buildMimeMessage, encodeGmailRaw, validEmail } from "./mail-content.js";
+import { buildMimeMessage, encodeGmailRaw, gmailSenderEmail, validEmail, verifiedGoogleEmail } from "./mail-content.js";
 import { decryptMailSecret, encryptMailSecret } from "./mail-crypto.ts";
 
 const gmailSendScope = "https://www.googleapis.com/auth/gmail.send";
@@ -76,32 +76,35 @@ async function getGoogleProfile(accessToken: string) {
   return profile as { email: string; email_verified?: boolean };
 }
 
-export async function connectGoogleRefreshToken(admin: SupabaseClient, userId: string, userEmail: string, refreshToken: unknown) {
+export async function connectGoogleRefreshToken(admin: SupabaseClient, userId: string, refreshToken: unknown) {
   if (typeof refreshToken !== "string" || refreshToken.length < 20 || refreshToken.length > 8192) {
     throw new MailError("GMAIL_REFRESH_TOKEN_MISSING", "Google non ha restituito un refresh token. Ricollega l’account e accetta il consenso offline.", 400);
   }
 
   const tokenResult = await exchangeRefreshToken(refreshToken);
   const profile = await getGoogleProfile(tokenResult.accessToken);
-  if (profile.email_verified !== true || profile.email.toLowerCase() !== userEmail.toLowerCase()) {
-    throw new MailError("GOOGLE_ACCOUNT_MISMATCH", "L’account Google deve coincidere con l’email del tuo account C.A.R.O.L.", 403);
+  let gmailEmail: string;
+  try {
+    gmailEmail = verifiedGoogleEmail(profile);
+  } catch {
+    throw new MailError("GOOGLE_EMAIL_UNVERIFIED", "Google deve fornire un indirizzo email verificato.", 403);
   }
 
   const ciphertext = await encryptMailSecret(userId, "gmail-refresh-token", tokenResult.rotatedRefreshToken || refreshToken);
   await updateMailConnection(admin, userId, {
-    gmail_email: profile.email.toLowerCase(),
+    gmail_email: gmailEmail,
     gmail_refresh_token_ciphertext: ciphertext,
     gmail_status: "connected",
     gmail_connected_at: new Date().toISOString(),
   });
-  return { email: profile.email.toLowerCase(), status: "connected" };
+  return { email: gmailEmail, status: "connected" };
 }
 
 async function markGmailExpired(admin: SupabaseClient, userId: string) {
   await updateMailConnection(admin, userId, { gmail_status: "expired" });
 }
 
-export async function sendGmailReminder(admin: SupabaseClient, userId: string, userEmail: string, userName: string, message: { to: string; subject: string; text: string }) {
+export async function sendGmailReminder(admin: SupabaseClient, userId: string, userName: string, message: { to: string; subject: string; text: string }) {
   const connection = await getMailConnection(admin, userId);
   if (!connection?.gmail_refresh_token_ciphertext || connection.gmail_status !== "connected") {
     throw new MailError(
@@ -112,8 +115,11 @@ export async function sendGmailReminder(admin: SupabaseClient, userId: string, u
       connection?.gmail_status === "expired" ? 401 : 409
     );
   }
-  if (!connection.gmail_email || connection.gmail_email.toLowerCase() !== userEmail.toLowerCase()) {
-    throw new MailError("GOOGLE_ACCOUNT_MISMATCH", "L’account Gmail collegato non coincide con l’email C.A.R.O.L.", 403);
+  let gmailEmail: string;
+  try {
+    gmailEmail = gmailSenderEmail(connection);
+  } catch {
+    throw new MailError("GMAIL_CONFIGURATION_INVALID", "Configurazione Gmail incompleta. Ricollega l’account Google.", 500);
   }
 
   const refreshToken = await decryptMailSecret(userId, "gmail-refresh-token", connection.gmail_refresh_token_ciphertext);
@@ -138,7 +144,7 @@ export async function sendGmailReminder(admin: SupabaseClient, userId: string, u
   }
   const mime = buildMimeMessage({
     fromName: userName,
-    fromEmail: userEmail,
+    fromEmail: gmailEmail,
     to: message.to,
     subject: message.subject,
     text: message.text,

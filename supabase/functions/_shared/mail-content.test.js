@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import test from "node:test";
-import { buildMimeMessage, encodeGmailRaw, validEmail } from "./mail-content.js";
+import { buildMimeMessage, encodeGmailRaw, gmailSenderEmail, validEmail, verifiedGoogleEmail } from "./mail-content.js";
 
 test("builds UTF-8 RFC 2822 MIME that Gmail accepts as base64url", () => {
   const mime = buildMimeMessage({
@@ -43,4 +43,44 @@ test("rejects malformed addresses and prevents header injection", () => {
     text: "Test",
   });
   assert.doesNotMatch(mime, /\r\nBcc:/);
+});
+
+test("uses a verified Google sender address even when it differs from the app account email", () => {
+  const accountEmail = "testcarol@mailinator.com";
+  const senderEmail = verifiedGoogleEmail({
+    email: "Personal.Google@Example.com",
+    email_verified: true,
+  });
+  const connectedSender = gmailSenderEmail({ gmail_email: senderEmail });
+  const mime = buildMimeMessage({
+    fromName: "C.A.R.O.L.",
+    fromEmail: connectedSender,
+    to: "debtor@example.net",
+    subject: "Promemoria rimborso",
+    text: "Test",
+  });
+
+  assert.notEqual(senderEmail, accountEmail);
+  assert.match(mime, /^From: C\.A\.R\.O\.L\. <personal\.google@example\.com>\r$/m);
+});
+
+test("rejects unverified Google sender addresses", () => {
+  assert.throws(
+    () => verifiedGoogleEmail({ email: "persona@example.com", email_verified: false }),
+    /verified email/
+  );
+});
+
+test("rejects invalid Google sender addresses", () => {
+  assert.throws(
+    () => verifiedGoogleEmail({ email: "not-an-email", email_verified: true }),
+    /valid sender address/
+  );
+});
+
+test("rejects a malformed sender address stored on a Gmail connection", () => {
+  assert.throws(
+    () => gmailSenderEmail({ gmail_email: "not-an-email" }),
+    /valid sender address/
+  );
 });

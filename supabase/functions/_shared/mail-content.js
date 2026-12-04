@@ -31,6 +31,23 @@ export function validEmail(value) {
     /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(value);
 }
 
+export function verifiedGoogleEmail(profile) {
+  if (profile?.email_verified !== true) {
+    throw new TypeError("Google profile must contain a verified email address.");
+  }
+  return gmailSenderEmail({ gmail_email: profile.email });
+}
+
+export function gmailSenderEmail(connection) {
+  const email = typeof connection?.gmail_email === "string"
+    ? connection.gmail_email.trim().toLowerCase()
+    : "";
+  if (!validEmail(email)) {
+    throw new TypeError("Gmail connection must contain a valid sender address.");
+  }
+  return email;
+}
+
 export function buildReminderContent({ person, description, remaining, iban }) {
   const safePerson = String(person || "Ciao").trim() || "Ciao";
   const safeDescription = String(description || "").trim();

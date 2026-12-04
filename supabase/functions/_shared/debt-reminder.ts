@@ -94,7 +94,7 @@ async function sendWithProvider(
   const name = userName(user);
 
   if (provider === "gmail") {
-    return sendGmailReminder(admin, user.id, email, name, message);
+    return sendGmailReminder(admin, user.id, name, message);
   }
   if (provider === "smtp") {
     const encrypted = connection?.smtp_config_ciphertext;

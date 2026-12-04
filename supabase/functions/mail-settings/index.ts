@@ -76,7 +76,7 @@ async function handleSettings(request: Request) {
   }
 
   if (action === "save-google-token") {
-    const result = await connectGoogleRefreshToken(admin, user.id, user.email, payload.refreshToken);
+    const result = await connectGoogleRefreshToken(admin, user.id, payload.refreshToken);
     const status = await statusResponse(admin, user.id);
     return respond({ ...status, google: result });
   }

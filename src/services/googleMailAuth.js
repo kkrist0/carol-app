@@ -10,15 +10,19 @@ export function googleMailRedirectUrl() {
   return redirect.toString();
 }
 
-export function googleMailOAuthOptions({ userEmail, forceConsent = false } = {}) {
+export function googleMailOAuthOptions({ loginHint, forceConsent = false, selectAccount = false } = {}) {
+  const prompt = [
+    selectAccount ? "select_account" : "",
+    forceConsent ? "consent" : "",
+  ].filter(Boolean).join(" ");
   return {
     redirectTo: googleMailRedirectUrl(),
     scopes: GMAIL_SEND_SCOPE,
     queryParams: {
       access_type: "offline",
       include_granted_scopes: "true",
-      ...(forceConsent ? { prompt: "consent" } : {}),
-      ...(userEmail ? { login_hint: userEmail } : {}),
+      ...(prompt ? { prompt } : {}),
+      ...(loginHint ? { login_hint: loginHint } : {}),
     },
   };
 }
@@ -39,14 +43,22 @@ export function rememberGoogleMailConsent() {
   }
 }
 
-export async function beginGoogleMailConnection(user) {
+export async function beginGoogleMailConnection(user, { preferredGoogleEmail } = {}) {
   if (!supabase || !user?.id) {
     throw new Error("Accedi a un account Supabase prima di collegare Google.");
   }
   const googleIdentity = user.app_metadata?.provider === "google" ||
     user.app_metadata?.providers?.includes("google") ||
     user.identities?.some((identity) => identity.provider === "google");
-  const options = googleMailOAuthOptions({ userEmail: user.email, forceConsent: true });
+  const linkedGoogleEmail = user.identities?.find((identity) => identity.provider === "google")?.identity_data?.email;
+  const loginHint = googleIdentity
+    ? (preferredGoogleEmail || linkedGoogleEmail || undefined)
+    : undefined;
+  const options = googleMailOAuthOptions({
+    loginHint,
+    forceConsent: true,
+    selectAccount: !googleIdentity,
+  });
   const { error } = googleIdentity
     ? await supabase.auth.signInWithOAuth({ provider: "google", options })
     : await supabase.auth.linkIdentity({ provider: "google", options });

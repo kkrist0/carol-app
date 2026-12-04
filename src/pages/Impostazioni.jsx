@@ -36,6 +36,7 @@ export function Impostazioni({
   pendingPush,
   user,
   mailConnectionError,
+  mailSettingsRevision,
   onSignOut,
   signOutError,
 }) {
@@ -87,11 +88,12 @@ export function Impostazioni({
         summary={`${configuredServices} di 2 configurati`}
       >
         {user ? (
-          <AccountSettings user={user} onSignOut={onSignOut} signOutError={signOutError} />
+          <AccountSettings user={user} onSignOut={onSignOut} signOutError={signOutError}>
+            <MailSettings user={user} connectionError={mailConnectionError} settingsRevision={mailSettingsRevision} />
+          </AccountSettings>
         ) : (
           <SyncSettings data={data} syncCfg={syncCfg} saveSyncCfg={saveSyncCfg} syncState={syncState} pushNow={pushNow} pullNow={pullNow} pendingPush={pendingPush} />
         )}
-        <MailSettings user={user} connectionError={mailConnectionError} />
       </SettingsSection>
 
       <SettingsSection
@@ -381,7 +383,7 @@ export function PreferenzeSettings({ data, update, notify }) {
   );
 }
 
-function AccountSettings({ user, onSignOut, signOutError }) {
+function AccountSettings({ user, onSignOut, signOutError, children }) {
   const [linkingGoogle, setLinkingGoogle] = useState(false);
   const [linkError, setLinkError] = useState("");
   const googleLinked = user?.app_metadata?.provider === "google" ||
@@ -415,9 +417,9 @@ function AccountSettings({ user, onSignOut, signOutError }) {
           Account Google collegato per l’accesso.
         </p>
       ) : (
-        <div className="mb-3 rounded-xl border border-white/8 bg-white/[0.025] p-3">
+        <div className="mb-3">
           <p className="mb-2 text-xs text-slate-400">
-            Collega il Google account con la stessa email per poter accedere anche con Google e inviare i promemoria da Gmail. Google richiederà il consenso `gmail.send`.
+            Collega l’account Google che vuoi usare per accedere e inviare i promemoria da Gmail. Può avere un’email diversa da quella C.A.R.O.L.; il tuo account principale non cambia. Google richiederà il consenso `gmail.send`.
           </p>
           <BtnGhost onClick={linkGoogle} disabled={linkingGoogle}>
             {linkingGoogle
@@ -427,17 +429,22 @@ function AccountSettings({ user, onSignOut, signOutError }) {
           {linkError && <p role="alert" className="mt-2 text-xs text-rose-300">{linkError}</p>}
         </div>
       )}
+      <div className="mt-4 border-t border-white/5 pt-4">
+        {children}
+      </div>
       <BtnGhost onClick={onSignOut}>Esci dall’account</BtnGhost>
     </Card>
   );
 }
 
-function MailSettings({ user, connectionError }) {
+function MailSettings({ user, connectionError, settingsRevision = 0 }) {
   const [status, setStatus] = useState(null);
   const [loadedUserId, setLoadedUserId] = useState(null);
+  const [loadedRevision, setLoadedRevision] = useState(-1);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState(null);
   const [tested, setTested] = useState(false);
+  const [smtpExpanded, setSmtpExpanded] = useState(false);
   const [smtp, setSmtp] = useState(() => ({
     host: "",
     port: "465",
@@ -447,7 +454,7 @@ function MailSettings({ user, connectionError }) {
     fromName: user?.user_metadata?.full_name || user?.user_metadata?.name || "",
     fromEmail: user?.email || "",
   }));
-  const loading = Boolean(user && supabaseConfigured && loadedUserId !== user.id);
+  const loading = Boolean(user && supabaseConfigured && (loadedUserId !== user.id || loadedRevision !== settingsRevision));
   const userId = user?.id;
   const userEmail = user?.email;
   const googleIdentity = user?.app_metadata?.provider === "google" ||
@@ -475,16 +482,18 @@ function MailSettings({ user, connectionError }) {
         }
         setNotice(null);
         setLoadedUserId(userId);
+        setLoadedRevision(settingsRevision);
       })
       .catch((error) => {
         if (active) {
           setNotice({ ok: false, text: error.message || "Impossibile leggere la configurazione email." });
           setLoadedUserId(userId);
+          setLoadedRevision(settingsRevision);
         }
       });
 
     return () => { active = false; };
-  }, [userId, userEmail, connectionError]);
+  }, [userId, userEmail, connectionError, settingsRevision]);
 
   const setSmtpField = (key, value) => {
     setSmtp((current) => ({ ...current, [key]: value }));
@@ -496,7 +505,7 @@ function MailSettings({ user, connectionError }) {
     setBusy("google");
     setNotice(null);
     try {
-      await beginGoogleMailConnection(user);
+      await beginGoogleMailConnection(user, { preferredGoogleEmail: status?.gmail?.email });
     } catch (error) {
       setNotice({ ok: false, text: error.message || "Collegamento Google non riuscito." });
       setBusy("");
@@ -576,12 +585,12 @@ function MailSettings({ user, connectionError }) {
     (status?.gmail?.status !== "expired" && Boolean(status?.smtp?.configured));
 
   return (
-    <Card className="p-5 mb-4" hover={false}>
+    <div className="space-y-4">
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
-          <h2 className="font-display text-white">Email promemoria crediti</h2>
+          <h3 className="text-sm font-medium text-white">Invio promemoria email</h3>
           <p className="text-xs text-slate-500 mt-1">
-            Le credenziali vengono cifrate lato server. Gmail ha priorità su SMTP; senza uno dei due metodi il promemoria non può essere inviato.
+            Gmail ha priorità su SMTP. Le credenziali SMTP vengono cifrate lato server; nessun invio è automatico.
           </p>
         </div>
         <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] ${
@@ -592,12 +601,6 @@ function MailSettings({ user, connectionError }) {
           {loading ? "Verifica…" : mailReady ? "Invio pronto" : "Da configurare"}
         </span>
       </div>
-
-      {!user && (
-        <p className="rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3 text-xs text-amber-200">
-          Accedi a un account Supabase per configurare e inviare i promemoria.
-        </p>
-      )}
 
       {connectionError && user && (
         <div role="alert" className="mb-3 rounded-xl border border-rose-400/25 bg-rose-500/[0.07] p-3 text-xs text-rose-200">
@@ -616,16 +619,16 @@ function MailSettings({ user, connectionError }) {
         </p>
       )}
 
-      {user && !loading && (
+      {!loading && (
         <div className="space-y-4">
           <section className="rounded-xl border border-white/8 bg-white/[0.025] p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h3 className="text-sm font-medium text-white">Account Google</h3>
+                <h4 className="text-sm font-medium text-white">Gmail per l’invio</h4>
                 <p className="mt-1 text-xs text-slate-400">
                   {status?.gmail?.email
-                    ? `Mittente: ${status.gmail.email}`
-                    : `Collega ${user.email} per inviare da Gmail.`}
+                    ? `Mittente Gmail: ${status.gmail.email}`
+                    : "Nessun account Gmail collegato per l’invio."}
                 </p>
                 {status?.gmail?.status === "expired" && (
                   <p role="alert" className="mt-2 text-xs text-amber-200">
@@ -659,104 +662,110 @@ function MailSettings({ user, connectionError }) {
             </div>
             <p className="mt-2 text-[11px] text-slate-500">
               {googleIdentity
-                ? "Richiede il consenso Google per gmail.send. L’indirizzo collegato deve coincidere con quello del tuo account C.A.R.O.L."
-                : "Collega prima Google da Account e sincronizzazione: quel collegamento abilita sia il login Google sia l’invio Gmail."}
+                ? "L’indirizzo Google verificato sarà il mittente dei promemoria; l’email principale C.A.R.O.L. resterà invariata."
+                : "Collega Google qui sopra per abilitarlo sia come accesso alternativo sia come mittente Gmail. Puoi usare un’email diversa da quella C.A.R.O.L."}
             </p>
           </section>
 
-          <details className="group rounded-xl border border-white/8 bg-white/[0.025] p-4">
-            <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-medium text-white">SMTP manuale</h3>
-                <p className="mt-1 text-xs text-slate-400">
-                  Per Gmail con App Password o altri provider. Il test invia un messaggio al tuo indirizzo registrato.
-                </p>
-              </div>
-              <span className="flex shrink-0 items-center gap-2">
-                <span className={`rounded-full border px-2 py-1 text-[11px] ${
-                  status?.smtp?.configured
-                    ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
-                    : "border-white/10 text-slate-500"
-                }`}>
-                  {status?.smtp?.configured ? "configurato" : "non configurato"}
-                </span>
-                <ChevronDown className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
-              </span>
-            </summary>
-            <div className="mt-4 border-t border-white/5 pt-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <Label>Host</Label>
-                <Input value={smtp.host} onChange={(event) => setSmtpField("host", event.target.value)} placeholder="smtp.gmail.com" autoComplete="url" />
-              </div>
-              <div>
-                <Label>Porta</Label>
-                <Input type="number" min="1" max="65535" value={smtp.port} onChange={(event) => setSmtpField("port", event.target.value)} />
-              </div>
-              <div>
-                <Label>Username</Label>
-                <Input value={smtp.username} onChange={(event) => setSmtpField("username", event.target.value)} autoComplete="username" />
-              </div>
-              <div>
-                <Label>Password o App Password</Label>
-                <Input
-                  type="password"
-                  value={smtp.password}
-                  onChange={(event) => setSmtpField("password", event.target.value)}
-                  placeholder={status?.smtp?.configured ? "Vuoto per mantenere quella salvata" : ""}
-                  autoComplete="new-password"
-                />
-              </div>
-              <div>
-                <Label>Nome mittente</Label>
-                <Input value={smtp.fromName} onChange={(event) => setSmtpField("fromName", event.target.value)} autoComplete="name" />
-              </div>
-              <div>
-                <Label>Email mittente</Label>
-                <Input type="email" value={smtp.fromEmail} onChange={(event) => setSmtpField("fromEmail", event.target.value)} autoComplete="email" />
-              </div>
-              </div>
-              <label className="mt-3 flex items-center gap-2 text-xs text-slate-300">
-              <input
-                type="checkbox"
-                checked={smtp.secure}
-                onChange={(event) => setSmtpField("secure", event.target.checked)}
-                className="rounded border-white/10 bg-white/5 text-indigo-400 focus:ring-indigo-400/30"
+          <div className="pt-1">
+            <button
+              type="button"
+              aria-expanded={smtpExpanded}
+              aria-controls="smtp-settings-fields"
+              onClick={() => setSmtpExpanded((expanded) => !expanded)}
+              className="flex w-full items-center gap-2 text-left text-[11px] uppercase tracking-wider text-slate-500 transition-colors hover:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"
+            >
+              <ChevronDown
+                className={`h-3.5 w-3.5 shrink-0 transition-transform duration-300 ${smtpExpanded ? "rotate-0" : "-rotate-90"}`}
+                aria-hidden="true"
               />
-              Connessione SSL/TLS diretta (es. porta 465)
+              <span>SMTP manuale</span>
+              <span className={`ml-auto rounded-full border px-2 py-1 normal-case tracking-normal ${
+                status?.smtp?.configured
+                  ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
+                  : "border-white/10 text-slate-500"
+              }`}>
+                {status?.smtp?.configured ? "configurato" : "opzionale"}
+              </span>
+            </button>
+
+            <div id="smtp-settings-fields" hidden={!smtpExpanded} className="mt-3 space-y-3">
+              <p className="text-xs text-slate-400">
+                Alternativa a Gmail, per App Password o altri provider. Il mittente SMTP deve corrispondere all’email C.A.R.O.L.; il test viene inviato a {user.email}.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label>Host</Label>
+                  <Input value={smtp.host} onChange={(event) => setSmtpField("host", event.target.value)} placeholder="smtp.gmail.com" autoComplete="url" />
+                </div>
+                <div>
+                  <Label>Porta</Label>
+                  <Input type="number" min="1" max="65535" value={smtp.port} onChange={(event) => setSmtpField("port", event.target.value)} />
+                </div>
+                <div>
+                  <Label>Username</Label>
+                  <Input value={smtp.username} onChange={(event) => setSmtpField("username", event.target.value)} autoComplete="username" />
+                </div>
+                <div>
+                  <Label>Password o App Password</Label>
+                  <Input
+                    type="password"
+                    value={smtp.password}
+                    onChange={(event) => setSmtpField("password", event.target.value)}
+                    placeholder={status?.smtp?.configured ? "Vuoto per mantenere quella salvata" : ""}
+                    autoComplete="new-password"
+                  />
+                </div>
+                <div>
+                  <Label>Nome mittente</Label>
+                  <Input value={smtp.fromName} onChange={(event) => setSmtpField("fromName", event.target.value)} autoComplete="name" />
+                </div>
+                <div>
+                  <Label>Email mittente</Label>
+                  <Input type="email" value={smtp.fromEmail} onChange={(event) => setSmtpField("fromEmail", event.target.value)} autoComplete="email" />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-xs text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={smtp.secure}
+                  onChange={(event) => setSmtpField("secure", event.target.checked)}
+                  className="rounded border-white/10 bg-white/5 text-indigo-400 focus:ring-indigo-400/30"
+                />
+                Connessione SSL/TLS diretta (es. porta 465)
               </label>
               {blockedSmtpPort && (
-              <p role="alert" className="mt-2 text-xs text-amber-200">
-                Supabase Edge Functions non consentono connessioni SMTP sulle porte 25 e 587. Usa una porta supportata dal provider, ad esempio 465 SSL.
-              </p>
+                <p role="alert" className="text-xs text-amber-200">
+                  Supabase Edge Functions non consentono connessioni in uscita sulle porte SMTP 25 e 587. Usa una porta supportata dal provider, ad esempio 465 SSL.
+                </p>
               )}
               {smtp.fromEmail.trim().toLowerCase() !== user.email?.trim().toLowerCase() && smtp.fromEmail.trim() && (
-              <p role="alert" className="mt-2 text-xs text-amber-200">
-                L’indirizzo mittente deve coincidere con quello del tuo account C.A.R.O.L.
-              </p>
+                <p role="alert" className="text-xs text-amber-200">
+                  L’indirizzo mittente deve coincidere con quello del tuo account C.A.R.O.L.
+                </p>
               )}
-              <div className="mt-3 flex flex-wrap gap-2">
-              <BtnPrimary onClick={runSmtpTest} disabled={disabled || !canTestSmtp}>
-                {busy === "test" ? <span className="flex items-center gap-2"><Spinner />Invio test…</span> : "Invia email di test"}
-              </BtnPrimary>
-              <BtnGhost onClick={saveSmtp} disabled={disabled || !tested}>
-                {busy === "save" ? <span className="flex items-center gap-2"><Spinner />Salvataggio…</span> : "Salva configurazione SMTP"}
-              </BtnGhost>
-              {status?.smtp?.configured && (
-                <BtnGhost onClick={() => disconnect("smtp")} disabled={disabled}>
-                  Scollega SMTP
+              <div className="flex flex-wrap gap-2">
+                <BtnPrimary onClick={runSmtpTest} disabled={disabled || !canTestSmtp}>
+                  {busy === "test" ? <span className="flex items-center gap-2"><Spinner />Invio test…</span> : "Invia email di test"}
+                </BtnPrimary>
+                <BtnGhost onClick={saveSmtp} disabled={disabled || !tested}>
+                  {busy === "save" ? <span className="flex items-center gap-2"><Spinner />Salvataggio…</span> : "Salva configurazione SMTP"}
                 </BtnGhost>
-              )}
+                {status?.smtp?.configured && (
+                  <BtnGhost onClick={() => disconnect("smtp")} disabled={disabled}>
+                    Scollega SMTP
+                  </BtnGhost>
+                )}
               </div>
             </div>
-          </details>
+          </div>
 
           <p className="text-[11px] text-slate-500">
             Configura Gmail o SMTP per abilitare l’invio manuale. Nessun promemoria viene inviato automaticamente.
           </p>
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 

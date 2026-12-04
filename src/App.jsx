@@ -265,6 +265,7 @@ export default function App() {
   const [accountState, setAccountState] = useState({ status: "loading", userId: null, legacyData: null });
   const [signOutError, setSignOutError] = useState("");
   const [mailConnectionError, setMailConnectionError] = useState("");
+  const [mailSettingsRevision, setMailSettingsRevision] = useState(0);
   const capturedGoogleRefreshToken = useRef(null);
 
   useEffect(() => {
@@ -297,7 +298,10 @@ export default function App() {
     mailService.saveGoogleRefreshToken(googleRefreshToken)
       .then(() => {
         rememberGoogleMailConsent();
-        if (active) setMailConnectionError("");
+        if (active) {
+          setMailConnectionError("");
+          setMailSettingsRevision((revision) => revision + 1);
+        }
       })
       .catch((error) => {
         if (active) setMailConnectionError(error.message || "Collegamento Gmail non riuscito.");
@@ -382,12 +386,13 @@ export default function App() {
   return <FinanceApp
     user={session.user}
     mailConnectionError={mailConnectionError}
+    mailSettingsRevision={mailSettingsRevision}
     onSignOut={signOut}
     signOutError={signOutError}
   />;
 }
 
-function FinanceApp({ user = null, mailConnectionError = "", onSignOut, signOutError }) {
+function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevision = 0, onSignOut, signOutError }) {
   const [data, setData] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [page, setPageState] = useState(() => (
@@ -1811,6 +1816,7 @@ useEffect(() => {
                   pendingPush,
                   user,
                   mailConnectionError,
+                  mailSettingsRevision,
                   onSignOut,
                   signOutError,
                 }}
