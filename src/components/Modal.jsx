@@ -375,7 +375,7 @@ export default function Modal({
             style={{ WebkitOverflowScrolling: "touch" }}
           >
             {validationMessage && (
-              <p className="modal-validation-message mb-4 rounded-xl px-3 py-2.5 text-sm text-rose-200" role="alert" aria-live="assertive">
+              <p className="modal-validation-message mb-4 rounded-xl border border-rose-200 px-3 py-2.5 text-sm text-rose-200" role="alert" aria-live="assertive">
                 {validationMessage}
               </p>
             )}

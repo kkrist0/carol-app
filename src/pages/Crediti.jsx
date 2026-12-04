@@ -575,7 +575,7 @@ function CreditModal({ entry, expenses, accounts, onClose, onSave }) {
         </div>
         <div><Label>Scadenza (facoltativa)</Label><Input type="date" value={form.scadenza} onChange={(event) => set("scadenza", event.target.value)} /></div>
         <div><Label>Note (facoltative)</Label><Input value={form.note} onChange={(event) => set("note", event.target.value)} /></div>
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="modal-actions flex justify-end gap-2 pt-2">
           <BtnGhost type="button" onClick={onClose}>Annulla</BtnGhost>
           <BtnPrimary type="submit" aria-disabled={splitIsInvalid} className={splitIsInvalid ? "opacity-40 cursor-not-allowed" : ""}>Salva</BtnPrimary>
         </div>
@@ -609,7 +609,7 @@ function CollectionModal({ credit, accounts, onClose, onSave }) {
           {credit.movimentoId
             ? <p className="text-xs text-indigo-300">L'importo ridurrà la spesa collegata; l'eventuale eccedenza sarà registrata come entrata "Arrotondamento Credito".</p>
             : <div><Label>Accredita su</Label><Select required value={form.conto} onChange={(event) => set("conto", event.target.value)}>{accounts.map((account) => <option key={account.id} value={account.id}>{account.nome}</option>)}</Select></div>}
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="modal-actions flex justify-end gap-2 pt-2">
             <BtnGhost type="button" onClick={onClose}>Annulla</BtnGhost>
             <BtnPrimary type="submit">Registra</BtnPrimary>
           </div>
@@ -617,7 +617,7 @@ function CollectionModal({ credit, accounts, onClose, onSave }) {
       ) : (
         <div className="space-y-4">
           <p className="text-sm text-slate-300">Aggiungi un conto prima di registrare il rimborso nei movimenti.</p>
-          <div className="flex justify-end"><BtnGhost onClick={onClose}>Chiudi</BtnGhost></div>
+          <div className="modal-actions flex justify-end"><BtnGhost onClick={onClose}>Chiudi</BtnGhost></div>
         </div>
       )}
     </Modal>

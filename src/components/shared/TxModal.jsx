@@ -283,7 +283,7 @@ export function TxModal({ open, tx, onClose, onSave, data, onDelete }) {
         )}
       </div>
       {/* SEZIONE PULSANTI */}
-      <div className="flex flex-row justify-between items-center mt-6 w-full gap-2">
+      <div className="modal-actions flex flex-row justify-between items-center mt-6 w-full gap-2">
         <div className="shrink-0">
           {/* Mostra Elimina solo se stiamo modificando un movimento esistente */}
           {isEdit && (

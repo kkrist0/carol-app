@@ -35,7 +35,11 @@ export function StyleTag() {
       @media (min-width: 640px) { @keyframes sheetIn { from { opacity: 0; transform: scale(.96) translateY(8px); } to { opacity: 1; transform: translateY(0) scale(1); } } }
       /* i pulsanti restano sempre a portata, anche a modale scorrevole */
       @media (max-width: 639px) {
-        .modal-sheet { background: rgba(16,19,28,.98); border: 0; margin-bottom: 0; padding-bottom: 0; box-shadow: 0 -12px 40px rgba(0,0,0,.32); }
+        .modal-viewport { overflow-x: clip; touch-action: pan-y pinch-zoom; }
+        .modal-sheet { min-width: 0; overflow-x: clip; touch-action: pan-y pinch-zoom; background: rgba(16,19,28,.98); border: 0; margin-bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); box-shadow: 0 -12px 40px rgba(0,0,0,.32); }
+        .modal-sheet-content { min-width: 0; overflow-x: hidden; }
+        .modal-sheet-content :is(.grid, .flex) > * { min-width: 0; }
+        .modal-sheet :is(input, select, textarea) { box-sizing: border-box; min-width: 0; max-width: 100%; }
         .modal-sheet :is(input:not([type]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="color"]):not([type="range"]):not([type="submit"]):not([type="reset"]):not([type="button"]):not([type="image"]), select, textarea) {
           min-height: 44px;
           font-size: 16px;
@@ -43,7 +47,9 @@ export function StyleTag() {
         }
         .modal-sheet .modal-close-button { min-width: 44px; min-height: 44px; }
         .modal-sheet .modal-actions { flex-direction: column-reverse; align-items: stretch; }
-        .modal-sheet .modal-actions > button { width: 100%; min-height: 48px; padding-top: .7rem; padding-bottom: .7rem; }
+        .modal-sheet .modal-actions > :is(button, div:not(.flex-1)) { width: 100%; }
+        .modal-sheet .modal-actions > div:not(.flex-1) { display: flex; flex-direction: column-reverse; align-items: stretch; }
+        .modal-sheet .modal-actions button { width: 100%; min-height: 48px; padding-top: .7rem; padding-bottom: .7rem; }
         .modal-sheet .modal-actions > .flex-1 { display: none; }
       }
       .modal-sheet .modal-actions { position: sticky; bottom: -1rem; z-index: 2; padding: .75rem 0 1rem;

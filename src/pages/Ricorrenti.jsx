@@ -304,7 +304,7 @@ function RecurringModal({ entry, categories, accounts, existingCompanies, onClos
           </div>
         )}
         {!accounts.length && <p className="text-xs text-amber-300">Crea prima un conto per poter registrare il pagamento nei movimenti.</p>}
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="modal-actions flex justify-end gap-2 pt-2">
           <BtnGhost type="button" onClick={onClose}>Annulla</BtnGhost>
           <BtnPrimary type="submit" disabled={!accounts.length}>Salva</BtnPrimary>
         </div>

@@ -1657,7 +1657,7 @@ export function TripExpenseModal({ open, exp, trip, accounts, onClose, onSave, o
       </div>
 
       {/* SEZIONE PULSANTI BLINDATA PER MOBILE */}
-      <div className="flex flex-row justify-between items-center mt-6 w-full gap-2">
+      <div className="modal-actions flex flex-row justify-between items-center mt-6 w-full gap-2">
         <div className="shrink-0">
           {/* Se un domani vorrai passare l'onDelete anche qui, lo spazio è già predisposto! */}
           {exp?.id && onDelete && (
@@ -1770,9 +1770,9 @@ function TripModal({ open, trip, onClose, onSave }) {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <div className="col-span-2 sm:col-span-1"><Label>Partenza</Label><Input required type="date" value={f.partenza} onChange={(e) => { set("partenza", e.target.value); if (e.target.value > f.ritorno) set("ritorno", e.target.value); }} /></div>
-          <div className="col-span-2 sm:col-span-1"><Label>Ritorno</Label><Input required type="date" value={f.ritorno} min={f.partenza} onChange={(e) => set("ritorno", e.target.value)} /></div>
-          <div className="col-span-2 sm:col-span-1"><Label>Persone</Label><Input type="number" inputMode="numeric" min="1" value={f.persone} onChange={(e) => set("persone", Number(e.target.value) || 1)} /></div>
+          <div className="col-span-2 min-w-0 sm:col-span-1"><Label>Data di inizio</Label><Input required type="date" value={f.partenza} onChange={(e) => { set("partenza", e.target.value); if (e.target.value > f.ritorno) set("ritorno", e.target.value); }} /></div>
+          <div className="col-span-2 min-w-0 sm:col-span-1"><Label>Data di fine</Label><Input required type="date" value={f.ritorno} min={f.partenza} onChange={(e) => set("ritorno", e.target.value)} /></div>
+          <div className="col-span-2 min-w-0 sm:col-span-1"><Label>Persone</Label><Input type="number" inputMode="numeric" min="1" value={f.persone} onChange={(e) => set("persone", Number(e.target.value) || 1)} /></div>
         </div>
         {gg > 0 && <p className="text-[11px] text-slate-500 -mt-1">{gg} {gg === 1 ? "giorno" : "giorni"} di viaggio</p>}
 
