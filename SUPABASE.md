@@ -4,7 +4,7 @@ Gli utenti dell'app non devono creare o configurare un progetto Supabase: si reg
 
 ## 1. Progetto e database
 
-Il progetto Supabase di produzione è già configurato e contiene lo schema usato dall'app. Per scelta, questo repository non conserva più i file SQL delle migration; l'applicazione online continua a funzionare, ma il repository da solo non è sufficiente per ricreare il database in un nuovo progetto. Non eseguire `supabase db push` da questo checkout: prima di future modifiche allo schema andrà ripristinata una sorgente di migration versionata.
+Il progetto Supabase di produzione è già configurato e contiene lo schema usato dall'app. Per decisione del maintainer, la cronologia SQL delle migration è conservata solo nella copia locale e ignorata da questo repository pubblico. Un clone pubblico non può quindi ricreare il database.
 
 ## 2. Autenticazione email e Google
 
@@ -108,6 +108,8 @@ supabase config push
 supabase functions deploy mail-settings send-debt-reminder --use-api
 ```
 
+`supabase db push --remote` va eseguito solo dalla copia locale dell'operatore che conserva la cronologia SQL completa; dalla repo pubblica fallisce perché le migration già applicate non sono presenti localmente.
+
 `mail-settings` e `send-debt-reminder` mantengono `verify_jwt = true`. Le funzioni gestiscono `OPTIONS` per CORS e verificano di nuovo l'utente con `getUser()`.
 
 ### Metadata e schedulazione futura
@@ -116,9 +118,9 @@ supabase functions deploy mail-settings send-debt-reminder --use-api
 
 ## Schema relazionale tipizzato
 
-Il database di produzione usa tabelle dedicate per movimenti, conti, categorie, crediti, viaggi e relative entità, lavoro, investimenti e impostazioni, con RLS, vincoli e RPC autenticate per lettura e scrittura atomica. `user_app_state` e il suo snapshot immutabile restano per compatibilità, rollback e promemoria; il registro JSONB intermedio è stato rimosso. Al primo accesso senza una baseline di sincronizzazione il client usa i dati cloud se presenti; se il cloud è vuoto può inizializzarlo con i dati starter locali.
+Il database di produzione usa tabelle dedicate per movimenti, conti, categorie, crediti, viaggi e relative entità, lavoro, investimenti e impostazioni, con RLS e RPC autenticate. Il registro JSONB intermedio è stato rimosso; `user_app_state` e lo snapshot immutabile restano per compatibilità e rollback, anche perché le Edge Function dei promemoria leggono la proiezione.
 
-Lo schema live e la cronologia migration restano nel progetto Supabase, non in questo repository. Per ricreare l'ambiente o modificare lo schema in futuro, recuperare prima una sorgente SQL versionata e riconciliarla con la cronologia remota.
+Al primo accesso autenticato senza una baseline di sincronizzazione, i dati cloud esistenti sono autoritativi e la cache locale non genera conflitti; se il cloud è vuoto, i dati iniziali locali possono essere usati per inizializzarlo. Dopo la prima sincronizzazione, le modifiche concorrenti allo stesso record richiedono una scelta esplicita. Lo schema live è mantenuto nel progetto Supabase; i file SQL per ricrearlo sono esclusi da questo repository pubblico.
 
 ## Dati già presenti
 
