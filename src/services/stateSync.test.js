@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { diffAppStates, mergeAppStates, resolveAppStateConflicts, syncableState } from "./stateSync.js";
+
+test("merges independent record changes and preserves browser-only collections", () => {
+  const base = {
+    transactions: [{ id: "one", importo: 10 }],
+    contacts: [{ id: "contact", nome: "Ada" }],
+  };
+  const local = {
+    ...base,
+    transactions: [...base.transactions, { id: "local", importo: 20 }],
+  };
+  const remote = {
+    ...base,
+    transactions: [...base.transactions, { id: "remote", importo: 30 }],
+    contacts: [],
+  };
+
+  const { state, conflicts } = mergeAppStates(base, local, remote);
+
+  assert.deepEqual(conflicts, []);
+  assert.deepEqual(state.transactions.map(({ id }) => id), ["one", "remote", "local"]);
+  assert.deepEqual(state.contacts, []);
+});
+
+test("reports same-record conflicts instead of silently overwriting either side", () => {
+  const base = { transactions: [{ id: "one", importo: 10 }] };
+  const local = { transactions: [{ id: "one", importo: 15 }] };
+  const remote = { transactions: [{ id: "one", importo: 12 }] };
+
+  const result = mergeAppStates(base, local, remote);
+
+  assert.deepEqual(result.state.transactions, local.transactions);
+  assert.deepEqual(result.conflicts, [{
+    collection: "transactions",
+    id: "one",
+    local: local.transactions[0],
+    remote: remote.transactions[0],
+  }]);
+  assert.deepEqual(
+    resolveAppStateConflicts(result.state, result.conflicts, { "transactions:one": "local" }).transactions,
+    local.transactions,
+  );
+});
+
+test("detects delete-versus-edit conflicts and syncs settings and contacts", () => {
+  const base = {
+    transactions: [{ id: "one", importo: 10 }],
+    contacts: [{ id: "contact", nome: "Ada" }],
+    settings: { theme: "dark" },
+  };
+  const local = { ...base, transactions: [] };
+  const remote = { ...base, transactions: [{ id: "one", importo: 12 }] };
+
+  const { conflicts } = mergeAppStates(base, local, remote);
+
+  assert.equal(conflicts.length, 1);
+  assert.equal(conflicts[0].local, undefined);
+  assert.equal(conflicts[0].remote.importo, 12);
+  assert.deepEqual(syncableState(base), base);
+});
+
+test("builds record-level upserts and deletes instead of resending unchanged data", () => {
+  const changes = diffAppStates({
+    transactions: [{ id: "keep", importo: 10 }, { id: "remove", importo: 5 }],
+    settings: { theme: "dark", currency: "EUR" },
+  }, {
+    transactions: [{ id: "keep", importo: 10 }, { id: "add", importo: 8 }],
+    settings: { theme: "light", currency: "EUR" },
+  });
+
+  assert.deepEqual(changes, {
+    upserts: {
+      transactions: [{ id: "add", importo: 8 }],
+      settings: { theme: "light" },
+    },
+    deletes: { transactions: ["remove"] },
+  });
+});

@@ -54,7 +54,7 @@ Logo.dev fornisce una **publishable key** da usare direttamente nel client: non 
 
 L'invio manuale parte dal riepilogo **Totale da ricevere per persona** in Crediti e invia una sola email consolidata per il gruppo aperto con lo stesso nome ed email, elencando il residuo e l'IBAN di ciascun credito. I crediti senza email non hanno l'azione di invio. Non sono attivi scheduler, `pg_cron` o invii automatici.
 
-`send-debt-reminder` verifica il JWT e rilegge crediti e conti da `user_app_state`. Per i riepiloghi multipli usa `debt_reminder_batches` e claim idempotenti; dopo la conferma del provider aggiorna `remindersSent` per ogni credito incluso. Il percorso singolo resta disponibile per i promemoria schedulati. Le scritture dello stato passano da `save_user_app_state`, che preserva lo storico server-side. Le tabelle `user_mail_connections`, `reminder_logs` e `debt_reminder_batches` hanno RLS; il client non può leggere i token o le password SMTP.
+`send-debt-reminder` verifica il JWT e rilegge crediti e conti dalla proiezione compatibile `user_app_state`. Per i riepiloghi multipli usa `debt_reminder_batches` e claim idempotenti; dopo la conferma del provider aggiorna `remindersSent` e la cronologia tipizzata in modo atomico. Il percorso singolo resta disponibile per i promemoria schedulati. Le tabelle `user_mail_connections`, `reminder_logs` e `debt_reminder_batches` hanno RLS; il client non può leggere i token o le password SMTP.
 
 ### Provider email
 
@@ -112,6 +112,16 @@ supabase functions deploy mail-settings send-debt-reminder --use-api
 ### Metadata e schedulazione futura
 
 `remindersSent` è la cronologia manuale di ogni credito: elementi con `id`, `sentAt`, `provider`, `recipient` e `messageId`. Il campo opzionale `reminderSchedule` è riservato ai metadati v2, per esempio `{ enabled, cadence, nextAt, timezone }`; in v1 non viene interpretato e non esistono job schedulati. `reminder_logs` include già `source` (`manual`/`scheduled`) e `scheduled_for` per la futura pianificazione.
+
+## Schema relazionale tipizzato e migrazione per account
+
+`20261206160000_add_relational_user_data.sql` ha introdotto lo schema relazionale transitorio `user_app_records`. `20261207110000_add_typed_user_state.sql` aggiunge invece tabelle dedicate per ciascun tipo di dato (movimenti, conti, categorie, crediti, viaggi e relative entità, lavoro, investimenti e impostazioni), con RLS, vincoli e RPC autenticate per lettura e scrittura atomica. I valori monetari sono memorizzati come `numeric`; i riferimenti storici non validi rilevati durante l'audit restano preservati senza imporre vincoli che li cancellerebbero.
+
+Applicare la migration tipizzata crea schema e funzioni, ma non copia né modifica i dati degli utenti. La conversione avviene al primo accesso autenticato di ciascun account: viene archiviato uno snapshot immutabile di `user_app_state`, i dati vengono controllati e importati nelle tabelle tipizzate, quindi la vecchia riga viene mantenuta come proiezione di compatibilità. ID duplicati, malformati o riferimenti incompatibili bloccano la conversione di quel singolo account; i dati sorgente non vengono corretti né eliminati automaticamente e l'account può essere riprovato dopo la risoluzione.
+
+`user_app_state` e lo snapshot non vengono eliminati: le Edge Function dei promemoria continuano a usare la proiezione e la cronologia server-side `remindersSent` viene preservata. La sincronizzazione locale mantiene l'uso offline dopo il primo caricamento online; modifiche concorrenti allo stesso record richiedono una scelta esplicita, senza sovrascrittura silenziosa.
+
+`20261207120000_remove_intermediate_user_records.sql` rimuove il registro JSONB intermedio e le relative RPC. Prima del cleanup è stato verificato che contenesse record solo per il pilota già convertito e che il suo stato tipizzato coincidesse con la proiezione legacy; gli altri account restano migrabili da `user_app_state`. La riga legacy e lo snapshot immutabile restano disponibili per compatibilità e rollback. L'eliminazione dell'account continua a cancellare i dati collegati tramite le policy e le relazioni previste.
 
 ## Dati già presenti
 

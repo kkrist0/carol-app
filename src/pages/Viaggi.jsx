@@ -1709,6 +1709,7 @@ function TripModal({ open, trip, onClose, onSave }) {
           colore: t.colore || "#8B9DF9", 
           icona: t.icona || "✈️", 
           cover: t.cover || "", 
+          coverAuto: t.coverAuto ?? false,
           foto: [...(t.foto || [])],
           budget: t.budget ?? "", 
           valuta: t.valuta || "EUR", 

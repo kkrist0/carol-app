@@ -3,6 +3,9 @@ import { n, s } from '../utils/helpers';
 import { storage } from './storage';
 import { createClient } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { diffAppStates, syncableState } from './stateSync';
+
+const SYNC_BASE_KEY = "__app_sync_base";
 
 const SHEET_SCHEMA = {
   transactions: {
@@ -266,30 +269,81 @@ class SupabaseProvider extends DataProvider {
     super(); 
     this.userId = userId;
     this.client = userId ? supabase : createClient(cfg.supabaseUrl, cfg.supabaseKey);
+    this.revision = 0;
+    this.lastData = null;
   }
   
   get id() { return "supabase"; }
   
   async ping() { 
-    const table = this.userId ? 'user_app_state' : 'app_state';
-    const { error } = await this.client.from(table).select(this.userId ? 'user_id' : 'id').limit(1);
+    const table = this.userId ? 'user_transactions' : 'app_state';
+    const { error } = await this.client.from(table).select('id').limit(1);
     if (error) throw new SyncError("Supabase non raggiungibile", { hint: error.message });
     return { ok: true, title: "Supabase Connesso" }; 
   }
   
   async read() {
-    const { data, error } = this.userId
-      ? await this.client.from('user_app_state').select('data').eq('user_id', this.userId).maybeSingle()
-      : await this.client.from('app_state').select('data').eq('id', 'carol_main').maybeSingle();
+    if (this.userId) {
+      const { data, error } = await this.client.rpc('load_user_typed_state');
+      if (error) throw new SyncError("Errore lettura Supabase", { hint: error.message });
+      if (data?.ok === false) {
+        const migrationError = new SyncError(
+          data.code === "MIGRATION_REVIEW_REQUIRED"
+            ? "Migrazione sospesa: alcuni riferimenti ai dati devono essere verificati."
+            : "Supabase ha rifiutato il caricamento dei dati.",
+          { retriable: false, hint: data.code || "" },
+        );
+        migrationError.code = data.code;
+        migrationError.issues = data.issues || [];
+        throw migrationError;
+      }
+      if (!data?.ok) throw new SyncError("Risposta Supabase non valida.", { retriable: false });
+      this.revision = Number(data.revision) || 0;
+      this.lastData = data.state || null;
+      return this.lastData;
+    }
+
+    const { data, error } = await this.client.from('app_state').select('data').eq('id', 'carol_main').maybeSingle();
     if (error) throw new SyncError("Errore lettura Supabase", { hint: error.message });
     return data?.data || null;
   }
   
   async write(state) {
     if (this.userId) {
-      const { data, error } = await this.client.rpc('save_user_app_state', { p_data: state });
+      const { upserts, deletes } = diffAppStates(this.lastData, state);
+      if (!Object.keys(upserts).length && !Object.keys(deletes).length && this.lastData) {
+        return new Date().toISOString();
+      }
+      const { data, error } = await this.client.rpc('apply_user_typed_changes', {
+        p_upserts: upserts,
+        p_deletes: deletes,
+        p_expected_revision: this.revision,
+      });
       if (error) throw new SyncError("Errore scrittura Supabase", { hint: error.message });
-      return data || new Date().toISOString();
+      if (data?.ok === false) {
+        if (data.code !== "SYNC_CONFLICT") {
+          const migrationError = new SyncError(
+            data.code === "MIGRATION_REVIEW_REQUIRED"
+              ? "Migrazione sospesa: alcuni riferimenti ai dati devono essere verificati."
+              : "Supabase ha rifiutato la scrittura dei dati.",
+            { retriable: false, hint: data.code || "" },
+          );
+          migrationError.code = data.code;
+          migrationError.issues = data.issues || [];
+          throw migrationError;
+        }
+        const conflict = new SyncError("I dati cloud sono cambiati su un altro dispositivo.", {
+          hint: "Le modifiche locali restano salvate; scegli quale versione mantenere.",
+        });
+        conflict.code = data.code;
+        conflict.remoteState = data.state;
+        conflict.revision = Number(data.revision) || 0;
+        throw conflict;
+      }
+      if (!data?.ok) throw new SyncError("Risposta Supabase non valida.", { retriable: false });
+      this.revision = Number(data.revision) || this.revision + 1;
+      this.lastData = state;
+      return data.updatedAt || new Date().toISOString();
     }
 
     const payload = this.userId ? { user_id: this.userId, data: state } : { id: 'carol_main', data: state };
@@ -320,6 +374,29 @@ class FinanceRepository {
   }
   get hasRemote() { return !!this.remote; }
   loadLocal() { return this.local.read(); }
+  async loadSyncBase() {
+    if (!this.userId) return null;
+    try {
+      const saved = await storage.get(SYNC_BASE_KEY);
+      return saved?.value ? JSON.parse(saved.value) : null;
+    } catch {
+      return null;
+    }
+  }
+  async saveSyncBase(state) {
+    if (!this.userId || !this.remote?.userId) return;
+    await storage.set(SYNC_BASE_KEY, JSON.stringify({
+      state: syncableState(state),
+      revision: this.remote.revision,
+    }));
+  }
+  setRemoteBaseline(state, revision) {
+    if (!this.remote?.userId) return;
+    this.remote.lastData = state;
+    this.remote.revision = Number(revision) || 0;
+  }
+  get remoteRevision() { return this.remote?.revision || 0; }
+  get lastRemoteData() { return this.remote?.lastData || null; }
   async loadLegacyLocal() {
     try {
       const saved = await storage.getLegacy(STORAGE_KEY);
@@ -330,7 +407,12 @@ class FinanceRepository {
   }
   saveLocal(state) { return this.local.write(state); }
   pull() { if (!this.remote) throw new SyncError("Sincronizzazione non configurata.", { retriable: false }); return this.remote.read(); }
-  push(state) { if (!this.remote) throw new SyncError("Sincronizzazione non configurata.", { retriable: false }); return this.remote.write(state); }
+  async push(state) {
+    if (!this.remote) throw new SyncError("Sincronizzazione non configurata.", { retriable: false });
+    const result = await this.remote.write(state);
+    if (this.remote.userId) await this.saveSyncBase(state);
+    return result;
+  }
   ping() { if (!this.remote) throw new SyncError("Sincronizzazione non configurata.", { retriable: false }); return this.remote.ping(); }
 };
 const DEFAULT_AUTH_SYNC_CONFIG = { enabled: false };
@@ -343,8 +425,6 @@ export function uniscePreservando(locale, remoto) {
   });
   return out;
 };
-export const syncableState = (d) => ({ transactions: d.transactions, accounts: d.accounts, accountTypes: d.accountTypes, categories: d.categories, budgets: d.budgets, goals: d.goals, recurringPayments: d.recurringPayments || [], credits: d.credits || [], groups: d.groups, trips: d.trips || [], tripExpenses: d.tripExpenses || [], wishlist: d.wishlist || [], jobs: d.jobs || [], salaryEvents: d.salaryEvents || [], assets: d.assets || [], trades: d.trades || [], portfolioSnapshots: d.portfolioSnapshots || [], payslips: (d.payslips || []).map((p) => p.cedolino?.tipo === "drive" || p.cedolino?.driveFileId ? { ...p, cedolino: null } : p), tfrEntries: d.tfrEntries || [], quotes: d.quotes || {} });
-
 export const repository = new FinanceRepository();
 export const SCHEMA_KEYS = Object.keys(SHEET_SCHEMA);
-export { SHEET_SCHEMA };
+export { SHEET_SCHEMA, syncableState };

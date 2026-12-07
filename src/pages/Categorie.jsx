@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { eur, getCategoryGroups, uid } from "../utils/helpers";
+import { eur, getCategoryGroups, parseBudgetKey, uid } from "../utils/helpers";
 import { EMOJI_SET, COLOR_SET } from "../config/constants";
 import { Card } from "../components/Card";
 import { BtnPrimary, BtnGhost } from "../components/Buttons";
@@ -386,7 +386,9 @@ export function CatModal({
       onOk: () => {
         update((d) => {
           d.categories = d.categories.filter((x) => x.id !== cat.id);
-          delete d.budgets[cat.id];
+          Object.keys(d.budgets || {}).forEach((key) => {
+            if (parseBudgetKey(key).categoryId === cat.id) delete d.budgets[key];
+          });
           return d;
         });
         notify("Categoria eliminata");

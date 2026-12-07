@@ -36,6 +36,7 @@ import {
 
 // --- SERVIZI ---
 import { repository, syncableState, uniscePreservando } from "./services/repository";
+import { equalAppStates, mergeAppStates, resolveAppStateConflicts } from "./services/stateSync";
 
 // --- COMPONENTI UI COMUNI ---
 import { Logo } from "./components/Logo";
@@ -110,6 +111,7 @@ import { AccountSetup } from "./components/AccountSetup";
 import { GoogleMark } from "./components/GoogleMark";
 import { MailServiceError, mailService } from "./services/mail";
 import { rememberGoogleMailConsent } from "./services/googleMailAuth";
+import { SyncConflictDialog } from "./components/SyncConflictDialog";
 
 function hasGoogleIdentity(user) {
   return user?.app_metadata?.provider === "google" ||
@@ -341,7 +343,13 @@ export default function App() {
         }
       })
       .catch((error) => {
-        if (active) setAccountState({ status: "error", userId, legacyData: null, error: error.message });
+        if (active) setAccountState({
+          status: "error",
+          userId,
+          legacyData: null,
+          error: error.message,
+          issues: error.issues || [],
+        });
       });
     return () => { active = false; };
   }, [session?.user?.id]);
@@ -371,7 +379,26 @@ export default function App() {
   }
   if (!session) return <AuthScreen />;
   if (accountState.status === "error") {
-    return <div role="alert" className="min-h-screen bg-[#0A0C12] p-8 text-rose-300">Impossibile caricare i dati dell’account: {accountState.error}</div>;
+    return (
+      <div role="alert" className="min-h-screen bg-[#0A0C12] p-8 text-rose-300">
+        <p>Impossibile caricare i dati dell’account: {accountState.error}</p>
+        {accountState.issues?.length > 0 && (
+          <ul className="mt-4 list-disc space-y-1 pl-5 text-sm">
+            {accountState.issues.map((issue, index) => (
+              <li key={`${issue.collection || "record"}-${issue.code || index}`}>
+                {issue.collection || "Dati"}: {issue.code || "riferimento da verificare"}
+                {Number.isFinite(Number(issue.count)) ? ` (${Number(issue.count)})` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+        {accountState.issues?.length > 0 && (
+          <p className="mt-4 text-sm text-slate-400">
+            I dati legacy sono stati conservati; correggi le anomalie e riprova la migrazione.
+          </p>
+        )}
+      </div>
+    );
   }
   if (accountState.status === "import") {
     return (
@@ -444,6 +471,8 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
   const [syncState, setSyncState] = useState("idle"); // idle | pulling | pushing | ok | error
   const [syncError, setSyncError] = useState(null);
   const [pendingPush, setPendingPush] = useState(false);
+  const [syncConflicts, setSyncConflicts] = useState(null);
+  const needsInitialPush = useRef(false);
   const [quickTripExpense, setQuickTripExpense] = useState(null); // null | { trip }
 
   useEffect(() => {
@@ -602,6 +631,7 @@ useEffect(() => {
       repository.setRemote(cfg);
 
       let d = await repository.loadLocal();
+      const hasLocalData = Boolean(d);
       if (!d) {
         d = freshData(!isAuthenticated);
         await repository.saveLocal(d);
@@ -617,7 +647,31 @@ useEffect(() => {
         try {
           const remote = await repository.pull();
           if (remote) {
-            const merged = normalize({ ...d, ...uniscePreservando(d, remote) });
+            let mergedState;
+            if (isAuthenticated) {
+              const base = await repository.loadSyncBase();
+              const result = mergeAppStates(
+                base?.state || null,
+                hasLocalData ? syncableState(d) : {},
+                remote,
+              );
+              mergedState = result.state;
+              repository.setRemoteBaseline(remote, repository.remoteRevision);
+              if (result.conflicts.length) {
+                setSyncConflicts({
+                  state: mergedState,
+                  conflicts: result.conflicts,
+                  remoteState: remote,
+                  revision: repository.remoteRevision,
+                });
+              } else {
+                await repository.saveSyncBase(remote);
+                if (!equalAppStates(mergedState, remote)) needsInitialPush.current = true;
+              }
+            } else {
+              mergedState = uniscePreservando(d, remote);
+            }
+            const merged = normalize({ ...d, ...mergedState });
             setData(merged);
             await repository.saveLocal(merged);
             setSyncState("ok");
@@ -678,6 +732,36 @@ useEffect(() => {
         if (!silent) notify(isAuthenticated ? "Account aggiornato" : "Foglio aggiornato");
         return true;
       } catch (e) {
+        if (isAuthenticated && e.code === "SYNC_CONFLICT" && e.remoteState) {
+          const base = await repository.loadSyncBase();
+          const merge = mergeAppStates(
+            base?.state ?? repository.lastRemoteData,
+            syncableState(state),
+            e.remoteState,
+          );
+          const merged = normalize({ ...state, ...merge.state });
+          repository.setRemoteBaseline(e.remoteState, e.revision);
+          setData(merged);
+          await repository.saveLocal(merged);
+          setSyncState(merge.conflicts.length ? "error" : "ok");
+          setSyncError(merge.conflicts.length ? {
+            message: "Alcuni dati sono stati modificati su più dispositivi.",
+            hint: "Risolvi i conflitti per completare la sincronizzazione.",
+            retriable: false,
+          } : null);
+          setPendingPush(false);
+          if (merge.conflicts.length) {
+            setSyncConflicts({
+              state: merge.state,
+              conflicts: merge.conflicts,
+              remoteState: e.remoteState,
+              revision: e.revision,
+            });
+          } else {
+            needsInitialPush.current = true;
+          }
+          return false;
+        }
         setSyncState("error");
         setPendingPush(true);
         setSyncError({
@@ -689,8 +773,29 @@ useEffect(() => {
         return false;
       }
     },
-    [notify, isAuthenticated, setSyncError]
+    [notify, isAuthenticated, normalize, setSyncError]
   );
+
+  useEffect(() => {
+    if (!needsInitialPush.current || !data || !loaded || syncConflicts) return;
+    needsInitialPush.current = false;
+    pushNow(data, true);
+  }, [data, loaded, syncConflicts, pushNow]);
+
+  const resolveSyncConflicts = useCallback(async (choices) => {
+    if (!syncConflicts) return;
+    const resolvedState = resolveAppStateConflicts(
+      syncConflicts.state,
+      syncConflicts.conflicts,
+      choices,
+    );
+    const resolved = normalize({ ...data, ...resolvedState });
+    repository.setRemoteBaseline(syncConflicts.remoteState, syncConflicts.revision);
+    setSyncConflicts(null);
+    setData(resolved);
+    setPendingPush(true);
+    await pushNow(resolved, true);
+  }, [data, normalize, pushNow, syncConflicts]);
 
   const sendDebtReminderBatch = useCallback(async (creditIds, requestId) => {
     if (!user?.id) {
@@ -716,14 +821,42 @@ useEffect(() => {
         setSyncState("ok");
         return;
       }
-      setData((d) => {
-        const merged = normalize({ ...d, ...uniscePreservando(d, remote) });
-        repository.saveLocal(merged);
-        return merged;
-      });
+      let mergedState;
+      let conflicts = [];
+      if (isAuthenticated) {
+        const base = await repository.loadSyncBase();
+        const result = mergeAppStates(base?.state || null, syncableState(data), remote);
+        mergedState = result.state;
+        conflicts = result.conflicts;
+        repository.setRemoteBaseline(remote, repository.remoteRevision);
+      } else {
+        mergedState = uniscePreservando(data, remote);
+      }
+      const merged = normalize({ ...data, ...mergedState });
+      setData(merged);
+      await repository.saveLocal(merged);
       skipPush.current = true;
-      setSyncState("ok");
-      setSyncError(null);
+      if (conflicts.length) {
+        setSyncConflicts({
+          state: mergedState,
+          conflicts,
+          remoteState: remote,
+          revision: repository.remoteRevision,
+        });
+        setSyncState("error");
+        setSyncError({
+          message: "Alcuni dati sono stati modificati su più dispositivi.",
+          hint: "Risolvi i conflitti per completare la sincronizzazione.",
+          retriable: false,
+        });
+      } else {
+        setSyncState("ok");
+        setSyncError(null);
+        if (isAuthenticated) {
+          if (!equalAppStates(syncableState(merged), remote)) needsInitialPush.current = true;
+          else await repository.saveSyncBase(remote);
+        }
+      }
       setPendingPush(false);
       notify(isAuthenticated ? "Dati aggiornati dall’account" : "Dati aggiornati dal foglio");
     } catch (e) {
@@ -735,7 +868,7 @@ useEffect(() => {
       });
       notify(isAuthenticated ? "Lettura account non riuscita" : "Lettura dal foglio non riuscita");
     }
-  }, [notify, normalize, isAuthenticated, setSyncError]);
+  }, [data, notify, normalize, isAuthenticated, setSyncError]);
 
   /* ---------- Autosave + backup rotativi ---------- */
   useEffect(() => {
@@ -771,7 +904,7 @@ useEffect(() => {
 
   /* ---------- Auto-push su Google Sheets ---------- */
   useEffect(() => {
-  if (!data || !loaded) return;
+    if (!data || !loaded || syncConflicts) return;
   if (skipPush.current) {
     skipPush.current = false;
     return;
@@ -786,16 +919,16 @@ useEffect(() => {
     clearTimeout(setupTimer);
     clearTimeout(pushTimer.current);
   };
-}, [data, loaded, syncCfg.autoPush, syncCfg.url, pushNow]);
+}, [data, loaded, syncCfg.autoPush, syncCfg.url, pushNow, syncConflicts]);
 
   /* ---------- Ritorno online ---------- */
   useEffect(() => {
     const onOnline = () => {
-      if (pendingPush && repository.hasRemote) pushNow(data, true);
+      if (pendingPush && !syncConflicts && repository.hasRemote) pushNow(data, true);
     };
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
-  }, [pendingPush, data, pushNow]);
+  }, [pendingPush, data, pushNow, syncConflicts]);
 
   const update = (fn) =>
     setData((d) => {
@@ -2374,6 +2507,13 @@ useEffect(() => {
           </BtnPrimary>
         </div>
       </Modal>
+
+      {syncConflicts && (
+        <SyncConflictDialog
+          conflicts={syncConflicts.conflicts}
+          onResolve={resolveSyncConflicts}
+        />
+      )}
 
       <CommandPalette
         open={palette}
