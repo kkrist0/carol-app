@@ -295,6 +295,30 @@ html.light-theme .modal-validation-message {
     border-color: rgba(79,70,229,.36);
     color: #4338ca;
   }
+  .modal-sheet .modal-actions button.modal-action-danger {
+    background: linear-gradient(140deg, rgba(244,63,94,.2), rgba(225,29,72,.1)) !important;
+    border-color: rgba(251,113,133,.4) !important;
+    color: #fecdd3 !important;
+  }
+  .modal-sheet .modal-actions button.modal-action-danger:hover {
+    background: linear-gradient(140deg, rgba(244,63,94,.3), rgba(225,29,72,.18)) !important;
+    border-color: rgba(251,113,133,.6) !important;
+    color: #fff1f2 !important;
+  }
+  .modal-sheet .modal-actions button.modal-action-danger:focus-visible {
+    outline: 2px solid rgba(251,113,133,.85);
+    outline-offset: 2px;
+  }
+  html.light-theme .modal-sheet .modal-actions button.modal-action-danger {
+    background: linear-gradient(140deg, rgba(255,228,230,.92), rgba(255,241,242,.82)) !important;
+    border-color: rgba(190,18,60,.34) !important;
+    color: #9f1239 !important;
+  }
+  html.light-theme .modal-sheet .modal-actions button.modal-action-danger:hover {
+    background: linear-gradient(140deg, rgba(254,205,211,.96), rgba(255,228,230,.88)) !important;
+    border-color: rgba(190,18,60,.52) !important;
+    color: #881337 !important;
+  }
   .mobile-nav-sort-item {
     position: relative;
     -webkit-user-select: none;

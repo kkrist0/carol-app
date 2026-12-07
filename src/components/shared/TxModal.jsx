@@ -287,14 +287,15 @@ export function TxModal({ open, tx, onClose, onSave, data, onDelete }) {
         <div className="shrink-0">
           {/* Mostra Elimina solo se stiamo modificando un movimento esistente */}
           {isEdit && (
-            <button 
+            <BtnGhost
+              type="button"
               onClick={() => {
                 onDelete(tx.id, () => onClose()); 
-              }} 
-              className="text-sm font-medium text-rose-400 hover:text-rose-300 active:scale-95 transition-all px-1 py-2"
+              }}
+              className="modal-action-danger bg-rose-500/10 border-rose-400/30 text-rose-200 hover:bg-rose-500/20 hover:border-rose-300/50 hover:text-rose-100"
             >
               Elimina
-            </button>
+            </BtnGhost>
           )}
         </div>
         <div className="flex flex-row items-center gap-2 sm:gap-3 shrink-0">
