@@ -54,6 +54,15 @@ function sameValue(left, right) {
   return stableStringify(left) === stableStringify(right);
 }
 
+function hasCloudData(state) {
+  return APP_DATA_KEYS.some((key) => {
+    const value = state?.[key];
+    return Array.isArray(value)
+      ? value.length > 0
+      : value && typeof value === "object" && Object.keys(value).length > 0;
+  });
+}
+
 function mergeCollection(collection, base, local, remote, conflicts) {
   const baseEntries = new Map(entriesFor(collection, base));
   const localEntries = new Map(entriesFor(collection, local));
@@ -87,6 +96,10 @@ function mergeCollection(collection, base, local, remote, conflicts) {
 }
 
 export function mergeAppStates(base, local, remote) {
+  if (!base && hasCloudData(remote)) {
+    return { state: { ...remote }, conflicts: [] };
+  }
+
   const merged = { ...(remote || {}) };
   const conflicts = [];
 

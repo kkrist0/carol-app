@@ -2,6 +2,33 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { diffAppStates, mergeAppStates, resolveAppStateConflicts, syncableState } from "./stateSync.js";
 
+test("uses populated cloud state on first sync without a baseline", () => {
+  const local = {
+    transactions: [{ id: "shared", note: "stale local" }, { id: "local-only" }],
+    contacts: [{ id: "stale-contact", nome: "Local" }],
+    settings: { theme: "light" },
+  };
+  const remote = {
+    transactions: [{ id: "shared", note: "cloud" }],
+    contacts: [{ id: "cloud-contact", nome: "Cloud" }],
+    settings: { theme: "dark" },
+  };
+
+  const result = mergeAppStates(null, local, remote);
+
+  assert.deepEqual(result, { state: remote, conflicts: [] });
+});
+
+test("keeps local starter data when the cloud has no records yet", () => {
+  const local = { accounts: [{ id: "starter" }] };
+  const remote = { accounts: [] };
+
+  const result = mergeAppStates(null, local, remote);
+
+  assert.deepEqual(result.state.accounts, local.accounts);
+  assert.deepEqual(result.conflicts, []);
+});
+
 test("merges independent record changes and preserves browser-only collections", () => {
   const base = {
     transactions: [{ id: "one", importo: 10 }],

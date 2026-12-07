@@ -41,13 +41,17 @@ export function SyncConflictDialog({ conflicts, onResolve }) {
               </p>
               <div className="mt-3 flex gap-2">
                 <BtnGhost
+                  type="button"
                   aria-pressed={choice === "local"}
+                  className={choice === "local" ? "border-indigo-300 bg-indigo-400/20 text-white" : ""}
                   onClick={() => setChoices((current) => ({ ...current, [key]: "local" }))}
                 >
                   Mantieni locale
                 </BtnGhost>
                 <BtnGhost
+                  type="button"
                   aria-pressed={choice === "remote"}
+                  className={choice === "remote" ? "border-indigo-300 bg-indigo-400/20 text-white" : ""}
                   onClick={() => setChoices((current) => ({ ...current, [key]: "remote" }))}
                 >
                   Mantieni cloud
@@ -58,7 +62,7 @@ export function SyncConflictDialog({ conflicts, onResolve }) {
         })}
       </div>
       <div className="modal-actions mt-5 flex justify-end">
-        <BtnPrimary disabled={!allResolved} onClick={() => onResolve(choices)}>
+        <BtnPrimary type="button" disabled={!allResolved} onClick={() => onResolve(choices)}>
           Applica le scelte
         </BtnPrimary>
       </div>
