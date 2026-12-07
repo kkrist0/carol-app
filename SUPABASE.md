@@ -4,9 +4,7 @@ Gli utenti dell'app non devono creare o configurare un progetto Supabase: si reg
 
 ## 1. Progetto e database
 
-1. Crea un progetto Supabase.
-2. Esegui `supabase/migrations/20261201000000_create_user_app_state.sql` dal SQL Editor del progetto, oppure collega la Supabase CLI al progetto ed esegui `supabase db push`.
-3. La tabella `public.user_app_state` ha RLS attiva. Le policy consentono a un utente autenticato solo l'accesso alla riga con il proprio `auth.uid()`. Il record legacy `app_state/carol_main` non viene letto né importato automaticamente.
+Il progetto Supabase di produzione è già configurato e contiene lo schema usato dall'app. Per scelta, questo repository non conserva più i file SQL delle migration; l'applicazione online continua a funzionare, ma il repository da solo non è sufficiente per ricreare il database in un nuovo progetto. Non eseguire `supabase db push` da questo checkout: prima di future modifiche allo schema andrà ripristinata una sorgente di migration versionata.
 
 ## 2. Autenticazione email e Google
 
@@ -22,11 +20,15 @@ Per Google:
 
 ## 3. App web e GitHub Pages
 
-Per sviluppo locale copia `.env.example` in `.env.local` e imposta:
+Per sviluppo locale crea `.env.local` (ignorato da Git) e imposta:
 
-- `VITE_SUPABASE_URL`: URL del progetto Supabase.
-- `VITE_SUPABASE_ANON_KEY`: anon/publishable key del progetto (è previsto che questa chiave sia visibile nel client; non è una chiave `service_role`).
-- `VITE_LOGODEV_TOKEN`: publishable key Logo.dev, facoltativa durante lo sviluppo locale.
+```text
+VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+VITE_SUPABASE_ANON_KEY=<anon-or-publishable-key>
+VITE_LOGODEV_TOKEN=<optional-publishable-key>
+```
+
+`VITE_SUPABASE_ANON_KEY` è prevista visibile nel client e non deve mai essere sostituita con una chiave `service_role`.
 
 Per il deploy GitHub Pages aggiungi i valori come **Actions repository variables** con i nomi `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`; aggiungi anche `VITE_LOGODEV_TOKEN` per abilitare i loghi per tutti gli utenti. Il workflow interrompe il deploy se mancano le prime due. La chiave Logo.dev è una publishable key, quindi è intenzionalmente visibile nel client; non inserirvi credenziali private. Non inserire mai `service_role` in variabili `VITE_*`, nel repository o nel bundle frontend.
 
@@ -103,7 +105,6 @@ Dopo aver collegato il progetto:
 
 ```powershell
 supabase config push
-supabase db push --remote
 supabase functions deploy mail-settings send-debt-reminder --use-api
 ```
 
@@ -113,15 +114,11 @@ supabase functions deploy mail-settings send-debt-reminder --use-api
 
 `remindersSent` è la cronologia manuale di ogni credito: elementi con `id`, `sentAt`, `provider`, `recipient` e `messageId`. Il campo opzionale `reminderSchedule` è riservato ai metadati v2, per esempio `{ enabled, cadence, nextAt, timezone }`; in v1 non viene interpretato e non esistono job schedulati. `reminder_logs` include già `source` (`manual`/`scheduled`) e `scheduled_for` per la futura pianificazione.
 
-## Schema relazionale tipizzato e migrazione per account
+## Schema relazionale tipizzato
 
-`20261206160000_add_relational_user_data.sql` ha introdotto lo schema relazionale transitorio `user_app_records`. `20261207110000_add_typed_user_state.sql` aggiunge invece tabelle dedicate per ciascun tipo di dato (movimenti, conti, categorie, crediti, viaggi e relative entità, lavoro, investimenti e impostazioni), con RLS, vincoli e RPC autenticate per lettura e scrittura atomica. I valori monetari sono memorizzati come `numeric`; i riferimenti storici non validi rilevati durante l'audit restano preservati senza imporre vincoli che li cancellerebbero.
+Il database di produzione usa tabelle dedicate per movimenti, conti, categorie, crediti, viaggi e relative entità, lavoro, investimenti e impostazioni, con RLS, vincoli e RPC autenticate per lettura e scrittura atomica. `user_app_state` e il suo snapshot immutabile restano per compatibilità, rollback e promemoria; il registro JSONB intermedio è stato rimosso. Al primo accesso senza una baseline di sincronizzazione il client usa i dati cloud se presenti; se il cloud è vuoto può inizializzarlo con i dati starter locali.
 
-Applicare la migration tipizzata crea schema e funzioni, ma non copia né modifica i dati degli utenti. La conversione avviene al primo accesso autenticato di ciascun account: viene archiviato uno snapshot immutabile di `user_app_state`, i dati vengono controllati e importati nelle tabelle tipizzate, quindi la vecchia riga viene mantenuta come proiezione di compatibilità. ID duplicati, malformati o riferimenti incompatibili bloccano la conversione di quel singolo account; i dati sorgente non vengono corretti né eliminati automaticamente e l'account può essere riprovato dopo la risoluzione.
-
-`user_app_state` e lo snapshot non vengono eliminati: le Edge Function dei promemoria continuano a usare la proiezione e la cronologia server-side `remindersSent` viene preservata. Al primo accesso autenticato senza una baseline di sincronizzazione, i dati cloud esistenti sono autoritativi e la cache locale non genera conflitti; se il cloud è vuoto, i dati iniziali locali possono essere usati per inizializzarlo. Dopo la prima sincronizzazione, le modifiche concorrenti allo stesso record richiedono una scelta esplicita, senza sovrascrittura silenziosa.
-
-`20261207120000_remove_intermediate_user_records.sql` rimuove il registro JSONB intermedio e le relative RPC. Prima del cleanup è stato verificato che contenesse record solo per il pilota già convertito e che il suo stato tipizzato coincidesse con la proiezione legacy; gli altri account restano migrabili da `user_app_state`. La riga legacy e lo snapshot immutabile restano disponibili per compatibilità e rollback. L'eliminazione dell'account continua a cancellare i dati collegati tramite le policy e le relazioni previste.
+Lo schema live e la cronologia migration restano nel progetto Supabase, non in questo repository. Per ricreare l'ambiente o modificare lo schema in futuro, recuperare prima una sorgente SQL versionata e riconciliarla con la cronologia remota.
 
 ## Dati già presenti
 
