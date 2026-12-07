@@ -58,7 +58,7 @@ function mergeCollection(collection, base, local, remote, conflicts) {
   const baseEntries = new Map(entriesFor(collection, base));
   const localEntries = new Map(entriesFor(collection, local));
   const remoteEntries = new Map(entriesFor(collection, remote));
-  const orderedKeys = [...remoteEntries.keys(), ...localEntries.keys().filter((key) => !remoteEntries.has(key))];
+  const orderedKeys = [...remoteEntries.keys(), ...Array.from(localEntries.keys()).filter((key) => !remoteEntries.has(key))];
   const mergedEntries = [];
 
   for (const key of orderedKeys) {
