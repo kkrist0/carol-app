@@ -1,7 +1,6 @@
 import { ACCOUNT_ICON_BY_TYPE,STORAGE_KEY } from '../config/constants';
 import { n, s } from '../utils/helpers';
 import { storage } from './storage';
-import { createClient } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { diffAppStates, syncableState } from './stateSync';
 
@@ -265,92 +264,79 @@ class GoogleSheetsProvider extends DataProvider {
   }
 };
 class SupabaseProvider extends DataProvider {
-  constructor(cfg, userId = null) {
+  constructor(userId) {
     super(); 
     this.userId = userId;
-    this.client = userId ? supabase : createClient(cfg.supabaseUrl, cfg.supabaseKey);
+    this.client = supabase;
     this.revision = 0;
     this.lastData = null;
   }
   
   get id() { return "supabase"; }
   
-  async ping() { 
-    const table = this.userId ? 'user_transactions' : 'app_state';
-    const { error } = await this.client.from(table).select('id').limit(1);
+  async ping() {
+    const { error } = await this.client.from('user_transactions').select('id').limit(1);
     if (error) throw new SyncError("Supabase non raggiungibile", { hint: error.message });
     return { ok: true, title: "Supabase Connesso" }; 
   }
   
   async read() {
-    if (this.userId) {
-      const { data, error } = await this.client.rpc('load_user_typed_state');
-      if (error) throw new SyncError("Errore lettura Supabase", { hint: error.message });
-      if (data?.ok === false) {
+    if (!this.userId) throw new SyncError("Accedi per sincronizzare con Supabase.", { retriable: false });
+    const { data, error } = await this.client.rpc('load_user_typed_state');
+    if (error) throw new SyncError("Errore lettura Supabase", { hint: error.message });
+    if (data?.ok === false) {
+      const migrationError = new SyncError(
+        data.code === "MIGRATION_REVIEW_REQUIRED"
+          ? "Migrazione sospesa: alcuni riferimenti ai dati devono essere verificati."
+          : "Supabase ha rifiutato il caricamento dei dati.",
+        { retriable: false, hint: data.code || "" },
+      );
+      migrationError.code = data.code;
+      migrationError.issues = data.issues || [];
+      throw migrationError;
+    }
+    if (!data?.ok) throw new SyncError("Risposta Supabase non valida.", { retriable: false });
+    this.revision = Number(data.revision) || 0;
+    this.lastData = data.state || null;
+    return this.lastData;
+  }
+
+  async write(state) {
+    if (!this.userId) throw new SyncError("Accedi per sincronizzare con Supabase.", { retriable: false });
+    const { upserts, deletes } = diffAppStates(this.lastData, state);
+    if (!Object.keys(upserts).length && !Object.keys(deletes).length && this.lastData) {
+      return new Date().toISOString();
+    }
+    const { data, error } = await this.client.rpc('apply_user_typed_changes', {
+      p_upserts: upserts,
+      p_deletes: deletes,
+      p_expected_revision: this.revision,
+    });
+    if (error) throw new SyncError("Errore scrittura Supabase", { hint: error.message });
+    if (data?.ok === false) {
+      if (data.code !== "SYNC_CONFLICT") {
         const migrationError = new SyncError(
           data.code === "MIGRATION_REVIEW_REQUIRED"
             ? "Migrazione sospesa: alcuni riferimenti ai dati devono essere verificati."
-            : "Supabase ha rifiutato il caricamento dei dati.",
+            : "Supabase ha rifiutato la scrittura dei dati.",
           { retriable: false, hint: data.code || "" },
         );
         migrationError.code = data.code;
         migrationError.issues = data.issues || [];
         throw migrationError;
       }
-      if (!data?.ok) throw new SyncError("Risposta Supabase non valida.", { retriable: false });
-      this.revision = Number(data.revision) || 0;
-      this.lastData = data.state || null;
-      return this.lastData;
-    }
-
-    const { data, error } = await this.client.from('app_state').select('data').eq('id', 'carol_main').maybeSingle();
-    if (error) throw new SyncError("Errore lettura Supabase", { hint: error.message });
-    return data?.data || null;
-  }
-  
-  async write(state) {
-    if (this.userId) {
-      const { upserts, deletes } = diffAppStates(this.lastData, state);
-      if (!Object.keys(upserts).length && !Object.keys(deletes).length && this.lastData) {
-        return new Date().toISOString();
-      }
-      const { data, error } = await this.client.rpc('apply_user_typed_changes', {
-        p_upserts: upserts,
-        p_deletes: deletes,
-        p_expected_revision: this.revision,
+      const conflict = new SyncError("I dati cloud sono cambiati su un altro dispositivo.", {
+        hint: "Le modifiche locali restano salvate; scegli quale versione mantenere.",
       });
-      if (error) throw new SyncError("Errore scrittura Supabase", { hint: error.message });
-      if (data?.ok === false) {
-        if (data.code !== "SYNC_CONFLICT") {
-          const migrationError = new SyncError(
-            data.code === "MIGRATION_REVIEW_REQUIRED"
-              ? "Migrazione sospesa: alcuni riferimenti ai dati devono essere verificati."
-              : "Supabase ha rifiutato la scrittura dei dati.",
-            { retriable: false, hint: data.code || "" },
-          );
-          migrationError.code = data.code;
-          migrationError.issues = data.issues || [];
-          throw migrationError;
-        }
-        const conflict = new SyncError("I dati cloud sono cambiati su un altro dispositivo.", {
-          hint: "Le modifiche locali restano salvate; scegli quale versione mantenere.",
-        });
-        conflict.code = data.code;
-        conflict.remoteState = data.state;
-        conflict.revision = Number(data.revision) || 0;
-        throw conflict;
-      }
-      if (!data?.ok) throw new SyncError("Risposta Supabase non valida.", { retriable: false });
-      this.revision = Number(data.revision) || this.revision + 1;
-      this.lastData = state;
-      return data.updatedAt || new Date().toISOString();
+      conflict.code = data.code;
+      conflict.remoteState = data.state;
+      conflict.revision = Number(data.revision) || 0;
+      throw conflict;
     }
-
-    const payload = this.userId ? { user_id: this.userId, data: state } : { id: 'carol_main', data: state };
-    const table = this.userId ? 'user_app_state' : 'app_state';
-    const { error } = await this.client.from(table).upsert(payload);
-    if (error) throw new SyncError("Errore scrittura Supabase", { hint: error.message });
-    return new Date().toISOString();
+    if (!data?.ok) throw new SyncError("Risposta Supabase non valida.", { retriable: false });
+    this.revision = Number(data.revision) || this.revision + 1;
+    this.lastData = state;
+    return data.updatedAt || new Date().toISOString();
   }
 }
 class FinanceRepository {
@@ -361,15 +347,13 @@ class FinanceRepository {
   }
   setRemote(cfg) { 
     if (this.userId && supabase) {
-      this.remote = new SupabaseProvider(null, this.userId);
+      this.remote = new SupabaseProvider(this.userId);
     } else if (!cfg?.enabled) {
       this.remote = null;
-    } else if (cfg.provider === "supabase" && cfg.supabaseUrl && cfg.supabaseKey) {
-      this.remote = new SupabaseProvider(cfg);
     } else if ((!cfg.provider || cfg.provider === "sheets") && cfg.url) {
       this.remote = new GoogleSheetsProvider(cfg);
     } else {
-      this.remote = this.userId && supabase ? new SupabaseProvider(null, this.userId) : null;
+      this.remote = null;
     }
   }
   get hasRemote() { return !!this.remote; }

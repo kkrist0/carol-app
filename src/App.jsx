@@ -623,7 +623,12 @@ useEffect(() => {
       let cfg = DEFAULT_SYNC_CFG;
       try {
         const r = await storage?.get(SYNC_CFG_KEY);
-        if (r?.value) cfg = { ...DEFAULT_SYNC_CFG, ...JSON.parse(r.value) };
+        if (r?.value) {
+          const savedCfg = { ...DEFAULT_SYNC_CFG, ...JSON.parse(r.value) };
+          cfg = savedCfg.provider === "supabase"
+            ? { ...DEFAULT_SYNC_CFG, lastSync: savedCfg.lastSync }
+            : savedCfg;
+        }
       } catch {
         //ignore the exceptions
       }

@@ -4,7 +4,7 @@ import { eur } from "../utils/helpers";
 import { hasLogoDevKey } from "../utils/logoDev";
 import { Card } from "../components/Card";
 import { BtnPrimary, BtnGhost } from "../components/Buttons";
-import { Input, Select, Label } from "../components/Forms";
+import { Input, Label } from "../components/Forms";
 import { freshData, SUPPORTED_CURRENCIES } from "../config/constants";
 import { Spinner } from "../components/Spinner";
 import { GoogleMark } from "../components/GoogleMark";
@@ -776,7 +776,7 @@ function SyncSettings({ data, syncCfg, saveSyncCfg, syncState, pushNow, pullNow,
         <div>
           <h2 className="font-display text-white">Sincronizzazione Cloud</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Salva i dati su Google Sheets o Supabase.
+            Salva i dati su Google Sheets.
           </p>
         </div>
         <label className="relative inline-flex items-center cursor-pointer">
@@ -797,74 +797,32 @@ function SyncSettings({ data, syncCfg, saveSyncCfg, syncState, pushNow, pullNow,
           className="space-y-3 mt-4 pt-4 border-t border-white/5"
           style={{ animation: "fadeIn .3s both" }}
         >
-          <div>
-            <Label>Database Remoto</Label>
-            <Select
-              value={syncCfg.provider || "sheets"}
-              onChange={(e) =>
-                saveSyncCfg({ ...syncCfg, provider: e.target.value })
-              }
-            >
-              <option value="sheets">Google Sheets (Apps Script)</option>
-              <option value="supabase">Supabase (PostgreSQL)</option>
-            </Select>
+          <div
+            className="grid sm:grid-cols-2 gap-3"
+            style={{ animation: "fadeIn .2s both" }}
+          >
+            <div>
+              <Label>URL App Web (Google)</Label>
+              <Input
+                value={syncCfg.url || ""}
+                onChange={(e) =>
+                  saveSyncCfg({ ...syncCfg, provider: "sheets", url: e.target.value })
+                }
+                placeholder="https://script.google.com/..."
+              />
+            </div>
+            <div>
+              <Label>Token Sicurezza</Label>
+              <Input
+                type="password"
+                value={syncCfg.token || ""}
+                onChange={(e) =>
+                  saveSyncCfg({ ...syncCfg, provider: "sheets", token: e.target.value })
+                }
+                placeholder="Il tuo token segreto"
+              />
+            </div>
           </div>
-
-          {!syncCfg.provider || syncCfg.provider === "sheets" ? (
-            <div
-              className="grid sm:grid-cols-2 gap-3"
-              style={{ animation: "fadeIn .2s both" }}
-            >
-              <div>
-                <Label>URL App Web (Google)</Label>
-                <Input
-                  value={syncCfg.url || ""}
-                  onChange={(e) =>
-                    saveSyncCfg({ ...syncCfg, url: e.target.value })
-                  }
-                  placeholder="https://script.google.com/..."
-                />
-              </div>
-              <div>
-                <Label>Token Sicurezza</Label>
-                <Input
-                  type="password"
-                  value={syncCfg.token || ""}
-                  onChange={(e) =>
-                    saveSyncCfg({ ...syncCfg, token: e.target.value })
-                  }
-                  placeholder="Il tuo token segreto"
-                />
-              </div>
-            </div>
-          ) : (
-            <div
-              className="grid sm:grid-cols-2 gap-3"
-              style={{ animation: "fadeIn .2s both" }}
-            >
-              <div>
-                <Label>Supabase Project URL</Label>
-                <Input
-                  value={syncCfg.supabaseUrl || ""}
-                  onChange={(e) =>
-                    saveSyncCfg({ ...syncCfg, supabaseUrl: e.target.value })
-                  }
-                  placeholder="https://xyz.supabase.co"
-                />
-              </div>
-              <div>
-                <Label>Anon Public Key</Label>
-                <Input
-                  type="password"
-                  value={syncCfg.supabaseKey || ""}
-                  onChange={(e) =>
-                    saveSyncCfg({ ...syncCfg, supabaseKey: e.target.value })
-                  }
-                  placeholder="eyJh..."
-                />
-              </div>
-            </div>
-          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 mt-4 p-3 rounded-xl bg-white/5 border border-white/10">
             <div className="flex items-center gap-2 text-sm text-slate-300">

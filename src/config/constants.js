@@ -143,11 +143,9 @@ export const CEDOLINO_PREFIX = "C.A.R.O.L.:cedolino:";
 export const SYNC_CFG_KEY = "C.A.R.O.L.:sync";
 export const DEFAULT_SYNC_CFG = { 
   enabled: false, 
-  provider: "sheets", // "sheets" o "supabase"
+  provider: "sheets",
   url: "", 
   token: "", 
-  supabaseUrl: "", 
-  supabaseKey: "", 
   autoPush: true, 
   lastSync: null 
 };
