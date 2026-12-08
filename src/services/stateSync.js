@@ -1,7 +1,6 @@
 export const APP_DATA_KEYS = [
   "transactions",
   "accounts",
-  "accountTypes",
   "categories",
   "budgets",
   "goals",
@@ -37,7 +36,6 @@ function stableStringify(value) {
 export function recordKey(collection, value, index) {
   if (typeof value !== "object" || value === null) return String(value);
   if (value.id != null) return String(value.id);
-  if (collection === "accountTypes") return String(value.tipo || `missing:${index}`);
   if (collection === "portfolioSnapshots") return String(value.mese || `missing:${index}`);
   return `missing:${index}`;
 }

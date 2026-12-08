@@ -5,15 +5,22 @@ export const BACKUP_PREFIX = "C.A.R.O.L.:backup:";
 export const DATA_VERSION = 1;
 export const YEAR_MIN = 2024;
 export const YEAR_MAX = Math.max(2028, new Date().getFullYear() + 1);
-export const ACCOUNT_TYPES = [ 'Conto corrente', 'Carta di credito', 'Conto virtuale', 'Contanti', 'Altro'];
-export const ACCOUNT_ICON_BY_TYPE = { "Conto corrente": "🏦", "Carta di credito": "💳", "Conto virtuale": "📲", "Contanti": "💵", "Altro": "💼" };
-export const DEFAULT_ACCOUNT_TYPES = [
-  { tipo: 'Conto corrente', icona: '🏦' },
-  { tipo: 'Carta di credito', icona: '💳' },
-  { tipo: 'Conto virtuale', icona: '📲' },
-  { tipo: 'Contanti', icona: '💵' },
-  { tipo: 'Altro', icona: '💼' },
+export const ACCOUNT_TYPES = [
+  "Conto corrente",
+  "Conto virtuale",
+  "Contanti",
+  "Carta di credito",
+  "Buoni pasto",
+  "Altro",
 ];
+export const ACCOUNT_ICON_BY_TYPE = {
+  "Conto corrente": "🏦",
+  "Conto virtuale": "📲",
+  Contanti: "💵",
+  "Carta di credito": "💳",
+  "Buoni pasto": "🍱",
+  Altro: "💼",
+};
 export const DEFAULT_ACCOUNTS = [];
 export const DEFAULT_CATEGORIES = [];
 export const TRIP_CATS = [
@@ -61,7 +68,6 @@ export function freshData(withDemo) {
     createdAt: new Date().toISOString(),
     transactions: withDemo ? seedTransactions() : [],
     accounts: DEFAULT_ACCOUNTS,
-    accountTypes: DEFAULT_ACCOUNT_TYPES,
     categories: DEFAULT_CATEGORIES.map((c, i) => ({ ...c, ordine: i, sottocategorie: [] })),
     groups: ["Needs", "Wants", "Investimenti", "Entrate"],
     budgets: { affitto: 650, spesa: 220, ristoranti: 150, benzina: 120, shopping: 120, bollette: 110 },

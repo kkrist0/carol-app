@@ -24,7 +24,6 @@ import {
 
 import {
   DEFAULT_SYNC_CFG,
-  DEFAULT_ACCOUNT_TYPES,
   ACCOUNT_ICON_BY_TYPE,
   STORAGE_KEY,
   BACKUP_PREFIX,
@@ -554,17 +553,7 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
     if (!d.trips) d.trips = [];
     if (!d.tripExpenses) d.tripExpenses = [];
     if (!d.wishlist) d.wishlist = [];
-    if (
-      !d.accountTypes ||
-      !Array.isArray(d.accountTypes) ||
-      d.accountTypes.length === 0
-    )
-      d.accountTypes = DEFAULT_ACCOUNT_TYPES;
-    else
-      d.accountTypes = d.accountTypes.map((t) => ({
-        tipo: t.tipo || "",
-        icona: t.icona || ACCOUNT_ICON_BY_TYPE[t.tipo] || "💼",
-      }));
+    delete d.accountTypes;
 
     if (!d.jobs) d.jobs = [];
     if (!d.payslips) d.payslips = [];

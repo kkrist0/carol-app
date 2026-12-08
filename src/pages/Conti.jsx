@@ -3,7 +3,7 @@ import { BtnGhost, BtnPrimary } from "../components/Buttons";
 import { Card } from "../components/Card";
 import { CountEur, EmptyState } from "../components/Typography";
 import { eur, uid } from "../utils/helpers";
-import { ACCOUNT_ICON_BY_TYPE, COLOR_SET, DEFAULT_ACCOUNT_TYPES } from "../config/constants";
+import { ACCOUNT_ICON_BY_TYPE, ACCOUNT_TYPES, COLOR_SET } from "../config/constants";
 import { Input, Label, Select } from "../components/Forms";
 import Modal from "../components/Modal";
 
@@ -64,21 +64,16 @@ export function Conti({ data, balances, update, onTransfer, notify, setConfirmDl
         ))}
         {data.accounts.length === 0 && <EmptyState text='Nessun conto: creane uno con "+ Nuovo".' />}
       </div>
-      <AccountModal open={!!accModal} acc={accModal} onClose={() => setAccModal(null)} update={update} notify={notify} accountTypes={data.accountTypes} />
+      <AccountModal open={!!accModal} acc={accModal} onClose={() => setAccModal(null)} update={update} notify={notify} />
     </div>
   );
 };
 
-export function AccountModal({ open, acc, onClose, update, notify, accountTypes }) {
+export function AccountModal({ open, acc, onClose, update, notify }) {
   const isEdit = !!acc?.id;
   const ICONS = ["🏦", "💳", "💵", "🏛️", "📈", "🪙", "💼", "🐖", "🧧", "📱", "🌍", "🔒"];
-  const types = (accountTypes && accountTypes.length ? accountTypes : DEFAULT_ACCOUNT_TYPES); // Assicurati di importare DEFAULT_ACCOUNT_TYPES e ACCOUNT_ICON_BY_TYPE da constants.js
 
-  // 1. Stabilizziamo la funzione con useCallback
-  const iconForType = useCallback((tipo) => {
-    const type = types.find((t) => t.tipo === tipo);
-    return type?.icona || ACCOUNT_ICON_BY_TYPE[tipo] || "💼";
-  }, [types]);
+  const iconForType = useCallback((tipo) => ACCOUNT_ICON_BY_TYPE[tipo] || "💼", []);
 
   const [f, setF] = useState(null);
 
@@ -88,8 +83,8 @@ export function AccountModal({ open, acc, onClose, update, notify, accountTypes 
       const timer = setTimeout(() => {
         setF({ 
           nome: acc?.nome || "", 
-          tipo: acc?.tipo || types[0].tipo, 
-          icona: acc?.icona || iconForType(acc?.tipo || types[0].tipo), 
+          tipo: acc?.tipo || ACCOUNT_TYPES[0],
+          icona: acc?.icona || iconForType(acc?.tipo || ACCOUNT_TYPES[0]),
           colore: acc?.colore || "#8B9DF9", 
           saldoIniziale: acc?.saldoIniziale ?? "",
           iban: acc?.iban || "",
@@ -97,7 +92,7 @@ export function AccountModal({ open, acc, onClose, update, notify, accountTypes 
       }, 0);
       return () => clearTimeout(timer);
     }
-  }, [open, acc, types, iconForType]);
+  }, [open, acc, iconForType]);
 
   if (!open || !f) return null;
 
@@ -123,7 +118,7 @@ export function AccountModal({ open, acc, onClose, update, notify, accountTypes 
       <div className="space-y-3">
         <div><Label>Nome</Label><Input required data-modal-invalid={String(!f.nome.trim())} value={f.nome} onChange={(e) => set("nome", e.target.value)} placeholder="es. Conto Intesa" /></div>
         <div className="grid grid-cols-2 gap-3">
-          <div><Label>Tipo</Label><Select value={f.tipo} onChange={(e) => { set("tipo", e.target.value); if (!isEdit) set("icona", iconForType(e.target.value)); }}>{types.map((t) => <option key={t.tipo}>{t.tipo}</option>)}</Select></div>
+          <div><Label>Tipo</Label><Select value={f.tipo} onChange={(e) => { set("tipo", e.target.value); if (!isEdit) set("icona", iconForType(e.target.value)); }}>{ACCOUNT_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}</Select></div>
           <div><Label>Saldo iniziale €</Label><Input type="number" inputMode="decimal" step="0.01" value={f.saldoIniziale} onChange={(e) => set("saldoIniziale", e.target.value)} placeholder="0,00" /></div>
         </div>
         <div><Label>IBAN (facoltativo)</Label><Input value={f.iban} onChange={(e) => set("iban", e.target.value.toUpperCase())} placeholder="IT00 0000 0000 0000 0000 0000 000" autoComplete="off" /></div>

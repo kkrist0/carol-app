@@ -1,4 +1,4 @@
-import { ACCOUNT_ICON_BY_TYPE,STORAGE_KEY } from '../config/constants';
+import { STORAGE_KEY } from '../config/constants';
 import { n, s } from '../utils/helpers';
 import { storage } from './storage';
 import { supabase } from './supabase';
@@ -22,12 +22,6 @@ const SHEET_SCHEMA = {
     headers: ["ID", "Nome", "Tipo", "Icona", "Colore", "SaldoIniziale", "IBAN"],
     pack: (st) => st.accounts.map((a) => [a.id, a.nome, a.tipo, a.icona, a.colore, a.saldoIniziale, s(a.iban)]),
     unpack: (rows) => rows.filter((r) => s(r[0])).map((r) => ({ id: s(r[0]), nome: s(r[1]), tipo: s(r[2]) || "Altro", icona: s(r[3]) || "💼", colore: s(r[4]) || "#8B9DF9", saldoIniziale: n(r[5]), iban: s(r[6]) })),
-  },
-  accountTypes: {
-    sheet: "TipiConto",
-    headers: ["Tipo", "Icona"],
-    pack: (st) => (st.accountTypes || []).map((a) => [a.tipo, a.icona || ""]),
-    unpack: (rows) => rows.filter((r) => s(r[0])).map((r) => ({ tipo: s(r[0]), icona: s(r[1]) || ACCOUNT_ICON_BY_TYPE[s(r[0])] || "💼" })),
   },
   categories: {
     sheet: "Categorie",

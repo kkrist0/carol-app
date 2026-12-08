@@ -105,3 +105,7 @@ test("builds record-level upserts and deletes instead of resending unchanged dat
     deletes: { transactions: ["remove"] },
   });
 });
+
+test("does not sync the fixed account type catalog as per-user data", () => {
+  assert.deepEqual(syncableState({ accountTypes: [{ tipo: "Conto corrente" }] }), {});
+});
