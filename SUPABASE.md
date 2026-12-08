@@ -56,7 +56,7 @@ Logo.dev fornisce una **publishable key** da usare direttamente nel client: non 
 
 L'invio manuale parte dal riepilogo **Totale da ricevere per persona** in Crediti e invia una sola email consolidata per il gruppo aperto con lo stesso nome ed email, elencando il residuo e l'IBAN di ciascun credito. I crediti senza email non hanno l'azione di invio. Non sono attivi scheduler, `pg_cron` o invii automatici.
 
-`send-debt-reminder` verifica il JWT e rilegge crediti e conti dalla proiezione compatibile `user_app_state`. Per i riepiloghi multipli usa `debt_reminder_batches` e claim idempotenti; dopo la conferma del provider aggiorna `remindersSent` e la cronologia tipizzata in modo atomico. Il percorso singolo resta disponibile per i promemoria schedulati. Le tabelle `user_mail_connections`, `reminder_logs` e `debt_reminder_batches` hanno RLS; il client non può leggere i token o le password SMTP.
+`send-debt-reminder` verifica il JWT e usa RPC autenticate per leggere crediti e conti dalle tabelle tipizzate. Per i riepiloghi multipli usa `debt_reminder_batches` e claim idempotenti; dopo la conferma del provider aggiorna la cronologia in `user_credit_reminder_history`. Il percorso singolo resta disponibile per i promemoria schedulati. Le tabelle `user_mail_connections`, `reminder_logs` e `debt_reminder_batches` hanno RLS; il client non può leggere i token o le password SMTP.
 
 ### Provider email
 
@@ -118,12 +118,12 @@ supabase functions deploy mail-settings send-debt-reminder --use-api
 
 ## Schema relazionale tipizzato
 
-Il database di produzione usa tabelle dedicate per movimenti, conti, categorie, crediti, viaggi e relative entità, lavoro, investimenti e impostazioni, con RLS e RPC autenticate. Il registro JSONB intermedio è stato rimosso; `user_app_state` e lo snapshot immutabile restano per compatibilità e rollback, anche perché le Edge Function dei promemoria leggono la proiezione.
+Il database di produzione usa tabelle dedicate per movimenti, conti, categorie, crediti, viaggi e relative entità, lavoro, investimenti e impostazioni, con RLS e RPC autenticate. Il registro JSONB intermedio, la proiezione utente `user_app_state`, l'archivio della migrazione e il vecchio singleton `app_state` sono stati rimossi dopo il cutover. Le Edge Function dei promemoria usano le tabelle tipizzate; `user_typed_migration_state` resta attiva per le revisioni di sync e i metadata applicativi.
 
-Al primo accesso autenticato senza una baseline di sincronizzazione, i dati cloud esistenti sono autoritativi e la cache locale non genera conflitti; se il cloud è vuoto, i dati iniziali locali possono essere usati per inizializzarlo. Dopo la prima sincronizzazione, le modifiche concorrenti allo stesso record richiedono una scelta esplicita. Lo schema live è mantenuto nel progetto Supabase; i file SQL per ricrearlo sono esclusi da questo repository pubblico.
+Al primo accesso autenticato senza una baseline di sincronizzazione, i dati cloud esistenti sono autoritativi e la cache locale non genera conflitti; se il cloud è vuoto, i dati iniziali locali possono essere usati per inizializzarlo. Dopo la prima sincronizzazione, le modifiche concorrenti allo stesso record richiedono una scelta esplicita. Lo schema live è mantenuto nel progetto Supabase; i file SQL per ricrearlo sono esclusi da questo repository pubblico. Il vecchio provider Supabase anonimo nelle Impostazioni è stato rimosso; la sync autenticata con Supabase resta attiva.
 
 ## Dati già presenti
 
-Al primo accesso con un nuovo account, se il browser contiene dati locali precedenti, l'app chiede esplicitamente se importarli. La copia locale originale non viene cancellata. Scegliendo di iniziare senza importazione, l'app avvia un nuovo spazio con le impostazioni iniziali standard, senza importare transazioni o altri dati personali. I dati del record Supabase legacy condiviso non vengono trasferiti automaticamente, perché non hanno un proprietario verificabile e potrebbero appartenere a un altro utente.
+Al primo accesso con un nuovo account, se il browser contiene dati locali precedenti, l'app chiede esplicitamente se importarli. La copia locale originale non viene cancellata. Scegliendo di iniziare senza importazione, l'app avvia un nuovo spazio con le impostazioni iniziali standard, senza importare transazioni o altri dati personali. Il vecchio singleton `app_state/carol_main` è stato dismesso e non viene usato né trasferito negli spazi autenticati.
 
 Con `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` configurate, l'accesso è obbligatorio: non è prevista una modalità ospite sul deployment condiviso, così i dati restano associati all'utente autenticato. Se le variabili frontend Supabase non sono configurate, l'app resta utilizzabile in modalità solo locale, senza autenticazione né sincronizzazione cloud; tale modalità non va usata come deployment multiutente.
