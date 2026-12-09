@@ -1621,8 +1621,6 @@ export function TripExpenseModal({ open, exp, trip, accounts, categories, onClos
               type="date" 
               required
               value={f.data} 
-              min={trip.partenza} 
-              max={trip.ritorno} 
               onChange={(e) => set("data", e.target.value)} 
               style={{ width: "100%", minWidth: 0, paddingLeft: "8px", paddingRight: "8px" }}
             />
