@@ -9,10 +9,10 @@ const SYNC_BASE_KEY = "__app_sync_base";
 const SHEET_SCHEMA = {
   transactions: {
     sheet: "Movimenti",
-    headers: ["ID", "Data", "Tipo", "Categoria", "Sottocategoria", "Importo", "Conto", "ContoDestinazione", "Metodo", "Descrizione", "Tag", "Gruppo", "EliminatoIl", "Compagnia"],
-    pack: (st) => st.transactions.map((t) => [t.id, t.data, t.tipo, s(t.categoria), s(t.sottocategoria), t.importo, s(t.conto), s(t.contoDest), s(t.metodo), s(t.note), (t.tags || []).join("|"), s(t.gruppo), s(t.deletedAt), s(t.compagnia)]),
+    headers: ["ID", "Data", "Tipo", "Categoria", "Sottocategoria", "Importo", "Conto", "ContoDestinazione", "Metodo", "Descrizione", "Tag", "Gruppo", "EliminatoIl", "Compagnia", "ViaggioID", "Ricevuta"],
+    pack: (st) => st.transactions.map((t) => [t.id, t.data, t.tipo, s(t.categoria), s(t.sottocategoria), t.importo, s(t.conto), s(t.contoDest), s(t.metodo), s(t.note), (t.tags || []).join("|"), s(t.gruppo), s(t.deletedAt), s(t.compagnia), s(t.tripId), s(t.ricevuta)]),
     unpack: (rows) => rows.filter((r) => s(r[0])).map((r) => {
-      const t = { id: s(r[0]), data: s(r[1]).slice(0, 10), tipo: s(r[2]) || "spesa", categoria: s(r[3]) || null, sottocategoria: s(r[4]), importo: n(r[5]), conto: s(r[6]), contoDest: s(r[7]) || undefined, metodo: s(r[8]), note: s(r[9]), tags: s(r[10]) ? s(r[10]).split("|").filter(Boolean) : [], gruppo: s(r[11]) || undefined, compagnia: s(r[13]) || undefined };
+      const t = { id: s(r[0]), data: s(r[1]).slice(0, 10), tipo: s(r[2]) || "spesa", categoria: s(r[3]) || null, sottocategoria: s(r[4]), importo: n(r[5]), conto: s(r[6]), contoDest: s(r[7]) || undefined, metodo: s(r[8]), note: s(r[9]), tags: s(r[10]) ? s(r[10]).split("|").filter(Boolean) : [], gruppo: s(r[11]) || undefined, compagnia: s(r[13]) || undefined, tripId: s(r[14]) || undefined, ricevuta: s(r[15]) || undefined };
       if (s(r[12])) t.deletedAt = s(r[12]);
       return t;
     }),
@@ -75,20 +75,14 @@ const SHEET_SCHEMA = {
 SHEET_SCHEMA.trips = {
   sheet: "Viaggi",
   headers: ["ID", "Nome", "Paese", "Citta", "Lat", "Lon", "Partenza", "Ritorno", "Persone", "Descrizione", "Colore", "Icona", "Copertina", "Foto", "BudgetPrevisto", "Valuta", "SyncFinanza", "Note"],
-  pack: (st) => (st.trips || []).map((t) => [t.id, t.nome, t.paese, t.citta, t.lat, t.lon, t.partenza, t.ritorno, t.persone, s(t.descrizione), t.colore, t.icona, s(t.cover), (t.foto || []).join("|"), t.budget, s(t.valuta) || "EUR", t.syncFinanza ? "SI" : "NO", s(t.note)]),
+  pack: (st) => (st.trips || []).map((t) => [t.id, t.nome, t.paese, t.citta, t.lat, t.lon, t.partenza, t.ritorno, t.persone, s(t.descrizione), t.colore, t.icona, s(t.cover), (t.foto || []).join("|"), t.budget, s(t.valuta) || "EUR", "", s(t.note)]),
   unpack: (rows) => rows.filter((r) => s(r[0])).map((r) => ({
     id: s(r[0]), nome: s(r[1]), paese: s(r[2]), citta: s(r[3]), lat: n(r[4]), lon: n(r[5]),
     partenza: s(r[6]).slice(0, 10), ritorno: s(r[7]).slice(0, 10), persone: n(r[8]) || 1,
     descrizione: s(r[9]), colore: s(r[10]) || "#8B9DF9", icona: s(r[11]) || "✈️", cover: s(r[12]),
     foto: s(r[13]) ? s(r[13]).split("|").filter(Boolean) : [], budget: n(r[14]), valuta: s(r[15]) || "EUR",
-    syncFinanza: s(r[16]).toUpperCase() === "SI", note: s(r[17]),
+    note: s(r[17]),
   })),
-};
-SHEET_SCHEMA.tripExpenses = {
-  sheet: "SpeseViaggio",
-  headers: ["ID", "ViaggioID", "Data", "Categoria", "Importo", "Descrizione", "Metodo", "Conto", "Note", "Ricevuta"],
-  pack: (st) => (st.tripExpenses || []).map((e) => [e.id, e.tripId, e.data, e.categoria, e.importo, s(e.descrizione), s(e.metodo), s(e.conto), s(e.note), s(e.ricevuta)]),
-  unpack: (rows) => rows.filter((r) => s(r[0])).map((r) => ({ id: s(r[0]), tripId: s(r[1]), data: s(r[2]).slice(0, 10), categoria: s(r[3]) || "altro", importo: n(r[4]), descrizione: s(r[5]), metodo: s(r[6]) || "Carta", conto: s(r[7]), note: s(r[8]), ricevuta: s(r[9]) })),
 };
 SHEET_SCHEMA.wishlist = {
   sheet: "Wishlist",

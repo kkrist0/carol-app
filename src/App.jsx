@@ -20,6 +20,7 @@ import {
   getCategoryGroups,
   applyTheme,
   setGlobalCurrency,
+  ensureTravelCategory,
 } from "./utils/helpers";
 
 import {
@@ -551,9 +552,10 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
     if (!d.credits) d.credits = [];
     if (!Array.isArray(d.contacts)) d.contacts = [];
     if (!d.trips) d.trips = [];
-    if (!d.tripExpenses) d.tripExpenses = [];
+    delete d.tripExpenses;
     if (!d.wishlist) d.wishlist = [];
     delete d.accountTypes;
+    d.trips.forEach((trip) => delete trip.syncFinanza);
 
     if (!d.jobs) d.jobs = [];
     if (!d.payslips) d.payslips = [];
@@ -1144,44 +1146,22 @@ useEffect(() => {
     const id = uid();
     const trip = quickTripExpense.trip;
     update((d) => {
-      if (!d.tripExpenses) d.tripExpenses = [];
-      const rec = { ...e, id, tripId: trip.id };
-      d.tripExpenses.push(rec);
-
-      if (trip.syncFinanza) {
-        const catId =
-          d.categories.find((c) => c.nome.toLowerCase() === "viaggi")?.id ||
-          (() => {
-            const nid = uid();
-            d.categories.push({
-              id: nid,
-              nome: "Viaggi",
-              gruppo: "Wants",
-              icona: "✈️",
-              colore: "#FDBA74",
-              sottocategorie: [],
-              ordine: Math.max(-1, ...d.categories.map((c) => c.ordine)) + 1,
-            });
-            return nid;
-          })();
-
-        const tx = {
-          id: uid(),
-          tipo: "spesa",
-          importo: rec.importo,
-          data: rec.data,
-          categoria: catId,
-          sottocategoria: rec.categoria,
-          conto: rec.conto || d.accounts[0]?.id,
-          metodo: rec.metodo,
-          note: `${trip.nome}: ${rec.descrizione || rec.categoria}`,
-          tags: ["viaggio"],
-          tripExpenseId: id,
-          tripId: trip.id,
-        };
-        d.transactions.unshift(tx);
-        d.transactions.sort((a, b) => b.data.localeCompare(a.data));
-      }
+      const category = ensureTravelCategory(d);
+      d.transactions.unshift({
+        id,
+        tipo: "spesa",
+        importo: Number(e.importo),
+        data: e.data,
+        categoria: category.id,
+        sottocategoria: e.sottocategoria,
+        conto: e.conto,
+        metodo: e.metodo,
+        note: e.descrizione ? `${trip.nome}: ${e.descrizione}` : trip.nome,
+        ricevuta: e.ricevuta,
+        tags: ["viaggio"],
+        tripId: trip.id,
+      });
+      d.transactions.sort((a, b) => b.data.localeCompare(a.data));
       return d;
     });
     setQuickTripExpense(null);
@@ -2446,6 +2426,7 @@ useEffect(() => {
             exp={null}
             trip={quickTripExpense.trip}
             accounts={data?.accounts || []}
+            categories={data?.categories || []}
             onClose={() => setQuickTripExpense(null)}
             onSave={saveQuickTripExp}
           />

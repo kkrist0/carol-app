@@ -49,7 +49,9 @@ export function TxModal({ open, tx, onClose, onSave, data, onDelete }) {
           metodo: tx?.metodo || defaultMetodo, 
           note: initialNote, 
           tags: (tx?.tags || []).join(", "), 
-          id: tx?.id 
+          id: tx?.id,
+          tripId: tx?.tripId,
+          ricevuta: tx?.ricevuta,
         });
       }, 0);
       return () => clearTimeout(timer);
@@ -81,7 +83,16 @@ export function TxModal({ open, tx, onClose, onSave, data, onDelete }) {
     } else {
       if (!form.categoria) return;
       const gruppo = form.gruppo || (spendGroups[0] || (form.tipo === "entrata" ? "Entrate" : "Wants"));
-      onSave({ ...form, contoDest: undefined, importo, gruppo, compagnia: form.compagnia?.trim() || undefined, tags: form.tags.split(",").map((s) => s.trim()).filter(Boolean) });
+      onSave({
+        ...form,
+        contoDest: undefined,
+        tripId: form.tipo === "spesa" ? form.tripId : undefined,
+        ricevuta: form.tipo === "spesa" ? form.ricevuta : undefined,
+        importo,
+        gruppo,
+        compagnia: form.compagnia?.trim() || undefined,
+        tags: form.tags.split(",").map((s) => s.trim()).filter(Boolean),
+      });
     }
   };
 

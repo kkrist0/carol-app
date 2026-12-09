@@ -9,7 +9,6 @@ const LABELS = {
   credits: "Credito",
   contacts: "Contatto",
   trips: "Viaggio",
-  tripExpenses: "Spesa viaggio",
   settings: "Impostazione",
 };
 

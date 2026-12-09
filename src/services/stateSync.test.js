@@ -109,3 +109,11 @@ test("builds record-level upserts and deletes instead of resending unchanged dat
 test("does not sync the fixed account type catalog as per-user data", () => {
   assert.deepEqual(syncableState({ accountTypes: [{ tipo: "Conto corrente" }] }), {});
 });
+
+test("syncs trip-linked movements without a separate trip-expense collection", () => {
+  const movement = { id: "travel-movement", tipo: "spesa", tripId: "trip-1" };
+  assert.deepEqual(syncableState({
+    transactions: [movement],
+    tripExpenses: [{ id: "legacy-expense", tripId: "trip-1" }],
+  }), { transactions: [movement] });
+});

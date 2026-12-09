@@ -1,10 +1,10 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { COUNTRY_PATHS, countryFlag, countryLabel, countryRegion, geocodingService, geoToXY, haversine, MAP_H, MAP_W, photoService } from "../services/geo";
-import { dayCount, daysTo, eur, fmtDate, todayISO, tripStatus, uid } from "../utils/helpers";
+import { dayCount, daysTo, ensureTravelCategory, eur, fmtDate, todayISO, tripStatus, uid } from "../utils/helpers";
 import { useTripStats } from "../hooks/useTrips";
 import { BtnGhost, BtnPrimary } from "../components/Buttons";
 import { Card } from "../components/Card";
-import { COLOR_SET, HOME_BASE, MESI, metodiSpesa, TRIP_CATS, TRIP_ICONS, tripCat } from "../config/constants";
+import { COLOR_SET, HOME_BASE, MESI, metodiSpesa, TRIP_ICONS } from "../config/constants";
 import { Chip, CountEur, EmptyState } from "../components/Typography";
 import { createPortal } from "react-dom";
 import { Bar, CartesianGrid, Cell, ComposedChart, Label, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -12,6 +12,15 @@ import { ChartTip } from "../components/charts/ChartTip";
 import Modal from "../components/Modal";
 import { Input, Select } from "../components/Forms";
 import { Spinner } from "../components/Spinner";
+
+function travelExpenseCategory(transaction, categoriesById) {
+  const category = categoriesById[transaction.categoria];
+  return {
+    nome: transaction.sottocategoria || category?.nome || "Viaggi",
+    icona: category?.icona || "✈️",
+    colore: category?.colore || "#FDBA74",
+  };
+}
 
 /** hook: copertina automatica della destinazione (con override manuale) */
 function useAutoCover(citta, paese, lat, lon, autoAttivo, onFound) {
@@ -594,7 +603,10 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quick
   }, [quickCreate]);
 
   const trips = useMemo(() => data.trips || [], [data.trips]);
-  const expenses = useMemo(() => data.tripExpenses || [], [data.tripExpenses]);
+  const expenses = useMemo(
+    () => (data.transactions || []).filter((transaction) => transaction.tripId),
+    [data.transactions],
+  );
   const wishlist = useMemo(() => data.wishlist || [], [data.wishlist]);
   const st = useTripStats(trips, expenses);
   const sorted = useMemo(() => [...trips].sort((a, b) => (b.partenza || "").localeCompare(a.partenza || "")), [trips]);
@@ -613,7 +625,9 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quick
     update((d) => {
       if (!d.trips) d.trips = [];
       const i = d.trips.findIndex((x) => x.id === t.id);
-      if (i >= 0) d.trips[i] = t; else d.trips.push({ ...t, id: t.id || uid() });
+      const savedTrip = { ...t, id: t.id || uid() };
+      delete savedTrip.syncFinanza;
+      if (i >= 0) d.trips[i] = savedTrip; else d.trips.push(savedTrip);
       return d;
     });
     setEditTrip(null);
@@ -621,7 +635,7 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quick
   };
   const removeTrip = (t) => setConfirmDlg({
     msg: `Eliminare il viaggio "${t.nome}" e le sue ${expenses.filter((e) => e.tripId === t.id).length} spese?`,
-    onOk: () => { update((d) => { d.trips = d.trips.filter((x) => x.id !== t.id); d.tripExpenses = (d.tripExpenses || []).filter((e) => e.tripId !== t.id); return d; }); setOpenTrip(null); setSel(null); notify("Viaggio eliminato"); },
+    onOk: () => { update((d) => { d.trips = d.trips.filter((x) => x.id !== t.id); d.transactions = d.transactions.filter((transaction) => transaction.tripId !== t.id); return d; }); setOpenTrip(null); setSel(null); notify("Viaggio eliminato"); },
   });
 
   const countryInfo = country ? st.perPaese[country] : null;
@@ -703,7 +717,7 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quick
           {/* mappa + pannello laterale */}
           <div className="grid lg:grid-cols-[1fr_20rem] gap-4 mb-5" style={{ animation: "fadeUp .5s both", animationDelay: "40ms" }}>
             <Globe3D trips={trips} wishlist={wishlist} selectedTripId={sel} onSelectTrip={(t) => setSel(t.id)} height={typeof window !== "undefined" && window.innerWidth < 640 ? 340 : 470} />
-            <TripPanel trip={panelTrip} spesa={panelTrip ? st.speseByTrip[panelTrip.id] || 0 : 0} expenses={expenses}
+            <TripPanel trip={panelTrip} spesa={panelTrip ? st.speseByTrip[panelTrip.id] || 0 : 0} expenses={expenses} categoriesById={catById}
               onOpen={() => panelTrip && setOpenTrip(panelTrip)} onNew={() => setEditTrip({})} />
           </div>
 
@@ -771,7 +785,7 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quick
         </>
       )}
 
-      {tab === "statistiche" && <TripStats st={st} trips={trips} expenses={expenses} />}
+      {tab === "statistiche" && <TripStats st={st} trips={trips} expenses={expenses} categoriesById={catById} />}
       {tab === "wishlist" && <Wishlist {...{ data, update, notify, setConfirmDlg, wishEdit, setWishEdit, onConvert: (w) => { setEditTrip({ nome: w.nome, paese: w.paese, citta: w.citta, lat: w.lat, lon: w.lon, budget: w.costo }); setTab("mappa"); } }} />}
 
       {openTrip && <TripDetail trip={trips.find((x) => x.id === openTrip.id) || openTrip} {...{ data, update, notify, setConfirmDlg, catById }} onClose={() => setOpenTrip(null)} onEdit={() => { setEditTrip(trips.find((x) => x.id === openTrip.id)); setOpenTrip(null); }} onDelete={() => removeTrip(openTrip)} />}
@@ -781,13 +795,18 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quick
 };
 
 /* pannello laterale: dettaglio rapido del viaggio selezionato sulla mappa */
-function TripPanel({ trip, spesa, expenses, onOpen, onNew }) {
+function TripPanel({ trip, spesa, expenses, categoriesById, onOpen, onNew }) {
   const byCat = useMemo(() => {
     if (!trip) return [];
     const m = {};
-    expenses.filter((e) => e.tripId === trip.id).forEach((e) => (m[e.categoria] = (m[e.categoria] || 0) + e.importo));
-    return Object.entries(m).map(([k, v]) => ({ ...tripCat(k), value: Math.round(v) })).sort((a, b) => b.value - a.value).slice(0, 5);
-  }, [trip, expenses]);
+    expenses.filter((expense) => expense.tripId === trip.id).forEach((expense) => {
+      const category = travelExpenseCategory(expense, categoriesById);
+      const current = m[category.nome] || { ...category, value: 0 };
+      current.value += expense.importo;
+      m[category.nome] = current;
+    });
+    return Object.values(m).map((category) => ({ ...category, value: Math.round(category.value) })).sort((a, b) => b.value - a.value).slice(0, 5);
+  }, [trip, expenses, categoriesById]);
 
   if (!trip) return (
     <Card className="p-5 flex flex-col items-center justify-center text-center" hover={false}>
@@ -995,11 +1014,13 @@ function MiniMap({ lat, lon, paese, colore = "#8B9DF9", height = 170 }) {
 };
 
 /* ---- Dettaglio viaggio: hero, budget, spese, timeline, galleria ---- */
-function TripDetail({ trip, data, update, notify, setConfirmDlg, onClose, onEdit, onDelete }) {
+function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClose, onEdit, onDelete }) {
   const [tab, setTab] = useState("panoramica");
   const [expModal, setExpModal] = useState(null);
   const [lightbox, setLightbox] = useState(null);
-  const expenses = useMemo(() => (data.tripExpenses || []).filter((e) => e.tripId === trip.id).sort((a, b) => b.data.localeCompare(a.data)), [data.tripExpenses, trip.id]);
+  const expenses = useMemo(() => (data.transactions || [])
+    .filter((transaction) => transaction.tripId === trip.id)
+    .sort((a, b) => b.data.localeCompare(a.data)), [data.transactions, trip.id]);
   const totale = expenses.reduce((s, e) => s + e.importo, 0);
   const gg = dayCount(trip.partenza, trip.ritorno);
   const pct = trip.budget > 0 ? (totale / trip.budget) * 100 : 0;
@@ -1007,9 +1028,14 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, onClose, onEdit
 
   const byCat = useMemo(() => {
     const m = {};
-    expenses.forEach((e) => (m[e.categoria] = (m[e.categoria] || 0) + e.importo));
-    return Object.entries(m).map(([k, v]) => ({ name: tripCat(k).nome, value: Math.round(v), fill: tripCat(k).colore, icona: tripCat(k).icona })).sort((a, b) => b.value - a.value);
-  }, [expenses]);
+    expenses.forEach((expense) => {
+      const category = travelExpenseCategory(expense, catById);
+      const current = m[category.nome] || { name: category.nome, value: 0, fill: category.colore, icona: category.icona };
+      current.value += expense.importo;
+      m[category.nome] = current;
+    });
+    return Object.values(m).map((category) => ({ ...category, value: Math.round(category.value) })).sort((a, b) => b.value - a.value);
+  }, [expenses, catById]);
 
   /* timeline: giorni del viaggio con le spese di quel giorno */
   const timeline = useMemo(() => {
@@ -1027,35 +1053,37 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, onClose, onEdit
     const isNew = !e.id || !expenses.some((x) => x.id === e.id);
     const id = e.id || uid();
     update((d) => {
-      if (!d.tripExpenses) d.tripExpenses = [];
-      const i = d.tripExpenses.findIndex((x) => x.id === id);
-      const rec = { ...e, id, tripId: trip.id };
-      if (i >= 0) d.tripExpenses[i] = rec; else d.tripExpenses.push(rec);
-      /* sincronizzazione col modulo Finanza: crea/aggiorna la transazione collegata */
-      if (trip.syncFinanza) {
-        const catId = d.categories.find((c) => c.nome.toLowerCase() === "viaggi")?.id
-          || (() => { const nid = uid(); d.categories.push({ id: nid, nome: "Viaggi", gruppo: "Wants", icona: "✈️", colore: "#FDBA74", sottocategorie: [], ordine: Math.max(-1, ...d.categories.map((c) => c.ordine)) + 1 }); return nid; })();
-        const linked = d.transactions.find((t) => t.tripExpenseId === id);
-        const tx = { id: linked?.id || uid(), tipo: "spesa", importo: rec.importo, data: rec.data, categoria: catId, sottocategoria: tripCat(rec.categoria).nome, conto: rec.conto || d.accounts[0]?.id, metodo: rec.metodo, note: `${trip.nome}: ${rec.descrizione || tripCat(rec.categoria).nome}`, tags: ["viaggio"], tripExpenseId: id, tripId: trip.id };
-        if (linked) { const li = d.transactions.findIndex((t) => t.id === linked.id); d.transactions[li] = tx; }
-        else d.transactions.unshift(tx);
-        d.transactions.sort((a, b) => b.data.localeCompare(a.data));
-      }
+      const category = ensureTravelCategory(d);
+      const index = d.transactions.findIndex((transaction) => transaction.id === id);
+      const existing = index >= 0 ? d.transactions[index] : {};
+      const transaction = {
+        ...existing,
+        id,
+        tipo: "spesa",
+        importo: Number(e.importo),
+        data: e.data,
+        categoria: category.id,
+        sottocategoria: e.sottocategoria || "",
+        conto: e.conto,
+        metodo: e.metodo,
+        note: e.descrizione ? `${trip.nome}: ${e.descrizione}` : trip.nome,
+        ricevuta: e.ricevuta || "",
+        tags: [...new Set([...(existing.tags || []), "viaggio"])],
+        tripId: trip.id,
+      };
+      if (index >= 0) d.transactions[index] = transaction;
+      else d.transactions.push(transaction);
+      d.transactions.sort((a, b) => b.data.localeCompare(a.data));
       return d;
     });
     setExpModal(null);
-    notify(isNew ? "Spesa aggiunta" + (trip.syncFinanza ? " e registrata nel bilancio" : "") : "Spesa aggiornata");
+    notify(isNew ? "Spesa aggiunta al bilancio" : "Spesa aggiornata");
   };
 
   const delExp = (id) => setConfirmDlg({
-    msg: "Eliminare questa spesa del viaggio?" + (trip.syncFinanza ? " Verrà rimossa anche dal bilancio principale." : ""),
-    onOk: () => { update((d) => { d.tripExpenses = d.tripExpenses.filter((x) => x.id !== id); d.transactions = d.transactions.filter((t) => t.tripExpenseId !== id); return d; }); notify("Spesa eliminata"); },
+    msg: "Eliminare questa spesa del viaggio dal bilancio?",
+    onOk: () => { update((d) => { d.transactions = d.transactions.filter((transaction) => transaction.id !== id); return d; }); notify("Spesa eliminata"); },
   });
-
-  const toggleSync = () => {
-    update((d) => { const t = d.trips.find((x) => x.id === trip.id); if (t) t.syncFinanza = !t.syncFinanza; return d; });
-    notify(trip.syncFinanza ? "Spese scollegate dal bilancio" : "Le nuove spese verranno registrate nel bilancio");
-  };
 
   return createPortal(
   <div className="fixed inset-0 z-80 overflow-y-auto" style={{ animation: "fadeIn .2s both" }}>
@@ -1288,28 +1316,6 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, onClose, onEdit
                 </p>
               </Card>
             )}
-            <label
-              className="flex items-center gap-3 p-3.5 rounded-xl bg-white/4 border border-white/6 cursor-pointer"
-              onClick={toggleSync}
-            >
-              <span
-                className={`w-10 h-5.5 rounded-full transition-all relative shrink-0 ${
-                  trip.syncFinanza
-                    ? "bg-linear-to-r from-indigo-400 to-violet-400"
-                    : "bg-white/10"
-                }`}
-                style={{ height: 22 }}
-              >
-                <span
-                  className={`absolute top-0.5 w-4.5 h-4.5 rounded-full bg-white transition-all ${
-                    trip.syncFinanza ? "left-5.5" : "left-0.5"
-                  }`}
-                />
-              </span>
-              <span className="text-sm text-slate-300">
-                Registra le spese anche nel bilancio principale
-              </span>
-            </label>
           </div>
         )}
 
@@ -1328,7 +1334,7 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, onClose, onEdit
             </div>
             <div className="divide-y divide-white/5">
               {expenses.map((e, i) => {
-                const c = tripCat(e.categoria);
+                const c = travelExpenseCategory(e, catById);
                 return (
                   <div
                     key={e.id}
@@ -1349,7 +1355,7 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, onClose, onEdit
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm text-white truncate">
-                        {e.descrizione || c.nome}
+                        {e.note || c.nome}
                       </p>
                       <p className="text-xs text-slate-500 truncate">
                         {c.nome} · {fmtDate(e.data)}
@@ -1421,7 +1427,7 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, onClose, onEdit
                   {d.spese.length ? (
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {d.spese.map((e) => {
-                        const c = tripCat(e.categoria);
+                        const c = travelExpenseCategory(e, catById);
                         return (
                           <span
                             key={e.id}
@@ -1432,7 +1438,7 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, onClose, onEdit
                               color: "#e2e8f0",
                             }}
                           >
-                            {c.icona} {e.descrizione || c.nome} · {eur(e.importo)}
+                            {c.icona} {e.note || c.nome} · {eur(e.importo)}
                           </span>
                         );
                       })}
@@ -1505,6 +1511,7 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, onClose, onEdit
       exp={expModal}
       trip={trip}
       accounts={data.accounts}
+      categories={data.categories}
       onClose={() => setExpModal(null)}
       onSave={saveExp}
     />
@@ -1550,21 +1557,22 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, onClose, onEdit
 );
 };
 
-export function TripExpenseModal({ open, exp, trip, accounts, onClose, onSave, onDelete }) {
+export function TripExpenseModal({ open, exp, trip, accounts, categories, onClose, onSave, onDelete }) {
   const [f, setF] = useState(null);
+  const travelCategory = categories.find((category) => category.nome.trim().toLowerCase() === "viaggi");
+  const subcategories = travelCategory?.sottocategorie || [];
 
   useEffect(() => { 
     if (open) {
       const timer = setTimeout(() => {
         setF({ 
           id: exp?.id, 
-          data: exp?.data || (tripStatus(trip) === "futuro" ? trip.partenza : todayISO()), // Assicurati di aver importato todayISO()
-          categoria: exp?.categoria || "ristoranti", 
+          data: exp?.data || (tripStatus(trip) === "futuro" ? trip.partenza : todayISO()),
+          sottocategoria: exp?.sottocategoria || "",
           importo: exp?.importo ?? "", 
-          descrizione: exp?.descrizione || "", 
+          descrizione: exp?.note?.replace(`${trip.nome}: `, "") || "",
           metodo: exp?.metodo || metodiSpesa[0],
           conto: exp?.conto || accounts[0]?.id || "", 
-          note: exp?.note || "", 
           ricevuta: exp?.ricevuta || "" 
         }); 
       }, 0);
@@ -1625,7 +1633,7 @@ export function TripExpenseModal({ open, exp, trip, accounts, onClose, onSave, o
         <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0">
             <Label>Conto</Label>
-            <Select required={Boolean(trip.syncFinanza)} value={f.conto} onChange={(e) => set("conto", e.target.value)}>
+            <Select required value={f.conto} onChange={(e) => set("conto", e.target.value)}>
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.icona} {a.nome}</option>)}
             </Select>
           </div>
@@ -1637,14 +1645,14 @@ export function TripExpenseModal({ open, exp, trip, accounts, onClose, onSave, o
           </div>
         </div>
 
-        {/* CATEGORIA */}
+        {/* SOTTOCATEGORIA */}
         <div>
-          <Label>Categoria</Label>
-          <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-0.5">
-            {TRIP_CATS.map((c) => (
-              <button key={c.id} onClick={() => set("categoria", c.id)} className={`px-2.5 py-1 rounded-full text-xs border transition-all ${f.categoria === c.id ? "text-white bg-indigo-400/15 border-indigo-400/70" : "text-slate-400 bg-white/5 border-white/10 hover:border-white/25"}`}>{c.icona} {c.nome}</button>
-            ))}
-          </div>
+          <Label>Sottocategoria · Viaggi</Label>
+          <Select value={f.sottocategoria} onChange={(e) => set("sottocategoria", e.target.value)}>
+            <option value="">Nessuna sottocategoria</option>
+            {subcategories.map((subcategory) => <option key={subcategory} value={subcategory}>{subcategory}</option>)}
+          </Select>
+          {!travelCategory && <p className="text-[11px] text-slate-500 mt-1">La categoria Viaggi verrà creata senza sottocategorie.</p>}
         </div>
 
         {/* LINK RICEVUTA */}
@@ -1653,7 +1661,7 @@ export function TripExpenseModal({ open, exp, trip, accounts, onClose, onSave, o
           <Input placeholder="https://… (facoltativo)" value={f.ricevuta} onChange={(e) => set("ricevuta", e.target.value)} />
         </div>
 
-        {trip.syncFinanza && <p className="text-[11px] text-indigo-300/80">Questa spesa verrà registrata anche nel bilancio principale.</p>}
+        <p className="text-[11px] text-indigo-300/80">Questa spesa verrà registrata nel bilancio.</p>
       </div>
 
       {/* SEZIONE PULSANTI BLINDATA PER MOBILE */}
@@ -1713,7 +1721,6 @@ function TripModal({ open, trip, onClose, onSave }) {
           foto: [...(t.foto || [])],
           budget: t.budget ?? "", 
           valuta: t.valuta || "EUR", 
-          syncFinanza: t.syncFinanza ?? false, 
           note: t.note || "" 
         });
         setCityQ(t.citta || ""); 
@@ -1848,12 +1855,6 @@ function TripModal({ open, trip, onClose, onSave }) {
 
         <div><Label>Descrizione</Label><Input placeholder="Due righe di ricordo…" value={f.descrizione} onChange={(e) => set("descrizione", e.target.value)} /></div>
 
-        <button onClick={() => set("syncFinanza", !f.syncFinanza)} className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all ${f.syncFinanza ? "bg-indigo-400/10 border-indigo-400/40" : "bg-white/5 border-white/10"}`}>
-          <span className={`w-10 rounded-full transition-all relative shrink-0 ${f.syncFinanza ? "bg-linear-to-r from-indigo-400 to-violet-400" : "bg-white/10"}`} style={{ height: 22 }}>
-            <span className={`absolute top-0.5 w-4.5 h-4.5 rounded-full bg-white transition-all ${f.syncFinanza ? "left-5.5" : "left-0.5"}`} />
-          </span>
-          <span className="text-sm text-slate-300 text-left">Registra automaticamente le spese nel bilancio principale</span>
-        </button>
       </div>
       <div className="modal-actions flex justify-end gap-3 mt-5">
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
@@ -1864,7 +1865,7 @@ function TripModal({ open, trip, onClose, onSave }) {
 };
 
 /* ---- Statistiche viaggi ---- */
-function TripStats({ st, trips, expenses }) {
+function TripStats({ st, trips, expenses, categoriesById }) {
   const perAnno = useMemo(() => {
     const m = {};
     trips.forEach((t) => { if (!t.partenza) return; const y = t.partenza.slice(0, 4); m[y] = m[y] || { anno: y, Viaggi: 0, Spesa: 0 }; m[y].Viaggi++; });
@@ -1873,11 +1874,16 @@ function TripStats({ st, trips, expenses }) {
   }, [trips, expenses]);
   const perCat = useMemo(() => {
     const m = {};
-    expenses.forEach((e) => (m[e.categoria] = (m[e.categoria] || 0) + e.importo));
-    const arr = Object.entries(m).map(([k, v]) => ({ ...tripCat(k), value: Math.round(v) })).sort((a, b) => b.value - a.value);
+    expenses.forEach((expense) => {
+      const category = travelExpenseCategory(expense, categoriesById);
+      const current = m[category.nome] || { name: category.nome, value: 0, colore: category.colore, icona: category.icona };
+      current.value += expense.importo;
+      m[category.nome] = current;
+    });
+    const arr = Object.values(m).map((category) => ({ ...category, value: Math.round(category.value) })).sort((a, b) => b.value - a.value);
     const max = Math.max(1, ...arr.map((a) => a.value));
     return { arr, max };
-  }, [expenses]);
+  }, [expenses, categoriesById]);
   const perContinente = useMemo(() => {
     const m = {};
     trips.forEach((t) => { const r = countryRegion(t.paese) || "Altro"; m[r] = (m[r] || 0) + 1; });

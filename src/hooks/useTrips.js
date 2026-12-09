@@ -22,8 +22,8 @@ export function useTripStats(trips, expenses) {
     const top = (o) => Object.entries(o).sort((a, b) => (b[1].n ?? b[1]) - (a[1].n ?? a[1]))[0];
     const cittaCount = {};
     trips.forEach((t) => { if (t.citta) cittaCount[t.citta] = (cittaCount[t.citta] || 0) + 1; });
-    const nVoli = expenses.filter((e) => e.categoria === "volo").length;
-    const nHotel = expenses.filter((e) => e.categoria === "hotel").length;
+    const nVoli = expenses.filter((expense) => expense.sottocategoria?.trim().toLowerCase() === "volo").length;
+    const nHotel = expenses.filter((expense) => expense.sottocategoria?.trim().toLowerCase() === "hotel").length;
     return {
       speseByTrip, spesaTot, paesi: paesi.size, citta: citta.size, continenti: continenti.size,
       giorni, km, perPaese, nViaggi: trips.length,

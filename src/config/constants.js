@@ -1,4 +1,4 @@
-import { uid } from '../utils/helpers'; // Esempio di come importare uid ora che è in un altro file
+import { uid } from '../utils/helpers.js';
 
 export const STORAGE_KEY = "C.A.R.O.L.:data";
 export const BACKUP_PREFIX = "C.A.R.O.L.:backup:";
@@ -23,24 +23,6 @@ export const ACCOUNT_ICON_BY_TYPE = {
 };
 export const DEFAULT_ACCOUNTS = [];
 export const DEFAULT_CATEGORIES = [];
-export const TRIP_CATS = [
-  { id: "volo", nome: "Volo", icona: "✈️", colore: "#93C5FD" },
-  { id: "hotel", nome: "Hotel", icona: "🛏️", colore: "#A5B4FC" },
-  { id: "treno", nome: "Treno", icona: "🚆", colore: "#7DD3FC" },
-  { id: "auto", nome: "Auto", icona: "🚗", colore: "#C4B5FD" },
-  { id: "carburante", nome: "Carburante", icona: "⛽", colore: "#FDBA74" },
-  { id: "taxi", nome: "Taxi", icona: "🚕", colore: "#FDE68A" },
-  { id: "pedaggi", nome: "Pedaggi", icona: "🛣️", colore: "#FCD34D" },
-  { id: "parcheggi", nome: "Parcheggi", icona: "🅿️", colore: "#94A3B8" },
-  { id: "ristoranti", nome: "Ristoranti", icona: "🍽️", colore: "#FCA5A5" },
-  { id: "bar", nome: "Bar", icona: "☕", colore: "#F9A8D4" },
-  { id: "musei", nome: "Musei", icona: "🏛️", colore: "#67E8F9" },
-  { id: "escursioni", nome: "Escursioni", icona: "🥾", colore: "#86EFAC" },
-  { id: "shopping", nome: "Shopping", icona: "🛍️", colore: "#F0ABFC" },
-  { id: "souvenir", nome: "Souvenir", icona: "🎁", colore: "#5EEAD4" },
-  { id: "altro", nome: "Altro", icona: "•", colore: "#94A3B8" },
-];
-export const tripCat = (id) => TRIP_CATS.find((c) => c.id === id) || TRIP_CATS[TRIP_CATS.length - 1];
 export const TRIP_ICONS = ["✈️", "🏖️", "🏔️", "🏛️", "🗺️", "🎒", "🚗", "🚢", "🏝️", "🌋", "🎡", "⛩️", "🏕️", "🌍"];
 
 export function seedTransactions() {
@@ -78,7 +60,6 @@ export function freshData(withDemo) {
     credits: [],
     contacts: [],
     trips: [],
-    tripExpenses: [],
     wishlist: [],
     jobs: [],
     salaryEvents: [],

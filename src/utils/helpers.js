@@ -1,4 +1,4 @@
-import { DEFAULT_EXCHANGE_RATES, SUPPORTED_CURRENCIES } from "../config/constants";
+import { DEFAULT_EXCHANGE_RATES, SUPPORTED_CURRENCIES } from "../config/constants.js";
 
 export const eur0 = (n) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n || 0);
 export const fmtDate = (d) => new Date(d).toLocaleDateString("it-IT", { day: "2-digit", month: "short", year: "numeric" });
@@ -18,6 +18,23 @@ export const splitGroups = (v) => (v == null ? [] : String(v).split(/[|,]/).map(
 export const getCategoryGroups = (cat) => (cat ? splitGroups(cat.gruppo) : []);
 export const getCategoryGroupLabel = (cat) => { const groups = getCategoryGroups(cat); return groups.length > 1 ? groups.join(" / ") : groups[0] || "Wants"; };
 export const getTxGroup = (tx, catById) => (tx?.gruppo || (tx?.categoria ? getCategoryGroups(catById?.[tx.categoria])[0] : "") || "");
+export function ensureTravelCategory(data) {
+  let category = data.categories.find((item) => item.nome.trim().toLowerCase() === "viaggi");
+  if (!category) {
+    category = {
+      id: uid(),
+      nome: "Viaggi",
+      gruppo: data.groups?.includes("Wants") ? "Wants" : data.groups?.[0] || "Wants",
+      icona: "✈️",
+      colore: "#FDBA74",
+      sottocategorie: [],
+      ordine: Math.max(-1, ...data.categories.map((item) => item.ordine ?? -1)) + 1,
+    };
+    data.categories.push(category);
+  }
+  if (!Array.isArray(category.sottocategorie)) category.sottocategorie = [];
+  return category;
+}
 export const budgetKey = (categoryId, subcategory = "") => subcategory ? `${categoryId}::${subcategory}` : categoryId;
 export const parseBudgetKey = (key) => { const [categoryId, ...parts] = String(key).split("::"); return { categoryId, subcategory: parts.join("::") }; };
 export const annoCorr = String(new Date().getFullYear());

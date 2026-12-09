@@ -8,7 +8,6 @@ export const APP_DATA_KEYS = [
   "credits",
   "groups",
   "trips",
-  "tripExpenses",
   "wishlist",
   "jobs",
   "salaryEvents",
