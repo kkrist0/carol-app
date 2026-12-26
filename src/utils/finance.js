@@ -86,3 +86,10 @@ export function trashTrip(data, tripId, now = new Date().toISOString()) {
     t.deletedAt ||= now;
   }
 }
+
+/** Capitale ancora investito: il costo delle quote rimaste, non quanto incassato dalle vendite. */
+export function investedCost(trades) {
+  // niente Object.groupBy: manca su Node 20 e sugli iPhone non aggiornati
+  return [...new Set(trades.map((t) => t.assetId))]
+    .reduce((sum, id) => sum + positionOf(trades.filter((t) => t.assetId === id)).costo, 0);
+}

@@ -36,7 +36,7 @@ import {
 } from "./config/constants";
 
 // --- SERVIZI ---
-import { balancesAt, countsFrom, keptContaDal, netDelta, netWorthAt } from "./utils/finance";
+import { balancesAt, countsFrom, keptContaDal, netDelta, netWorthAt, purgeableIds } from "./utils/finance";
 import { repository, syncableState } from "./services/repository";
 import { equalAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts } from "./services/stateSync";
 
@@ -1265,6 +1265,10 @@ useEffect(() => {
   };
 
   const hardDelete = (id) => {
+    if (!purgeableIds(data.transactions, data.credits).has(id)) {
+      notify("È collegato a un credito aperto: resta nel cestino");
+      return;
+    }
     const doDelete = () => {
       update((d) => {
         d.transactions = d.transactions.filter((x) => x.id !== id);

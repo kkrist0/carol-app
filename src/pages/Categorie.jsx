@@ -1,5 +1,5 @@
 import { useState, useRef, useMemo } from "react";
-import { eur, getCategoryGroups, parseBudgetKey, uid } from "../utils/helpers";
+import { dropCategory, eur, getCategoryGroups, uid } from "../utils/helpers";
 import { EMOJI_SET, COLOR_SET } from "../config/constants";
 import { Card } from "../components/Card";
 import { BtnPrimary, BtnGhost } from "../components/Buttons";
@@ -89,8 +89,7 @@ export function CategoriePage({
           if (nextGroups.length) {
             cat.gruppo = nextGroups.join("|");
           } else {
-            d.categories = d.categories.filter((x) => x.id !== c.id);
-            delete d.budgets[c.id];
+            dropCategory(d, c.id);
           }
           return d;
         });
@@ -381,10 +380,7 @@ function CatForm({
         : `Eliminare la categoria "${cat.nome}"?`,
       onOk: () => {
         update((d) => {
-          d.categories = d.categories.filter((x) => x.id !== cat.id);
-          Object.keys(d.budgets || {}).forEach((key) => {
-            if (parseBudgetKey(key).categoryId === cat.id) delete d.budgets[key];
-          });
+          dropCategory(d, cat.id);
           return d;
         });
         notify("Categoria eliminata");

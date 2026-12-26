@@ -1,7 +1,7 @@
 import { PALETTE } from '../config/constants'; 
 import { useMemo, useState } from 'react';
 import { monthKey, labelMkShort, addMonthsMk } from '../utils/helpers';
-import { positionOf } from '../utils/finance';
+import { investedCost, positionOf } from '../utils/finance';
 
 export function usePortfolio(assets, trades, quotes, snapshots) {
   const [now] = useState(() => Date.now());
@@ -45,7 +45,7 @@ export function usePortfolio(assets, trades, quotes, snapshots) {
     if (tutte.length) {
       let mk = monthKey(tutte[0].data);
       const fine = monthKey(new Date());
-      let cum = 0, i = 0;
+      let i = 0;
       const holdings = {};
       while (mk <= fine && timeline.length < 180) {
         while (i < tutte.length && monthKey(tutte[i].data) <= mk) {
@@ -55,12 +55,10 @@ export function usePortfolio(assets, trades, quotes, snapshots) {
           if (t.tipo === "acquisto") {
             assetState.qta += t.quantita;
             assetState.costo += t.quantita * t.prezzo + (t.commissioni || 0);
-            cum += t.quantita * t.prezzo + (t.commissioni || 0);
           } else if (t.tipo === "vendita") {
             const medio = assetState.qta ? assetState.costo / assetState.qta : 0;
             assetState.qta -= t.quantita;
             assetState.costo -= medio * t.quantita;
-            cum -= t.quantita * t.prezzo;
           }
           i++;
         }
@@ -76,7 +74,7 @@ export function usePortfolio(assets, trades, quotes, snapshots) {
         } else if (valoreMk === 0 && aperte.length && monthKey(new Date()) === mk) {
           valoreMk = valore;
         }
-        timeline.push({ mese: mk, label: labelMkShort(mk), Investito: Math.round(cum), Valore: valoreMk != null ? Math.round(valoreMk) : null });
+        timeline.push({ mese: mk, label: labelMkShort(mk), Investito: Math.round(investedCost(tutte.slice(0, i))), Valore: valoreMk != null ? Math.round(valoreMk) : null });
         mk = addMonthsMk(mk, 1);
       }
     }

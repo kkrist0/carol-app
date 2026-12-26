@@ -40,6 +40,17 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      # ESLint e npm test non guardano il TypeScript delle funzioni
+      - name: Check and test Edge Functions
+        run: |
+          deno check --no-lock --node-modules-dir=none supabase/functions/*/index.ts
+          deno test --no-lock --node-modules-dir=none --allow-env supabase/functions/_shared/debt-reminder.test.ts
+
       - name: Validate Supabase app configuration
         run: |
           test -n "$VITE_SUPABASE_URL" || (echo "Missing VITE_SUPABASE_URL repository variable" >&2; exit 1)

@@ -118,3 +118,14 @@ export function eur(val, currency, rates) {
   }
   return `${formatted} ${currInfo.symbol}`;
 }
+
+/** Elimina una categoria insieme ai suoi budget, anche quelli delle sottocategorie. */
+export function dropCategory(data, categoryId) {
+  data.categories = data.categories.filter((category) => category.id !== categoryId);
+  for (const key of Object.keys(data.budgets || {})) {
+    if (parseBudgetKey(key).categoryId === categoryId) delete data.budgets[key];
+  }
+}
+
+/** Testo da inserire in una stringa HTML. */
+export const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

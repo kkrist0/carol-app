@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { balancesAt, cents, countsFrom, keptContaDal, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, withoutPurged } from "./finance.js";
-import { toCsv } from "./helpers.js";
+import { balancesAt, cents, countsFrom, investedCost, keptContaDal, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, withoutPurged } from "./finance.js";
+import { dropCategory, escapeHtml, toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
 test("keeps the average cost after a partial sale", () => {
@@ -85,4 +85,25 @@ test("moves the expenses of a deleted trip to the trash", () => {
 
   assert.deepEqual(data.trips, [{ id: "t2" }]);
   assert.deepEqual(data.transactions, [{ id: "a", deletedAt: "now" }, { id: "b", deletedAt: "old" }, { id: "c", tripId: "t2" }]);
+});
+
+test("keeps as invested only the cost of what is still held", () => {
+  const trades = [
+    { assetId: "a", tipo: "acquisto", data: "2026-01-01", quantita: 10, prezzo: 100 },
+    { assetId: "b", tipo: "acquisto", data: "2026-01-01", quantita: 1, prezzo: 50 },
+    { assetId: "a", tipo: "vendita", data: "2026-02-01", quantita: 10, prezzo: 200 },
+  ];
+
+  assert.equal(investedCost(trades), 50);
+});
+
+test("removes a category with the budgets of its subcategories", () => {
+  const data = { categories: [{ id: "a" }, { id: "ab" }], budgets: { a: 1, "a::x": 2, ab: 3 } };
+  dropCategory(data, "a");
+
+  assert.deepEqual(data, { categories: [{ id: "ab" }], budgets: { ab: 3 } });
+});
+
+test("escapes text before it becomes HTML", () => {
+  assert.equal(escapeHtml(`<img src=x onerror="a">&'`), "&#60;img src=x onerror=&#34;a&#34;&#62;&#38;&#39;");
 });

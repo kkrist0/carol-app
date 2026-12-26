@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { COUNTRY_PATHS, countryFlag, countryLabel, countryRegion, geocodingService, geoToXY, haversine, MAP_H, MAP_W, photoService } from "../services/geo";
-import { dayCount, daysTo, ensureTravelCategory, eur, fmtDate, todayISO, tripStatus, uid } from "../utils/helpers";
+import { dayCount, daysTo, ensureTravelCategory, escapeHtml, eur, fmtDate, todayISO, tripStatus, uid } from "../utils/helpers";
 import { useTripStats } from "../hooks/useTrips";
 import { BtnGhost, BtnPrimary } from "../components/Buttons";
 import { ContaSubito } from "../components/shared/ContaSubito";
@@ -172,7 +172,7 @@ function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, height = 
       if (haversine([a.lat, a.lon], [b.lat, b.lon]) < 60) continue; // stessa zona: nessuna rotta
       out.push({ startLat: a.lat, startLng: a.lon, endLat: b.lat, endLng: b.lon,
         col: [CONTINENT_COLORS[countryRegion(a.paese)] || "#8B9DF9", CONTINENT_COLORS[countryRegion(b.paese)] || "#5EEAD4"],
-        from: [a.lat, a.lon], to: [b.lat, b.lon], label: `${a.citta || countryLabel(a.paese)} → ${b.citta || countryLabel(b.paese)}` });
+        from: [a.lat, a.lon], to: [b.lat, b.lon], label: escapeHtml(`${a.citta || countryLabel(a.paese)} → ${b.citta || countryLabel(b.paese)}`) });
     }
     return out;
   }, [visibili]);
@@ -269,7 +269,7 @@ function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, height = 
         el.innerHTML = `
           <div class="gm ${isSel ? "gm-sel" : ""}" style="--c:${d.col}">
             <span class="gm-halo"></span>
-            <span class="gm-dot">${label}</span>
+            <span class="gm-dot">${escapeHtml(label)}</span>
           </div>`;
         const inner = el.firstElementChild;
         inner.addEventListener("mouseenter", () => setHovered(d));
