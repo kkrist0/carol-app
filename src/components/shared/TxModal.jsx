@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { getCategoryGroups, todayISO } from "../../utils/helpers";
 import { Input, Label, Select } from "../Forms";
 import Modal from "../Modal";
@@ -7,9 +7,13 @@ import { metodiEntrata, metodiSpesa } from "../../config/constants";
 import { CompanyAutocomplete } from "./CompanyAutocomplete";
 import { hasLogoDevKey } from "../../utils/logoDev";
 
-export function TxModal({ open, tx, onClose, onSave, data, onDelete }) {
+export function TxModal(props) {
+  // montato solo da aperto: i campi non si azzerano se i dati cambiano mentre si scrive
+  return props.open ? <TxForm key={props.tx?.id || "new"} {...props} /> : null;
+}
+
+function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
   const isEdit = !!tx?.id;
-  const [form, setForm] = useState(null);
 
   const getTransferNote = useCallback((contoId, contoDestId) => {
     const nomeOrigine = data.accounts.find((a) => a.id === contoId)?.nome || "";
@@ -20,45 +24,37 @@ export function TxModal({ open, tx, onClose, onSave, data, onDelete }) {
   const existingCompanies = useMemo(() => {
     return [...new Set((data?.transactions || []).map((t) => t.compagnia).filter(Boolean))];
   }, [data.transactions]);
+  const [form, setForm] = useState(() => {
+    const initialTipo = tx?.tipo || "spesa";
+    const initialConto = tx?.conto || data.accounts[0]?.id || "";
+    const initialContoDest = tx?.contoDest || data.accounts[1]?.id || "";
 
-  useEffect(() => {
-    if (open) {
-      const initialTipo = tx?.tipo || "spesa";
-      const initialConto = tx?.conto || data.accounts[0]?.id || "";
-      const initialContoDest = tx?.contoDest || data.accounts[1]?.id || "";
-      
-      let initialNote = tx?.note || "";
-      if (!tx?.id && initialTipo === "trasferimento") {
-        initialNote = getTransferNote(initialConto, initialContoDest);
-      }
-
-      let defaultMetodo = initialTipo === "entrata" ? metodiEntrata[0] : metodiSpesa[0];
-      if (initialTipo === "trasferimento") defaultMetodo = "Trasferimento";
-
-      const timer = setTimeout(() => {
-        setForm({ 
-          tipo: initialTipo, 
-          importo: tx?.importo || "", 
-          data: tx?.data || todayISO(),
-          categoria: tx?.categoria || "", 
-          gruppo: tx?.gruppo || "", 
-          sottocategoria: tx?.sottocategoria || "", 
-          compagnia: tx?.compagnia || "",
-          conto: initialConto, 
-          contoDest: initialContoDest, 
-          metodo: tx?.metodo || defaultMetodo, 
-          note: initialNote, 
-          tags: (tx?.tags || []).join(", "), 
-          id: tx?.id,
-          tripId: tx?.tripId,
-          ricevuta: tx?.ricevuta,
-        });
-      }, 0);
-      return () => clearTimeout(timer);
+    let initialNote = tx?.note || "";
+    if (!tx?.id && initialTipo === "trasferimento") {
+      initialNote = getTransferNote(initialConto, initialContoDest);
     }
-  }, [open, tx, data, getTransferNote]);
-  
-  if (!open || !form) return null;
+
+    let defaultMetodo = initialTipo === "entrata" ? metodiEntrata[0] : metodiSpesa[0];
+    if (initialTipo === "trasferimento") defaultMetodo = "Trasferimento";
+
+    return { 
+      tipo: initialTipo, 
+      importo: tx?.importo || "", 
+      data: tx?.data || todayISO(),
+      categoria: tx?.categoria || "", 
+      gruppo: tx?.gruppo || "", 
+      sottocategoria: tx?.sottocategoria || "", 
+      compagnia: tx?.compagnia || "",
+      conto: initialConto, 
+      contoDest: initialContoDest, 
+      metodo: tx?.metodo || defaultMetodo, 
+      note: initialNote, 
+      tags: (tx?.tags || []).join(", "), 
+      id: tx?.id,
+      tripId: tx?.tripId,
+      ricevuta: tx?.ricevuta,
+    };
+  });
   
   const isTr = form.tipo === "trasferimento";
   const selCat = data.categories.find((c) => c.id === form.categoria);

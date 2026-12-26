@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { diffAppStates, mergeAppStates, resolveAppStateConflicts, syncableState } from "./stateSync.js";
+import { diffAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts, syncableState } from "./stateSync.js";
 
 test("uses populated cloud state on first sync without a baseline", () => {
   const local = {
@@ -116,4 +116,25 @@ test("syncs trip-linked movements without a separate trip-expense collection", (
     transactions: [movement],
     tripExpenses: [{ id: "legacy-expense", tripId: "trip-1" }],
   }), { transactions: [movement] });
+});
+
+test("treats a null field and a missing field as the same value", () => {
+  const base = { transactions: [{ id: "one", importo: 10 }] };
+  const local = { transactions: [{ id: "one", importo: 15 }] };
+  const remote = { transactions: [{ id: "one", importo: 10, note: null }] };
+
+  const result = mergeAppStates(base, local, remote);
+
+  assert.deepEqual(result.conflicts, []);
+  assert.equal(result.state.transactions[0].importo, 15);
+});
+
+test("keeps additions, edits and deletions made while a sync was running", () => {
+  const start = { transactions: [{ id: "edit", importo: 1 }, { id: "delete" }, { id: "same" }] };
+  const current = { transactions: [{ id: "edit", importo: 2 }, { id: "same" }, { id: "added" }] };
+  const merged = { transactions: [{ id: "edit", importo: 9 }, { id: "delete" }, { id: "same" }, { id: "cloud" }] };
+
+  assert.deepEqual(rebaseEdits(start, current, merged).transactions, [
+    { id: "edit", importo: 2 }, { id: "same" }, { id: "cloud" }, { id: "added" },
+  ]);
 });

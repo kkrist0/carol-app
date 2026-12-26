@@ -23,21 +23,6 @@ function validSymbol(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9.^=_-]{1,32}$/.test(value);
 }
 
-function csvColumns(line: string) {
-  return line.split(",").map((value) => value.replace(/^"|"$/g, "").trim());
-}
-
-function parseHistoryCsv(text: string) {
-  const rows = text.trim().split(/\r?\n/).slice(1);
-  return rows.flatMap((row) => {
-    const columns = csvColumns(row);
-    const prezzo = Number(columns[4]);
-    return columns[0] && Number.isFinite(prezzo) && prezzo > 0
-      ? [{ data: columns[0], prezzo }]
-      : [];
-  });
-}
-
 async function fetchWithTimeout(url: string) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10_000);
@@ -84,7 +69,7 @@ async function yahoo(symbol: string, action: string, days: number) {
     const prezzo = closes[index];
     return prezzo == null ? [] : [{ data: new Date(timestamp * 1000).toISOString().slice(0, 10), prezzo }];
   });
-  if (action === "history") return { storico };
+  if (action === "history") return { storico, valuta: meta.currency || "EUR" };
 
   const prezzo = Number(meta.regularMarketPrice);
   if (!Number.isFinite(prezzo) || prezzo <= 0) return { error: "Yahoo Finance non ha restituito un prezzo.", tipo: "vuoto", status: 502 };
@@ -95,43 +80,6 @@ async function yahoo(symbol: string, action: string, days: number) {
     valuta: meta.currency || "EUR",
     fonte: "Yahoo Finance",
     storico,
-  };
-}
-
-async function stooq(symbol: string, action: string, days: number, currency: string) {
-  if (action === "history") {
-    const end = new Date();
-    const start = new Date(end);
-    start.setUTCDate(start.getUTCDate() - days);
-    const formatDate = (date: Date) => date.toISOString().slice(0, 10).replaceAll("-", "");
-    const url = new URL("https://stooq.com/q/d/l/");
-    url.searchParams.set("s", symbol);
-    url.searchParams.set("d1", formatDate(start));
-    url.searchParams.set("d2", formatDate(end));
-    url.searchParams.set("i", "d");
-    const response = await fetchWithTimeout(url.toString());
-    if (!response.ok) return { error: `Stooq ha risposto con stato ${response.status}.`, tipo: "rete", status: response.status };
-    return { storico: parseHistoryCsv(await response.text()) };
-  }
-
-  const url = new URL("https://stooq.com/q/l/");
-  url.searchParams.set("s", symbol);
-  url.searchParams.set("f", "sd2t2ohlcv");
-  url.searchParams.set("h", "");
-  url.searchParams.set("e", "csv");
-  const response = await fetchWithTimeout(url.toString());
-  if (!response.ok) return { error: `Stooq ha risposto con stato ${response.status}.`, tipo: "rete", status: response.status };
-  const lines = (await response.text()).trim().split(/\r?\n/);
-  if (lines.length < 2) return { error: "Stooq non ha restituito dati.", tipo: "nonTrovato", status: 404 };
-  const columns = csvColumns(lines[1]);
-  const prezzo = Number(columns[6]);
-  if (!Number.isFinite(prezzo) || prezzo <= 0) return { error: "Simbolo non quotato su Stooq.", tipo: "nonTrovato", status: 404 };
-  const apertura = Number(columns[3]);
-  return {
-    prezzo,
-    variazione: apertura > 0 ? ((prezzo - apertura) / apertura) * 100 : null,
-    valuta: currency || "EUR",
-    fonte: "Stooq",
   };
 }
 
@@ -163,7 +111,7 @@ Deno.serve(async (request) => {
   const timestamps = (requestsByUser.get(user.id) || []).filter((ts) => now - ts < 60_000);
   if (timestamps.length >= maxRequestsPerMinute) return respond({ error: "Limite richieste raggiunto. Riprova tra un minuto.", tipo: "limite" }, 429);
 
-  let input: { provider?: string; action?: string; symbol?: unknown; days?: unknown; currency?: unknown };
+  let input: { provider?: string; action?: string; symbol?: unknown; days?: unknown };
   try {
     input = await request.json();
   } catch {
@@ -172,13 +120,12 @@ Deno.serve(async (request) => {
 
   const provider = input.provider;
   const action = input.action;
-  if ((provider !== "yahoo" && provider !== "stooq") || (action !== "quote" && action !== "history")) {
+  if (provider !== "yahoo" || (action !== "quote" && action !== "history")) {
     return respond({ error: "Provider o azione non supportati." }, 400);
   }
   if (!validSymbol(input.symbol)) return respond({ error: "Simbolo non valido." }, 400);
   const days = Number.isInteger(input.days) ? Math.min(Math.max(Number(input.days), 1), 1825) : 180;
-  const currency = typeof input.currency === "string" && /^[A-Z]{3}$/.test(input.currency) ? input.currency : "EUR";
-  const cacheKey = `${provider}:${action}:${input.symbol}:${days}:${currency}`;
+  const cacheKey = `${provider}:${action}:${input.symbol}:${days}`;
   const cached = cache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     requestsByUser.set(user.id, [...timestamps, Date.now()]);
@@ -187,9 +134,7 @@ Deno.serve(async (request) => {
 
   requestsByUser.set(user.id, [...timestamps, Date.now()]);
   try {
-    const result = provider === "yahoo"
-      ? await yahoo(input.symbol, action, days)
-      : await stooq(input.symbol, action, days, currency);
+    const result = await yahoo(input.symbol, action, days);
     if (result.error) return respond(result, result.status);
     cacheResult(cacheKey, result);
     return respond(result);

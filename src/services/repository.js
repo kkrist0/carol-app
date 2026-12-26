@@ -114,9 +114,9 @@ SHEET_SCHEMA.assets = {
 };
 SHEET_SCHEMA.trades = {
   sheet: "Operazioni",
-  headers: ["ID", "AssetID", "Data", "Tipo", "Quantita", "Prezzo", "Commissioni", "Note"],
-  pack: (st) => (st.trades || []).map((t) => [t.id, t.assetId, t.data, t.tipo, t.quantita, t.prezzo, t.commissioni || 0, s(t.note)]),
-  unpack: (rows) => rows.filter((r) => s(r[0])).map((r) => ({ id: s(r[0]), assetId: s(r[1]), data: s(r[2]).slice(0, 10), tipo: s(r[3]) || "acquisto", quantita: n(r[4]), prezzo: n(r[5]), commissioni: n(r[6]), note: s(r[7]) })),
+  headers: ["ID", "AssetID", "Data", "Tipo", "Quantita", "Prezzo", "Commissioni", "Note", "LinkedTxId"],
+  pack: (st) => (st.trades || []).map((t) => [t.id, t.assetId, t.data, t.tipo, t.quantita, t.prezzo, t.commissioni || 0, s(t.note), s(t.linkedTxId)]),
+  unpack: (rows) => rows.filter((r) => s(r[0])).map((r) => ({ id: s(r[0]), assetId: s(r[1]), data: s(r[2]).slice(0, 10), tipo: s(r[3]) || "acquisto", quantita: n(r[4]), prezzo: n(r[5]), commissioni: n(r[6]), note: s(r[7]), linkedTxId: s(r[8]) })),
 };
 SHEET_SCHEMA.quotes = {
   sheet: "Quotazioni",

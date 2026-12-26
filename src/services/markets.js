@@ -76,7 +76,7 @@ class CoinGeckoProvider extends MarketDataProvider {
     return (j.prices || []).map(([ts, p]) => ({ data: new Date(ts).toISOString().slice(0, 10), prezzo: p }));
   }
 };
-/** In produzione Yahoo e Stooq vengono interrogati dal servizio condiviso. */
+/** In produzione Yahoo viene interrogato dal servizio condiviso. */
 class YahooProvider extends MarketDataProvider {
   get id() { return "yahoo"; } get nome() { return "Yahoo Finance"; }
   supporta(a) { return supabaseConfigured && a.tipo !== "Crypto"; }
@@ -87,20 +87,8 @@ class YahooProvider extends MarketDataProvider {
   async history(a, giorni = 180) {
     const sym = simboloPer(a, "y") || a.ticker;
     const result = await sharedMarketRequest({ provider: "yahoo", action: "history", symbol: sym, days: giorni });
-    return result.storico || [];
-  }
-};
-class StooqProvider extends MarketDataProvider {
-  get id() { return "stooq"; } get nome() { return "Stooq"; }
-  supporta(a) { return supabaseConfigured && !!simboloPer(a, "s"); }
-  async quote(a) {
-    const sym = simboloPer(a, "s");
-    return sharedMarketRequest({ provider: "stooq", action: "quote", symbol: sym, currency: a.valuta });
-  }
-  async history(a, giorni = 180) {
-    const sym = simboloPer(a, "s");
-    const result = await sharedMarketRequest({ provider: "stooq", action: "history", symbol: sym, days: giorni });
-    return result.storico || [];
+    // gli importi sono in euro: uno storico in altra valuta non si usa
+    return (result.valuta || "EUR") === "EUR" ? result.storico || [] : [];
   }
 };
 class MarketDataService {
@@ -121,7 +109,6 @@ class MarketDataService {
     return [
       new CoinGeckoProvider(),
       new YahooProvider(),
-      new StooqProvider(),
     ];
   }
   /** @returns {Promise<{prezzo:number,variazione:number|null,fonte:string}>} */
@@ -137,8 +124,12 @@ class MarketDataService {
       if (!this._attivo(p)) { sospesiOra++; continue; }        // salta chi ha appena rifiutato
       try {
         const val = await p.quote(asset);
-        if (val?.prezzo) { this.cache.set(key, { ts: Date.now(), val }); return val; }
+        if (val?.prezzo) {
+          if ((val.valuta || "EUR") !== "EUR") throw new MarketError("valuta", `Quotazione in ${val.valuta}: sono supportati solo titoli in EUR.`);
+          this.cache.set(key, { ts: Date.now(), val }); return val;
+        }
       } catch (e) {
+        if (e.tipo === "valuta") throw e;
         errori.push(`${p.nome}: ${e.message}`);
         if (e.tipo === "limite" || e.tipo === "chiave") this._sospendi(p.id, e.tipo);
       }

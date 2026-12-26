@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useRef, useMemo } from "react";
 import { eur, getCategoryGroups, parseBudgetKey, uid } from "../utils/helpers";
 import { EMOJI_SET, COLOR_SET } from "../config/constants";
 import { Card } from "../components/Card";
@@ -288,7 +288,12 @@ export function CategoriePage({
   );
 }
 
-export function CatModal({
+export function CatModal(props) {
+  // montato solo da aperto: i campi non si azzerano se i dati cambiano mentre si scrive
+  return props.open ? <CatForm key={props.cat?.id || "new"} {...props} /> : null;
+}
+
+function CatForm({
   open,
   cat,
   prefillName,
@@ -301,37 +306,28 @@ export function CatModal({
   onSaved,
 }) {
   const isEdit = !!cat?.id;
-  const [f, setF] = useState(null);
   const [subInput, setSubInput] = useState("");
+  const [f, setF] = useState(() => {
+    const initialGroups = getCategoryGroups(cat).length
+      ? getCategoryGroups(cat)
+      : prefillGroup
+      ? [prefillGroup]
+      : data.groups[0]
+      ? [data.groups[0]]
+      : [];
+    return {
+      nome: cat?.nome || prefillName || "",
+      gruppi: initialGroups,
+      icona: cat?.icona || "✨",
+      colore: cat?.colore || "#8B9DF9",
+      sottocategorie: [...(cat?.sottocategorie || [])],
+      budget:
+        cat?.id && data.budgets[cat.id]
+          ? String(data.budgets[cat.id])
+          : "",
+    };
+  });
 
-  useEffect(() => {
-  if (open) {
-    const timer = setTimeout(() => {
-      const initialGroups = getCategoryGroups(cat).length
-        ? getCategoryGroups(cat)
-        : prefillGroup
-        ? [prefillGroup]
-        : data.groups[0]
-        ? [data.groups[0]]
-        : [];
-      setF({
-        nome: cat?.nome || prefillName || "",
-        gruppi: initialGroups,
-        icona: cat?.icona || "✨",
-        colore: cat?.colore || "#8B9DF9",
-        sottocategorie: [...(cat?.sottocategorie || [])],
-        budget:
-          cat?.id && data.budgets[cat.id]
-            ? String(data.budgets[cat.id])
-            : "",
-      });
-      setSubInput("");
-    }, 0);
-    return () => clearTimeout(timer);
-  }
-}, [open, cat, prefillName, prefillGroup, data]);
-
-  if (!open || !f) return null;
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const addSub = () => {
     const s = subInput.trim();

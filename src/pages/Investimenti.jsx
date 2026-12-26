@@ -158,49 +158,44 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
     setSnapshotModalOpen(false);
   };
 
-  const saveTrade = (t) => {
+  // eliminata l'operazione, il suo movimento va nel cestino (recuperabile)
+  const trashLinkedTx = (d, trades) => {
+    const ids = new Set(trades.map((t) => t.linkedTxId).filter(Boolean));
+    for (const tx of d.transactions || []) {
+      if (ids.has(tx.id) && !tx.deletedAt) tx.deletedAt = new Date().toISOString();
+    }
+  };
+
+  const saveTrade = ({ conto, ...input }) => {
     update((d) => {
+      // copia: React può rieseguire la funzione, che non deve modificare l'oggetto esterno
+      const t = { ...input };
       if (!d.trades) d.trades = [];
       const i = d.trades.findIndex((x) => x.id === t.id);
       const prev = i >= 0 ? d.trades[i] : null;
       if (i >= 0) d.trades[i] = t; else d.trades.push(t);
 
-      if ((t.tipo === "acquisto" || t.tipo === "vendita") && t.conto) {
+      const linked = (d.transactions || []).find((x) => x.id === prev?.linkedTxId);
+      if (linked) t.linkedTxId = linked.id;
+      if (t.tipo === "acquisto" || t.tipo === "vendita") {
         const asset = assets.find((a) => a.id === t.assetId);
-        const catId = ensureInvestmentCategoryId(d);
-        const note = t.tipo === "acquisto"
-          ? `Acquisto ${asset?.nome || "strumento"}`
-          : `Vendita ${asset?.nome || "strumento"}`;
         const isBuy = t.tipo === "acquisto";
+        const note = `${isBuy ? "Acquisto" : "Vendita"} ${asset?.nome || "strumento"}`;
         const txAmount = isBuy
           ? (t.quantita * t.prezzo) + (t.commissioni || 0)
           : (t.quantita * t.prezzo) - (t.commissioni || 0);
-        let txId = t.linkedTxId || prev?.linkedTxId;
-        if (txId) {
-          const tx = (d.transactions || []).find((x) => x.id === txId);
-          if (tx) {
-            tx.tipo = isBuy ? "spesa" : "entrata";
-            tx.importo = txAmount;
-            tx.data = t.data;
-            tx.categoria = catId;
-            tx.conto = t.conto;
-            tx.metodo = "Investimento";
-            tx.note = note;
-            tx.tags = ["investimento"];
-          } else {
-            txId = null;
-          }
-        }
-        if (!txId) {
-          const tx = { id: uid(), tipo: isBuy ? "spesa" : "entrata", importo: txAmount, data: t.data, categoria: catId, conto: t.conto, metodo: "Investimento", note, tags: ["investimento"] };
+        if (linked) {
+          // categoria, tag e note scritte a mano restano come sono
+          Object.assign(linked, { tipo: isBuy ? "spesa" : "entrata", importo: txAmount, data: t.data, conto });
+          if (/^(Acquisto|Vendita) /.test(linked.note || "")) linked.note = note;
+        } else if (conto) {
+          const tx = { id: uid(), tipo: isBuy ? "spesa" : "entrata", importo: txAmount, data: t.data, categoria: ensureInvestmentCategoryId(d), conto, metodo: "Investimento", note, tags: ["investimento"] };
           if (!d.transactions) d.transactions = [];
           d.transactions.unshift(tx);
           t.linkedTxId = tx.id;
-        } else {
-          t.linkedTxId = txId;
         }
-      } else if (prev?.linkedTxId) {
-        d.transactions = (d.transactions || []).filter((x) => x.id !== prev.linkedTxId);
+      } else if (linked) {
+        trashLinkedTx(d, [prev]);
         delete t.linkedTxId;
       }
       if (d.transactions) d.transactions.sort((a, b) => b.data.localeCompare(a.data));
@@ -561,8 +556,8 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
           onEdit={(a) => { setAssetModal(a); setDettaglio(null); }}
           onTrade={(assetId) => setTradeModal({ assetId })}
           onPrezzo={(v) => setPrezzo(dettaglio, { prezzo: v, ts: new Date().toISOString(), fonte: "manuale" })}
-          onDelete={(a) => setConfirmDlg({ msg: `Eliminare "${a.nome}" e le sue ${a.ops.length} operazioni?`, onOk: () => { update((d) => { d.assets = d.assets.filter((x) => x.id !== a.id); d.trades = d.trades.filter((t) => t.assetId !== a.id); delete d.quotes[a.id]; return d; }); setDettaglio(null); notify("Strumento eliminato"); } })}
-          onDelTrade={(id) => update((d) => { d.trades = d.trades.filter((t) => t.id !== id); return d; })} 
+          onDelete={(a) => setConfirmDlg({ msg: `Eliminare "${a.nome}" e le sue ${a.ops.length} operazioni? I movimenti collegati andranno nel cestino.`, onOk: () => { update((d) => { trashLinkedTx(d, d.trades.filter((t) => t.assetId === a.id)); d.assets = d.assets.filter((x) => x.id !== a.id); d.trades = d.trades.filter((t) => t.assetId !== a.id); delete d.quotes[a.id]; return d; }); setDettaglio(null); notify("Strumento eliminato"); } })}
+          onDelTrade={(id) => update((d) => { trashLinkedTx(d, d.trades.filter((t) => t.id === id)); d.trades = d.trades.filter((t) => t.id !== id); return d; })} 
         />
       )}
     </div>
@@ -975,7 +970,7 @@ function AssetModal({ open, asset, onClose, onSave }) {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div><Label>Tipo</Label><Select value={f.tipo} onChange={(e) => set("tipo", e.target.value)}>{assetTypesList.map((t) => <option key={t}>{t}</option>)}</Select></div>
           <div><Label>Mercato</Label><Input value={f.mercato} onChange={(e) => set("mercato", e.target.value)} placeholder="Xetra" /></div>
-          <div><Label>Valuta</Label><Select value={f.valuta} onChange={(e) => set("valuta", e.target.value)}>{["EUR", "USD", "GBP", "CHF"].map((v) => <option key={v}>{v}</option>)}</Select></div>
+          <div><Label>Valuta</Label><Select value={f.valuta} onChange={(e) => set("valuta", e.target.value)}><option>EUR</option></Select></div>
           <div><Label>Broker</Label><Input value={f.broker} onChange={(e) => set("broker", e.target.value)} placeholder="Fineco" /></div>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -994,35 +989,28 @@ function AssetModal({ open, asset, onClose, onSave }) {
   );
 }
 
-function TradeModal({ open, trade, assets, data, onClose, onSave }) {
-  const [f, setF] = useState(null);
+function TradeModal(props) {
+  // montato solo da aperto: i campi non si azzerano se i dati cambiano mentre si scrive
+  return props.open ? <TradeForm key={props.trade?.id || "new"} {...props} /> : null;
+}
 
-  useEffect(() => {
-    if (!open) return;
+function TradeForm({ open, trade, assets, data, onClose, onSave }) {
+  const [f, setF] = useState(() => {
+    const t = trade || {};
+    const linked = data?.transactions?.find((x) => x.id === t.linkedTxId);
+    return {
+      id: t.id,
+      assetId: t.assetId || assets?.[0]?.id || "",
+      data: t.data || todayISO(),
+      tipo: t.tipo || "acquisto",
+      quantita: t.quantita ?? "",
+      prezzo: t.prezzo ?? "",
+      commissioni: t.commissioni ?? "",
+      conto: linked?.conto || data?.accounts?.[0]?.id || "",
+      note: t.note || ""
+    };
+  });
 
-    // Avvolgiamo setF in un setTimeout per evitare il render a cascata
-    const timer = setTimeout(() => {
-      const t = trade || {};
-      const accs = data?.accounts || [];
-      const assts = assets || [];
-
-      setF({
-        id: t.id,
-        assetId: t.assetId || assts[0]?.id || "",
-        data: t.data || (typeof todayISO !== "undefined" ? todayISO() : new Date().toISOString().slice(0, 10)),
-        tipo: t.tipo || "acquisto",
-        quantita: t.quantita ?? "",
-        prezzo: t.prezzo ?? "",
-        commissioni: t.commissioni ?? "",
-        conto: t.conto || accs[0]?.id || "",
-        note: t.note || ""
-      });
-    }, 0);
-
-    return () => clearTimeout(timer);
-  }, [open, trade, assets, data?.accounts]);
-
-  if (!open || !f) return null;
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   
   const isBuy = f.tipo === "acquisto";

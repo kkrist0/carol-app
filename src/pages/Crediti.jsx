@@ -285,7 +285,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
           if (!creditIds.has(current.id)) return;
           if (!Array.isArray(current.remindersSent)) current.remindersSent = [];
           if (current.remindersSent.some((entry) => entry.id === historyId)) return;
-          current.remindersSent.unshift({
+          current.remindersSent.push({
             id: historyId,
             sentAt: result.sentAt,
             provider: result.providerUsed,

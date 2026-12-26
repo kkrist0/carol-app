@@ -27,7 +27,8 @@ const MAP_KEYS = new Set(["budgets", "quotes", "settings"]);
 function stableStringify(value) {
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
   if (value && typeof value === "object") {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
+    // campo assente e campo null sono uguali: il database restituisce null per i campi mai scritti
+    return `{${Object.keys(value).filter((key) => value[key] != null).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
   }
   return JSON.stringify(value);
 }
@@ -80,8 +81,9 @@ function mergeCollection(collection, base, local, remote, conflicts) {
     if (localChanged && remoteChanged && (hasLocal !== hasRemote || !sameValue(localValue, remoteValue))) {
       conflicts.push({ collection, id: key, local: localValue, remote: remoteValue });
       if (hasLocal) mergedEntries.push([key, localValue]);
-    } else if (localChanged && hasLocal) {
-      mergedEntries.push([key, localValue]);
+    } else if (localChanged) {
+      // vale anche per le eliminazioni: senza copia locale il record non torna
+      if (hasLocal) mergedEntries.push([key, localValue]);
     } else if (hasRemote) {
       mergedEntries.push([key, remoteValue]);
     }
@@ -129,6 +131,12 @@ export function mergeAppStates(base, local, remote) {
   }
 
   return { state: merged, conflicts };
+}
+
+/** Riporta su `merged` le modifiche fatte mentre la sincronizzazione era in corso (start -> current). */
+export function rebaseEdits(start, current, merged) {
+  if (current === start) return merged;
+  return mergeAppStates(syncableState(start), syncableState(current), merged).state;
 }
 
 export function resolveAppStateConflicts(state, conflicts, choices) {

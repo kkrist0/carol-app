@@ -1,4 +1,4 @@
-import { uid } from '../utils/helpers.js';
+import { uid, todayISO } from '../utils/helpers.js';
 
 export const STORAGE_KEY = "C.A.R.O.L.:data";
 export const BACKUP_PREFIX = "C.A.R.O.L.:backup:";
@@ -31,7 +31,7 @@ export function seedTransactions() {
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   for (let m = 4; m >= 0; m--) {
     const base = new Date(now.getFullYear(), now.getMonth() - m, 1);
-    const ym = (day) => new Date(base.getFullYear(), base.getMonth(), day).toISOString().slice(0, 10);
+    const ym = (day) => todayISO(new Date(base.getFullYear(), base.getMonth(), day));
     txs.push({ id: uid(), tipo: "entrata", importo: 1850, data: ym(27), categoria: "stipendio", conto: "cc", metodo: "Bonifico", note: "Stipendio mensile", tags: ["ricorrente"] });
     txs.push({ id: uid(), tipo: "spesa", importo: 620, data: ym(3), categoria: "affitto", conto: "cc", metodo: "Bonifico", note: "Affitto", tags: ["ricorrente"] });
     txs.push({ id: uid(), tipo: "spesa", importo: 55 + Math.round(Math.random() * 40), data: ym(8), categoria: "bollette", conto: "cc", metodo: "Addebito", note: "Luce e gas", tags: [] });

@@ -98,7 +98,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
     if (ciSonoAggiornamenti) {
       update((d) => {
         if (!d.quotes) d.quotes = {};
-        const oggi = new Date().toISOString().slice(0, 10);
+        const oggi = todayISO();
         
         for (const [id, qData] of Object.entries(nuoviDati)) {
           d.quotes[id] = { ...(d.quotes[id] || {}), ...qData };

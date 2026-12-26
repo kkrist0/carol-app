@@ -1,8 +1,10 @@
 import { DEFAULT_EXCHANGE_RATES, SUPPORTED_CURRENCIES } from "../config/constants.js";
 
 export const eur0 = (n) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n || 0);
-export const fmtDate = (d) => new Date(d).toLocaleDateString("it-IT", { day: "2-digit", month: "short", year: "numeric" });
-export const monthKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`; };
+// "AAAA-MM-GG" è una data locale: new Date() la leggerebbe come mezzanotte UTC
+const toDate = (d) => (typeof d === "string" && d.length === 10 ? new Date(`${d}T00:00`) : new Date(d));
+export const fmtDate = (d) => toDate(d).toLocaleDateString("it-IT", { day: "2-digit", month: "short", year: "numeric" });
+export const monthKey = (d) => { const x = toDate(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`; };
 export const mkOf = (y, m) => `${y}-${String(m + 1).padStart(2, "0")}`;
 export const parseMk = (mk) => ({ y: +mk.slice(0, 4), m: +mk.slice(5, 7) - 1 });
 export const addMonthsMk = (mk, n) => { const { y, m } = parseMk(mk); const d = new Date(y, m + n, 1); return mkOf(d.getFullYear(), d.getMonth()); };
@@ -11,7 +13,7 @@ export const labelMk = (mk) => { const { y, m } = parseMk(mk); const s = new Dat
 export const labelMkShort = (mk) => { const { y, m } = parseMk(mk); return new Date(y, m, 1).toLocaleDateString("it-IT", { month: "short", year: "2-digit" }); };
 export const labelMkShortEn = (mk) => { const { y, m } = parseMk(mk); const s = new Date(y, m, 1).toLocaleDateString("en-US", { month: "short", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-export const todayISO = () => new Date().toISOString().slice(0, 10);
+export const todayISO = (d = new Date()) => `${monthKey(d)}-${String(d.getDate()).padStart(2, "0")}`;
 export const n = (v) => { const x = Number(String(v ?? "").replace(/\s/g, "").replace(",", ".")); return Number.isFinite(x) ? x : 0; };
 export const s = (v) => (v == null ? "" : String(v));
 export const splitGroups = (v) => (v == null ? [] : String(v).split(/[|,]/).map((g) => g.trim()).filter(Boolean));
@@ -34,6 +36,29 @@ export function ensureTravelCategory(data) {
   }
   if (!Array.isArray(category.sottocategorie)) category.sottocategorie = [];
   return category;
+}
+/** Spese di viaggio dei vecchi backup: restano senza conto, perché allora non toccavano i saldi. */
+export function convertTripExpenses(data) {
+  const expenses = data.tripExpenses || [];
+  delete data.tripExpenses;
+  const linked = new Map(data.transactions.filter((t) => t.tripExpenseId).map((t) => [t.tripExpenseId, t]));
+  for (const expense of expenses) {
+    const trip = (data.trips || []).find((item) => item.id === expense.tripId);
+    const movement = linked.get(expense.id);
+    if (movement) {
+      if (expense.ricevuta && !movement.ricevuta) movement.ricevuta = expense.ricevuta;
+    } else if (trip && !data.transactions.some((t) => t.id === expense.id)) {
+      const name = String(expense.categoria || "altro");
+      const sub = name.charAt(0).toUpperCase() + name.slice(1);
+      data.transactions.push({
+        id: expense.id, tipo: "spesa", importo: expense.importo, data: expense.data,
+        categoria: ensureTravelCategory(data).id, sottocategoria: sub, conto: "",
+        metodo: expense.metodo, note: `${trip.nome}: ${expense.descrizione || sub}`,
+        ricevuta: expense.ricevuta || "", tags: ["viaggio"], tripId: trip.id,
+      });
+    }
+  }
+  return data;
 }
 export const budgetKey = (categoryId, subcategory = "") => subcategory ? `${categoryId}::${subcategory}` : categoryId;
 export const parseBudgetKey = (key) => { const [categoryId, ...parts] = String(key).split("::"); return { categoryId, subcategory: parts.join("::") }; };

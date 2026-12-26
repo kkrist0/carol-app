@@ -32,9 +32,9 @@ VITE_LOGODEV_TOKEN=<optional-publishable-key>
 
 Per il deploy GitHub Pages aggiungi i valori come **Actions repository variables** con i nomi `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`; aggiungi anche `VITE_LOGODEV_TOKEN` per abilitare i loghi per tutti gli utenti. Il workflow interrompe il deploy se mancano le prime due. La chiave Logo.dev è una publishable key, quindi è intenzionalmente visibile nel client; non inserirvi credenziali private. Non inserire mai `service_role` in variabili `VITE_*`, nel repository o nel bundle frontend.
 
-## 4. Quotazioni condivise Yahoo e Stooq
+## 4. Quotazioni condivise Yahoo
 
-Yahoo e Stooq non richiedono una chiave API nell'app; la vecchia impostazione era un URL ponte CORS per utente. Il nuovo endpoint Supabase `market-data` interroga upstream fissi, richiede una sessione valida, accetta solo provider/azioni consentiti e valida i simboli. Non è un proxy URL arbitrario e non richiede chiavi Yahoo/Stooq.
+Yahoo non richiede una chiave API nell'app; la vecchia impostazione era un URL ponte CORS per utente. Il nuovo endpoint Supabase `market-data` interroga upstream fissi, richiede una sessione valida, accetta solo provider/azioni consentiti e valida i simboli. Non è un proxy URL arbitrario e non richiede chiavi Yahoo. Sono supportate solo quotazioni in EUR.
 
 Con Supabase CLI installata:
 
@@ -46,7 +46,7 @@ supabase functions deploy market-data
 
 Il runtime delle Edge Functions fornisce `SUPABASE_URL` e `SUPABASE_ANON_KEY`. La funzione verifica nuovamente il JWT dell'utente; non usa `service_role`. Le risposte sono cacheate in memoria per un minuto per istanza e ogni account ha un limite di 120 richieste al minuto per istanza. Questi limiti sono best-effort, non un rate limiter distribuito.
 
-I provider possono limitare o cambiare i propri endpoint e le quotazioni non sono garantite real-time. Verifica e rispetta i termini d'uso e di redistribuzione di Yahoo Finance e Stooq prima di esporre pubblicamente il servizio.
+I provider possono limitare o cambiare i propri endpoint e le quotazioni non sono garantite real-time. Verifica e rispetta i termini d'uso e di redistribuzione di Yahoo Finance prima di esporre pubblicamente il servizio.
 
 ## 5. Loghi aziendali condivisi
 

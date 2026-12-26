@@ -649,7 +649,7 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quick
   };
 
   // Controlliamo se c'è un viaggio in corso proprio oggi
-  const oggi = new Date().toISOString().slice(0, 10);
+  const oggi = todayISO();
   const isTripActive = trips.some((t) => t.partenza <= oggi && (!t.ritorno || t.ritorno >= oggi));
 
   // Prepariamo lo stile e il testo in base ai 3 scenari
@@ -1557,31 +1557,27 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
 );
 };
 
-export function TripExpenseModal({ open, exp, trip, accounts, categories, onClose, onSave, onDelete }) {
-  const [f, setF] = useState(null);
+export function TripExpenseModal(props) {
+  // montato solo da aperto: i campi non si azzerano se i dati cambiano mentre si scrive
+  return props.open ? <TripExpenseForm key={props.exp?.id || "new"} {...props} /> : null;
+}
+
+function TripExpenseForm({ open, exp, trip, accounts, categories, onClose, onSave, onDelete }) {
   const travelCategory = categories.find((category) => category.nome.trim().toLowerCase() === "viaggi");
   const subcategories = travelCategory?.sottocategorie || [];
+  const [f, setF] = useState(() => {
+    return { 
+      id: exp?.id, 
+      data: exp?.data || (tripStatus(trip) === "futuro" ? trip.partenza : todayISO()),
+      sottocategoria: exp?.sottocategoria || "",
+      importo: exp?.importo ?? "", 
+      descrizione: exp?.note?.replace(`${trip.nome}: `, "") || "",
+      metodo: exp?.metodo || metodiSpesa[0],
+      conto: exp?.conto || accounts[0]?.id || "", 
+      ricevuta: exp?.ricevuta || "" 
+    };
+  });
 
-  useEffect(() => { 
-    if (open) {
-      const timer = setTimeout(() => {
-        setF({ 
-          id: exp?.id, 
-          data: exp?.data || (tripStatus(trip) === "futuro" ? trip.partenza : todayISO()),
-          sottocategoria: exp?.sottocategoria || "",
-          importo: exp?.importo ?? "", 
-          descrizione: exp?.note?.replace(`${trip.nome}: `, "") || "",
-          metodo: exp?.metodo || metodiSpesa[0],
-          conto: exp?.conto || accounts[0]?.id || "", 
-          ricevuta: exp?.ricevuta || "" 
-        }); 
-      }, 0);
-      
-      return () => clearTimeout(timer);
-    }
-  }, [open, exp, trip, accounts]);
-
-  if (!open || !f) return null;
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
 
   let metodiAttuali = [...metodiSpesa];

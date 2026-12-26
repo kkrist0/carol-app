@@ -12,6 +12,7 @@ import {
 import {
   eur,
   todayISO,
+  convertTripExpenses,
   monthKey,
   addMonthsMk,
   endOfMonthIso,
@@ -36,7 +37,7 @@ import {
 
 // --- SERVIZI ---
 import { repository, syncableState, uniscePreservando } from "./services/repository";
-import { equalAppStates, mergeAppStates, resolveAppStateConflicts } from "./services/stateSync";
+import { equalAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts } from "./services/stateSync";
 
 // --- COMPONENTI UI COMUNI ---
 import { Logo } from "./components/Logo";
@@ -342,7 +343,15 @@ export default function App() {
           setAccountState({ status: "ready", userId, legacyData: null });
         }
       })
-      .catch((error) => {
+      .catch(async (error) => {
+        // senza rete si apre la copia locale, ma solo con una base: senza, al ritorno vincerebbe il cloud
+        const offline = error.retriable !== false
+          && await repository.loadSyncBase()
+          && await repository.loadLocal().catch(() => null);
+        if (active && offline) {
+          setAccountState({ status: "ready", userId, legacyData: null });
+          return;
+        }
         if (active) setAccountState({
           status: "error",
           userId,
@@ -608,6 +617,13 @@ useEffect(() => {
   setGlobalCurrency(selectedCurrency, rates);
 }, [data?.settings?.currency, rates]);
 
+  // ultimo stato, per le funzioni asincrone che hanno atteso la rete
+  const dataRef = useRef(null);
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
+  const needsPull = useRef(false);
+
   /* ---------- Caricamento: locale subito, poi sincronizzazione remota ---------- */
   useEffect(() => {
     (async () => {
@@ -643,33 +659,39 @@ useEffect(() => {
         try {
           const remote = await repository.pull();
           if (remote) {
+            const saved = isAuthenticated && hasLocalData ? await repository.loadSyncBase() : null;
+            const current = dataRef.current || d;
             let mergedState;
+            let conflicts = [];
             if (isAuthenticated) {
-              const base = await repository.loadSyncBase();
+              const base = saved?.state || null;
               const result = mergeAppStates(
-                base?.state || null,
-                hasLocalData ? syncableState(d) : {},
+                base,
+                hasLocalData ? syncableState(base ? current : d) : {},
                 remote,
               );
-              mergedState = result.state;
+              mergedState = rebaseEdits(d, current, result.state);
+              conflicts = result.conflicts;
               repository.setRemoteBaseline(remote, repository.remoteRevision);
-              if (result.conflicts.length) {
-                setSyncConflicts({
-                  state: mergedState,
-                  conflicts: result.conflicts,
-                  remoteState: remote,
-                  revision: repository.remoteRevision,
-                });
-              } else {
-                await repository.saveSyncBase(remote);
-                if (!equalAppStates(mergedState, remote)) needsInitialPush.current = true;
-              }
             } else {
-              mergedState = uniscePreservando(d, remote);
+              mergedState = rebaseEdits(d, current, uniscePreservando(d, remote));
             }
-            const merged = normalize({ ...d, ...mergedState });
+            const merged = normalize({ ...current, ...mergedState });
+            if (conflicts.length) {
+              setSyncConflicts({
+                state: mergedState,
+                conflicts,
+                remoteState: remote,
+                revision: repository.remoteRevision,
+              });
+            } else if (isAuthenticated
+              ? !equalAppStates(syncableState(mergedState), remote)
+              : !equalAppStates(syncableState(current), syncableState(d))) {
+              needsInitialPush.current = true;
+            }
             setData(merged);
             await repository.saveLocal(merged);
+            if (isAuthenticated && !conflicts.length) await repository.saveSyncBase(remote);
             setSyncState("ok");
             setSyncError(null);
           } else {
@@ -692,6 +714,12 @@ useEffect(() => {
             hint: e.hint || "",
             retriable: e.retriable !== false,
           });
+          if (isAuthenticated) {
+            // gli invii successivi partono dall'ultima base: se il cloud è avanti, danno conflitto
+            const saved = await repository.loadSyncBase();
+            if (saved) repository.setRemoteBaseline(saved.state, saved.revision);
+            needsPull.current = e.retriable !== false;
+          }
         } finally {
           skipPush.current = true;
         }
@@ -729,14 +757,18 @@ useEffect(() => {
         return true;
       } catch (e) {
         if (isAuthenticated && e.code === "SYNC_CONFLICT" && e.remoteState) {
-          const base = await repository.loadSyncBase();
+          // la base di questa scheda: quella salvata nel browser è condivisa e può essere più nuova
+          const baseState = repository.lastRemoteData ?? (await repository.loadSyncBase())?.state;
+          const current = dataRef.current || state;
           const merge = mergeAppStates(
-            base?.state ?? repository.lastRemoteData,
-            syncableState(state),
+            baseState,
+            syncableState(baseState ? current : state),
             e.remoteState,
           );
-          const merged = normalize({ ...state, ...merge.state });
+          const mergedState = rebaseEdits(state, current, merge.state);
+          const merged = normalize({ ...current, ...mergedState });
           repository.setRemoteBaseline(e.remoteState, e.revision);
+          if (!merge.conflicts.length) needsInitialPush.current = true;
           setData(merged);
           await repository.saveLocal(merged);
           setSyncState(merge.conflicts.length ? "error" : "ok");
@@ -748,13 +780,11 @@ useEffect(() => {
           setPendingPush(false);
           if (merge.conflicts.length) {
             setSyncConflicts({
-              state: merge.state,
+              state: mergedState,
               conflicts: merge.conflicts,
               remoteState: e.remoteState,
               revision: e.revision,
             });
-          } else {
-            needsInitialPush.current = true;
           }
           return false;
         }
@@ -811,27 +841,36 @@ useEffect(() => {
     }
     setSyncState("pulling");
     try {
+      const start = dataRef.current;
+      const known = repository.lastRemoteData;
       const remote = await repository.pull();
+      needsPull.current = false;
       if (!remote) {
         notify(isAuthenticated ? "Account vuoto: nessun dato remoto" : "Il foglio è vuoto: invia prima i tuoi dati");
         setSyncState("ok");
         return;
       }
+      const saved = isAuthenticated ? await repository.loadSyncBase() : null;
+      const current = dataRef.current;
       let mergedState;
       let conflicts = [];
       if (isAuthenticated) {
-        const base = await repository.loadSyncBase();
-        const result = mergeAppStates(base?.state || null, syncableState(data), remote);
-        mergedState = result.state;
+        const base = known || saved?.state || null;
+        const result = mergeAppStates(base, syncableState(base ? current : start), remote);
+        mergedState = rebaseEdits(start, current, result.state);
         conflicts = result.conflicts;
         repository.setRemoteBaseline(remote, repository.remoteRevision);
       } else {
-        mergedState = uniscePreservando(data, remote);
+        mergedState = rebaseEdits(start, current, uniscePreservando(start, remote));
       }
-      const merged = normalize({ ...data, ...mergedState });
+      const merged = normalize({ ...current, ...mergedState });
+      const differs = isAuthenticated
+        ? !conflicts.length && !equalAppStates(syncableState(merged), remote)
+        : !equalAppStates(syncableState(current), syncableState(start));
+      if (differs) needsInitialPush.current = true;
+      skipPush.current = true;
       setData(merged);
       await repository.saveLocal(merged);
-      skipPush.current = true;
       if (conflicts.length) {
         setSyncConflicts({
           state: mergedState,
@@ -848,10 +887,7 @@ useEffect(() => {
       } else {
         setSyncState("ok");
         setSyncError(null);
-        if (isAuthenticated) {
-          if (!equalAppStates(syncableState(merged), remote)) needsInitialPush.current = true;
-          else await repository.saveSyncBase(remote);
-        }
+        if (isAuthenticated && !differs) await repository.saveSyncBase(remote);
       }
       setPendingPush(false);
       notify(isAuthenticated ? "Dati aggiornati dall’account" : "Dati aggiornati dal foglio");
@@ -864,9 +900,28 @@ useEffect(() => {
       });
       notify(isAuthenticated ? "Lettura account non riuscita" : "Lettura dal foglio non riuscita");
     }
-  }, [data, notify, normalize, isAuthenticated, setSyncError]);
+  }, [notify, normalize, isAuthenticated, setSyncError]);
 
   /* ---------- Autosave + backup rotativi ---------- */
+  const saveCount = useRef(null);
+  const writeBackup = useCallback(async (snapshot) => {
+    let slot = 0;
+    let oldest = null;
+    for (let i = 0; i < 5; i++) {
+      let ts = "";
+      try {
+        ts = JSON.parse((await storage.get(BACKUP_PREFIX + i)).value).ts || "";
+      } catch {
+        // posto libero o illeggibile: si riusa
+      }
+      if (oldest === null || ts < oldest) {
+        oldest = ts;
+        slot = i;
+      }
+    }
+    await storage.set(BACKUP_PREFIX + slot, JSON.stringify({ ts: new Date().toISOString(), data: snapshot }));
+  }, []);
+
   useEffect(() => {
     if (!data) return;
     if (skipSave.current) {
@@ -877,26 +932,22 @@ useEffect(() => {
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       try {
+        // il contatore vive in un ref: non torna mai nello stato
+        saveCount.current = (saveCount.current ?? data.saveCount ?? 0) + 1;
         const next = {
           ...data,
-          saveCount: (data.saveCount || 0) + 1,
+          saveCount: saveCount.current,
           savedAt: new Date().toISOString(),
         };
         await storage?.set(STORAGE_KEY, JSON.stringify(next));
-        if (next.saveCount % 8 === 0) {
-          const slot = Math.floor(next.saveCount / 8) % 5;
-          await storage?.set(
-            BACKUP_PREFIX + slot,
-            JSON.stringify({ ts: new Date().toISOString(), data: next })
-          );
-        }
+        if (next.saveCount % 8 === 0) await writeBackup(next);
         setSaveState("saved");
       } catch {
         setSaveState("error");
       }
     }, 600);
     return () => clearTimeout(saveTimer.current);
-  }, [data]);
+  }, [data, writeBackup]);
 
   /* ---------- Auto-push su Google Sheets ---------- */
   useEffect(() => {
@@ -920,11 +971,13 @@ useEffect(() => {
   /* ---------- Ritorno online ---------- */
   useEffect(() => {
     const onOnline = () => {
-      if (pendingPush && !syncConflicts && repository.hasRemote) pushNow(data, true);
+      if (syncConflicts || !repository.hasRemote) return;
+      if (needsPull.current) pullNow();
+      else if (pendingPush) pushNow(data, true);
     };
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
-  }, [pendingPush, data, pushNow, syncConflicts]);
+  }, [pendingPush, data, pushNow, pullNow, syncConflicts]);
 
   const update = (fn) =>
     setData((d) => {
@@ -1136,7 +1189,7 @@ useEffect(() => {
   /* ---------- Modalità Viaggio Rapida ---------- */
   const currentTrip = useMemo(() => {
     if (!data?.settings?.travelMode || !data?.trips) return null;
-    const oggi = new Date().toISOString().slice(0, 10);
+    const oggi = todayISO();
     return data.trips.find(
       (t) => t.partenza <= oggi && (!t.ritorno || t.ritorno >= oggi)
     );
@@ -1342,17 +1395,19 @@ useEffect(() => {
 
   const manualBackup = async () => {
     try {
-      const slot = ((data.saveCount || 0) + 1) % 5;
-      await storage?.set(
-        BACKUP_PREFIX + slot,
-        JSON.stringify({ ts: new Date().toISOString(), data })
-      );
+      await writeBackup(data);
       notify("Backup creato");
       loadBackups();
+      return true;
     } catch {
       notify("Errore durante il backup");
+      return false;
     }
   };
+
+  /* ---------- Backup vecchi: completa i campi e converte le spese di viaggio ---------- */
+  const fromBackup = (raw) =>
+    normalize(convertTripExpenses({ ...freshData(false), ...raw, version: DATA_VERSION }));
 
   const restoreBackup = (slot) =>
     setConfirmDlg({
@@ -1361,7 +1416,7 @@ useEffect(() => {
         try {
           const r = await storage?.get(BACKUP_PREFIX + slot);
           const b = JSON.parse(r.value);
-          setData(b.data);
+          setData(fromBackup(b.data));
           notify("Backup ripristinato");
         } catch {
           notify("Impossibile leggere il backup");
@@ -1486,8 +1541,8 @@ useEffect(() => {
         setConfirmDlg({
           msg: `Importare ${parsed.transactions.length} movimenti? I dati attuali verranno sostituiti (viene creato un backup automatico prima).`,
           onOk: async () => {
-            await manualBackup();
-            setData({ ...freshData(false), ...parsed, version: DATA_VERSION });
+            if (!(await manualBackup())) return;
+            setData(fromBackup(parsed));
             notify("Dati importati");
           },
         });
