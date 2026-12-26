@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { previousClose } from "../_shared/previous-close.js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -73,7 +74,9 @@ async function yahoo(symbol: string, action: string, days: number) {
 
   const prezzo = Number(meta.regularMarketPrice);
   if (!Number.isFinite(prezzo) || prezzo <= 0) return { error: "Yahoo Finance non ha restituito un prezzo.", tipo: "vuoto", status: 502 };
-  const precedente = Number(meta.chartPreviousClose || meta.previousClose);
+  // chartPreviousClose è la chiusura di inizio periodo (mesi fa), non quella di ieri
+  const giorno = new Date((meta.regularMarketTime || Date.now() / 1000) * 1000).toISOString().slice(0, 10);
+  const precedente = Number(previousClose(storico, giorno));
   return {
     prezzo,
     variazione: precedente > 0 ? ((prezzo - precedente) / precedente) * 100 : null,

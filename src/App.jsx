@@ -36,7 +36,7 @@ import {
 } from "./config/constants";
 
 // --- SERVIZI ---
-import { repository, syncableState, uniscePreservando } from "./services/repository";
+import { repository, syncableState } from "./services/repository";
 import { equalAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts } from "./services/stateSync";
 
 // --- COMPONENTI UI COMUNI ---
@@ -528,7 +528,6 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
   const skipPush = useRef(true);
 
   const nowMk = monthKey(new Date());
-  const isAuthenticated = Boolean(user?.id);
   const [selMonth, setSelMonth] = useState(nowMk);
   const isCurrentMonth = selMonth === nowMk;
 
@@ -630,22 +629,17 @@ useEffect(() => {
       let cfg = DEFAULT_SYNC_CFG;
       try {
         const r = await storage?.get(SYNC_CFG_KEY);
-        if (r?.value) {
-          const savedCfg = { ...DEFAULT_SYNC_CFG, ...JSON.parse(r.value) };
-          cfg = savedCfg.provider === "supabase"
-            ? { ...DEFAULT_SYNC_CFG, lastSync: savedCfg.lastSync }
-            : savedCfg;
-        }
+        if (r?.value) cfg = { lastSync: JSON.parse(r.value).lastSync || null };
       } catch {
         //ignore the exceptions
       }
       setSyncCfg(cfg);
-      repository.setRemote(cfg);
+      repository.resetRemote();
 
       let d = await repository.loadLocal();
       const hasLocalData = Boolean(d);
       if (!d) {
-        d = freshData(!isAuthenticated);
+        d = freshData();
         await repository.saveLocal(d);
       }
       d = normalize(d);
@@ -659,23 +653,16 @@ useEffect(() => {
         try {
           const remote = await repository.pull();
           if (remote) {
-            const saved = isAuthenticated && hasLocalData ? await repository.loadSyncBase() : null;
+            const saved = hasLocalData ? await repository.loadSyncBase() : null;
             const current = dataRef.current || d;
-            let mergedState;
-            let conflicts = [];
-            if (isAuthenticated) {
-              const base = saved?.state || null;
-              const result = mergeAppStates(
-                base,
-                hasLocalData ? syncableState(base ? current : d) : {},
-                remote,
-              );
-              mergedState = rebaseEdits(d, current, result.state);
-              conflicts = result.conflicts;
-              repository.setRemoteBaseline(remote, repository.remoteRevision);
-            } else {
-              mergedState = rebaseEdits(d, current, uniscePreservando(d, remote));
-            }
+            const base = saved?.state || null;
+            const { state, conflicts } = mergeAppStates(
+              base,
+              hasLocalData ? syncableState(base ? current : d) : {},
+              remote,
+            );
+            const mergedState = rebaseEdits(d, current, state);
+            repository.setRemoteBaseline(remote, repository.remoteRevision);
             const merged = normalize({ ...current, ...mergedState });
             if (conflicts.length) {
               setSyncConflicts({
@@ -684,14 +671,12 @@ useEffect(() => {
                 remoteState: remote,
                 revision: repository.remoteRevision,
               });
-            } else if (isAuthenticated
-              ? !equalAppStates(syncableState(mergedState), remote)
-              : !equalAppStates(syncableState(current), syncableState(d))) {
+            } else if (!equalAppStates(syncableState(mergedState), remote)) {
               needsInitialPush.current = true;
             }
             setData(merged);
             await repository.saveLocal(merged);
-            if (isAuthenticated && !conflicts.length) await repository.saveSyncBase(remote);
+            if (!conflicts.length) await repository.saveSyncBase(remote);
             setSyncState("ok");
             setSyncError(null);
           } else {
@@ -705,7 +690,7 @@ useEffect(() => {
             } catch {
               //ignore the exceptions
             }
-            notify(isAuthenticated ? "Account inizializzato" : "Foglio inizializzato con i tuoi dati");
+            notify("Account inizializzato");
           }
         } catch (e) {
           setSyncState("error");
@@ -714,29 +699,16 @@ useEffect(() => {
             hint: e.hint || "",
             retriable: e.retriable !== false,
           });
-          if (isAuthenticated) {
-            // gli invii successivi partono dall'ultima base: se il cloud è avanti, danno conflitto
-            const saved = await repository.loadSyncBase();
-            if (saved) repository.setRemoteBaseline(saved.state, saved.revision);
-            needsPull.current = e.retriable !== false;
-          }
+          // gli invii successivi partono dall'ultima base: se il cloud è avanti, danno conflitto
+          const saved = await repository.loadSyncBase();
+          if (saved) repository.setRemoteBaseline(saved.state, saved.revision);
+          needsPull.current = e.retriable !== false;
         } finally {
           skipPush.current = true;
         }
       }
     })();
-  }, [normalize, notify, isAuthenticated]);
-
-  /* ---------- Config sync ---------- */
-  const saveSyncCfg = useCallback(async (cfg) => {
-    setSyncCfg(cfg);
-    repository.setRemote(cfg);
-    try {
-      await storage?.set(SYNC_CFG_KEY, JSON.stringify(cfg));
-    } catch {
-      //ignore the exceptions
-    }
-  }, []);
+  }, [normalize, notify]);
 
   /* ---------- Push / Pull manuali ---------- */
   const pushNow = useCallback(
@@ -753,10 +725,10 @@ useEffect(() => {
           storage?.set(SYNC_CFG_KEY, JSON.stringify(next)).catch(() => {});
           return next;
         });
-        if (!silent) notify(isAuthenticated ? "Account aggiornato" : "Foglio aggiornato");
+        if (!silent) notify("Account aggiornato");
         return true;
       } catch (e) {
-        if (isAuthenticated && e.code === "SYNC_CONFLICT" && e.remoteState) {
+        if (e.code === "SYNC_CONFLICT" && e.remoteState) {
           // la base di questa scheda: quella salvata nel browser è condivisa e può essere più nuova
           const baseState = repository.lastRemoteData ?? (await repository.loadSyncBase())?.state;
           const current = dataRef.current || state;
@@ -799,7 +771,7 @@ useEffect(() => {
         return false;
       }
     },
-    [notify, isAuthenticated, normalize, setSyncError]
+    [notify, normalize, setSyncError]
   );
 
   useEffect(() => {
@@ -835,10 +807,7 @@ useEffect(() => {
   }, [data, pushNow, user?.id]);
 
   const pullNow = useCallback(async () => {
-    if (!repository.hasRemote) {
-      notify("Configura prima il collegamento in Impostazioni");
-      return;
-    }
+    if (!repository.hasRemote) return;
     setSyncState("pulling");
     try {
       const start = dataRef.current;
@@ -846,27 +815,18 @@ useEffect(() => {
       const remote = await repository.pull();
       needsPull.current = false;
       if (!remote) {
-        notify(isAuthenticated ? "Account vuoto: nessun dato remoto" : "Il foglio è vuoto: invia prima i tuoi dati");
+        notify("Account vuoto: nessun dato remoto");
         setSyncState("ok");
         return;
       }
-      const saved = isAuthenticated ? await repository.loadSyncBase() : null;
+      const saved = await repository.loadSyncBase();
       const current = dataRef.current;
-      let mergedState;
-      let conflicts = [];
-      if (isAuthenticated) {
-        const base = known || saved?.state || null;
-        const result = mergeAppStates(base, syncableState(base ? current : start), remote);
-        mergedState = rebaseEdits(start, current, result.state);
-        conflicts = result.conflicts;
-        repository.setRemoteBaseline(remote, repository.remoteRevision);
-      } else {
-        mergedState = rebaseEdits(start, current, uniscePreservando(start, remote));
-      }
+      const base = known || saved?.state || null;
+      const { state, conflicts } = mergeAppStates(base, syncableState(base ? current : start), remote);
+      const mergedState = rebaseEdits(start, current, state);
+      repository.setRemoteBaseline(remote, repository.remoteRevision);
       const merged = normalize({ ...current, ...mergedState });
-      const differs = isAuthenticated
-        ? !conflicts.length && !equalAppStates(syncableState(merged), remote)
-        : !equalAppStates(syncableState(current), syncableState(start));
+      const differs = !conflicts.length && !equalAppStates(syncableState(merged), remote);
       if (differs) needsInitialPush.current = true;
       skipPush.current = true;
       setData(merged);
@@ -887,10 +847,10 @@ useEffect(() => {
       } else {
         setSyncState("ok");
         setSyncError(null);
-        if (isAuthenticated && !differs) await repository.saveSyncBase(remote);
+        if (!differs) await repository.saveSyncBase(remote);
       }
       setPendingPush(false);
-      notify(isAuthenticated ? "Dati aggiornati dall’account" : "Dati aggiornati dal foglio");
+      notify("Dati aggiornati dall’account");
     } catch (e) {
       setSyncState("error");
       setSyncError({
@@ -898,9 +858,9 @@ useEffect(() => {
         hint: e.hint || "",
         retriable: e.retriable !== false,
       });
-      notify(isAuthenticated ? "Lettura account non riuscita" : "Lettura dal foglio non riuscita");
+      notify("Lettura account non riuscita");
     }
-  }, [notify, normalize, isAuthenticated, setSyncError]);
+  }, [notify, normalize, setSyncError]);
 
   /* ---------- Autosave + backup rotativi ---------- */
   const saveCount = useRef(null);
@@ -949,14 +909,14 @@ useEffect(() => {
     return () => clearTimeout(saveTimer.current);
   }, [data, writeBackup]);
 
-  /* ---------- Auto-push su Google Sheets ---------- */
+  /* ---------- Invio automatico ---------- */
   useEffect(() => {
     if (!data || !loaded || syncConflicts) return;
   if (skipPush.current) {
     skipPush.current = false;
     return;
   }
-  if (!repository.hasRemote || !syncCfg.autoPush) return;
+  if (!repository.hasRemote) return;
   const setupTimer = setTimeout(() => {
     setPendingPush(true);
     clearTimeout(pushTimer.current);
@@ -966,7 +926,7 @@ useEffect(() => {
     clearTimeout(setupTimer);
     clearTimeout(pushTimer.current);
   };
-}, [data, loaded, syncCfg.autoPush, syncCfg.url, pushNow, syncConflicts]);
+}, [data, loaded, pushNow, syncConflicts]);
 
   /* ---------- Ritorno online ---------- */
   useEffect(() => {
@@ -1470,63 +1430,6 @@ useEffect(() => {
       `C.A.R.O.L.-movimenti-${todayISO()}.csv`,
       "\uFEFF" + rows.map((r) => r.join(";")).join("\n"),
       "text/csv"
-    );
-  };
-
-  const exportXLSX = () => {
-    if (typeof window.XLSX === "undefined") {
-      notify("Libreria XLSX non ancora caricata");
-      return;
-    }
-    const wb = window.XLSX.utils.book_new();
-    const movRows = txs.map((t) => ({
-      Data: t.data,
-      Tipo: t.tipo,
-      Categoria: catById[t.categoria]?.nome || "",
-      Gruppo: getTxGroup(t, catById) || "",
-      Conto: accById[t.conto]?.nome || "",
-      Importo: t.tipo === "spesa" ? -t.importo : t.importo,
-      Metodo: t.metodo || "",
-      Note: t.note || "",
-    }));
-    window.XLSX.utils.book_append_sheet(
-      wb,
-      window.XLSX.utils.json_to_sheet(movRows),
-      "Movimenti"
-    );
-    const contiRows = (data.accounts || []).map((a) => ({
-      Conto: a.nome,
-      Tipo: a.tipo,
-      "Saldo iniziale": a.saldoIniziale,
-      "Saldo attuale": Math.round((balances[a.id] || 0) * 100) / 100,
-    }));
-    window.XLSX.utils.book_append_sheet(
-      wb,
-      window.XLSX.utils.json_to_sheet(contiRows),
-      "Conti"
-    );
-    const months = [...new Set(txs.map((t) => monthKey(t.data)))].sort();
-    const riep = months.map((mk) => {
-      const s = monthStats(mk);
-      return {
-        Mese: mk,
-        Entrate: s.entrate,
-        Uscite: s.uscite,
-        Investimenti: s.inv,
-        Risparmio: s.risparmio,
-      };
-    });
-    window.XLSX.utils.book_append_sheet(
-      wb,
-      window.XLSX.utils.json_to_sheet(riep),
-      "Riepilogo"
-    );
-    const out = window.XLSX.write(wb, { bookType: "xlsx", type: "array" });
-    download(
-      `C.A.R.O.L.-report-${todayISO()}.xlsx`,
-      new Blob([out], {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      })
     );
   };
 
@@ -2207,7 +2110,6 @@ useEffect(() => {
                   restoreBackup,
                   exportJSON,
                   exportCSV,
-                  exportXLSX,
                   importJSON,
                   restoreTx,
                   hardDelete,
@@ -2215,12 +2117,6 @@ useEffect(() => {
                   notify,
                   setConfirmDlg,
                   setData,
-                  syncCfg,
-                  saveSyncCfg,
-                  syncState,
-                  pushNow,
-                  pullNow,
-                  pendingPush,
                   user,
                   mailConnectionError,
                   mailSettingsRevision,

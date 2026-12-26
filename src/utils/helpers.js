@@ -1,6 +1,5 @@
 import { DEFAULT_EXCHANGE_RATES, SUPPORTED_CURRENCIES } from "../config/constants.js";
 
-export const eur0 = (n) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n || 0);
 // "AAAA-MM-GG" è una data locale: new Date() la leggerebbe come mezzanotte UTC
 const toDate = (d) => (typeof d === "string" && d.length === 10 ? new Date(`${d}T00:00`) : new Date(d));
 export const fmtDate = (d) => toDate(d).toLocaleDateString("it-IT", { day: "2-digit", month: "short", year: "numeric" });

@@ -43,15 +43,11 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
   useEffect(() => {
     if (aggiornando || !pf || pf.valore <= 0) return;
 
+    // solo a chiusura del mese: in un altro giorno il portafoglio di oggi non è quello di allora
     const now = new Date();
     const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    
-    let closedDate = new Date(now);
-    if (!(now.getDate() === lastDay && now.getHours() >= 18)) {
-      closedDate.setDate(0); 
-    }
-    
-    const mk = monthKey(closedDate.toISOString());
+    if (now.getDate() !== lastDay || now.getHours() < 18) return;
+    const mk = monthKey(now);
     const hasSnapshot = (data.portfolioSnapshots || []).some((s) => s.mese === mk);
     
     if (!hasSnapshot) {
@@ -219,7 +215,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
     for (const a of pf.aperte) {
       try {
         const q = await marketData.quote(a, { forza: true });
-        setPrezzo(a.id, { prezzo: q.prezzo, variazione: q.variazione, valuta: q.valuta || a.valuta, fonte: q.fonte, aggiornato: new Date().toISOString() });
+        setPrezzo(a.id, { prezzo: q.prezzo, varGiorno: q.variazione, valuta: q.valuta || a.valuta, fonte: q.fonte, ts: new Date().toISOString() });
         update((d) => {
           if (!d.quotes) d.quotes = {};
           const st = d.quotes[a.id]?.storico || [];

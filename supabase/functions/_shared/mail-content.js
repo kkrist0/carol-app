@@ -126,7 +126,3 @@ export function encodeGmailRaw(mimeMessage) {
     .replace(/\//g, "_")
     .replace(/=+$/g, "");
 }
-
-export function buildMailSubject(value) {
-  return safeHeader(value);
-}

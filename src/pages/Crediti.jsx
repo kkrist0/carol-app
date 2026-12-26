@@ -9,6 +9,7 @@ import { beginGoogleMailConnection } from "../services/googleMailAuth";
 import { mailService } from "../services/mail";
 import { contactFullName, creditPersonKey } from "../utils/contacts";
 import { eur, fmtDate, todayISO, uid } from "../utils/helpers";
+import { cents } from "../utils/finance";
 
 const amountLabel = (amount) => Number(amount).toLocaleString("it-IT", { maximumFractionDigits: 2 });
 
@@ -148,12 +149,12 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
       const current = d.credits.find((entry) => entry.id === credit.id);
       if (!current) return d;
       const amount = Number(form.importo);
-      current.riscosso += amount;
+      current.riscosso = cents(current.riscosso + amount);
       if (current.movimentoId) {
         const transaction = d.transactions.find((item) => item.id === current.movimentoId);
         const appliedToExpense = Math.min(amount, transaction?.importo || 0);
         if (transaction && appliedToExpense > 0) {
-          transaction.importo = Math.max(0, transaction.importo - appliedToExpense);
+          transaction.importo = Math.max(0, cents(transaction.importo - appliedToExpense));
           if (transaction.importo === 0) transaction.deletedAt = new Date().toISOString();
         }
         refreshCreditTag(d, current.movimentoId);
@@ -174,7 +175,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
           d.transactions.unshift({
             id: uid(),
             tipo: "entrata",
-            importo: amount - appliedToExpense,
+            importo: cents(amount - appliedToExpense),
             data: form.data,
             categoria: category.id,
             conto: form.conto || linkedTransaction.conto || d.accounts[0]?.id || "",
@@ -239,11 +240,11 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
     update((draft) => {
       creditsToCollect.forEach((credit) => {
         const current = draft.credits.find((entry) => entry.id === credit.id);
-        const amount = Math.max(0, current.importo - current.riscosso);
-        current.riscosso += amount;
+        const amount = Math.max(0, cents(current.importo - current.riscosso));
+        current.riscosso = cents(current.riscosso + amount);
         if (current.movimentoId) {
           const transaction = draft.transactions.find((entry) => entry.id === current.movimentoId);
-          transaction.importo = Math.max(0, transaction.importo - amount);
+          transaction.importo = Math.max(0, cents(transaction.importo - amount));
           if (transaction.importo === 0) transaction.deletedAt = new Date().toISOString();
           refreshCreditTag(draft, current.movimentoId);
         } else {
@@ -857,7 +858,7 @@ function CreditModal({ entry, expenses, accounts, contacts, onClose, onSave }) {
 }
 
 function CollectionModal({ credit, accounts, onClose, onSave }) {
-  const remaining = credit ? Math.max(0, credit.importo - credit.riscosso) : 0;
+  const remaining = credit ? Math.max(0, cents(credit.importo - credit.riscosso)) : 0;
   const [form, setForm] = useState(() => ({
     importo: remaining || "",
     data: todayISO(),

@@ -7,11 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "test": "node --test src/services/stateSync.test.js src/services/storage.test.js src/utils/contacts.test.js src/utils/travel.test.js supabase/functions/_shared/mail-content.test.js supabase/functions/_shared/mail-smtp-config.test.js",
+    "test": "node --test src/services/stateSync.test.js src/services/storage.test.js src/utils/contacts.test.js src/utils/travel.test.js src/utils/finance.test.js supabase/functions/_shared/mail-content.test.js supabase/functions/_shared/mail-smtp-config.test.js",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@hello-pangea/dnd": "^18.0.1",
     "@supabase/supabase-js": "^2.112.4",
     "@tailwindcss/vite": "^4.3.3",
     "lucide-react": "^1.34.0",

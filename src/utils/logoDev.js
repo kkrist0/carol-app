@@ -2,10 +2,6 @@ export function getSharedLogoDevKey() {
   return (import.meta.env.VITE_LOGODEV_TOKEN || "").trim();
 }
 
-export function getGlobalLogoDevKey() {
-  return getSharedLogoDevKey();
-}
-
 export function hasLogoDevKey() {
   return Boolean(getSharedLogoDevKey());
 }

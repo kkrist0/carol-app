@@ -8,7 +8,7 @@ import { BtnPrimary, BtnGhost } from "../components/Buttons";
 import { Input, Select, Label } from "../components/Forms";
 import { Chip, EmptyState } from "../components/Typography";
 import Modal from "../components/Modal";
-import { EVENT_TYPES, MESI } from "../config/constants";
+import { MESI } from "../config/constants";
 import { ChartTip } from "../components/charts/ChartTip";
 import { Spinner } from "../components/Spinner";
 import { nettoTotale, quotaTfrAnnua, useCarrieraStats } from "../hooks/useCarriera";
@@ -2181,56 +2181,6 @@ function JobModal({ open, job, onClose, onSave }) {
         >
           {f.id ? "Salva" : "Aggiungi"}
         </BtnPrimary>
-      </div>
-    </Modal>
-  );
-};
-
-export function SalaryEventModal({ open, ev, jobs, onClose, onSave }) {
-  const [f, setF] = useState(null);
-  useEffect(() => {
-  if (!open) return;
-  const timer = setTimeout(() => {
-    const e = ev || {};
-    setF({
-      id: e.id,
-      jobId: e.jobId || jobs[jobs.length - 1]?.id || "",
-      data: e.data || todayISO(),
-      tipo: e.tipo || "bonus",
-      importo: e.importo ?? "",
-      ralDopo: e.ralDopo ?? "",
-      note: e.note || "",
-    });
-  }, 0);
-  return () => clearTimeout(timer);
-}, [open, ev, jobs]);
-  if (!open || !f) return null;
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  return (
-    <Modal open={open} onClose={onClose} title={f.id ? "Modifica voce" : "Aumento, bonus o premio"}>
-      <div className="space-y-3">
-        <div><Label>Tipo</Label>
-          <div className="grid grid-cols-3 gap-1.5">
-            {EVENT_TYPES.map((t) => (
-              <button key={t.id} onClick={() => set("tipo", t.id)} className={`px-2 py-2 rounded-xl text-[11px] border transition-all ${f.tipo === t.id ? "text-white bg-indigo-400/15 border-indigo-400/60" : "text-slate-400 bg-white/5 border-white/10"}`}>{t.icona} {t.l}</button>
-            ))}
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div><Label>Data</Label><Input required type="date" value={f.data} onChange={(e) => set("data", e.target.value)} /></div>
-          <div><Label>Importo lordo</Label><Input required min="0.01" step="0.01" type="number" value={f.importo} onChange={(e) => set("importo", e.target.value)} placeholder="1500" /></div>
-        </div>
-        {f.tipo === "aumento" && (
-          <div style={{ animation: "fadeUp .25s both" }}><Label>Nuova RAL dopo l'aumento</Label><Input required min="0.01" step="0.01" type="number" value={f.ralDopo} onChange={(e) => set("ralDopo", e.target.value)} placeholder="34000" /></div>
-        )}
-        {jobs.length > 1 && (
-          <div><Label>Contratto</Label><Select value={f.jobId} onChange={(e) => set("jobId", e.target.value)}>{jobs.map((j) => <option key={j.id} value={j.id}>{j.azienda} · {j.ruolo}</option>)}</Select></div>
-        )}
-        <div><Label>Descrizione</Label><Input value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="es. premio di risultato 2026" /></div>
-      </div>
-      <div className="modal-actions flex justify-end gap-3 mt-5">
-        <BtnGhost onClick={onClose}>Annulla</BtnGhost>
-        <BtnPrimary onClick={() => onSave({ ...f, id: f.id || uid(), importo: Number(f.importo) || 0, ralDopo: Number(f.ralDopo) || 0 })}>{f.id ? "Salva" : "Aggiungi"}</BtnPrimary>
       </div>
     </Modal>
   );

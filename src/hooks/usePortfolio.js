@@ -1,26 +1,16 @@
 import { PALETTE } from '../config/constants'; 
 import { useMemo, useState } from 'react';
 import { monthKey, labelMkShort, addMonthsMk } from '../utils/helpers';
+import { positionOf } from '../utils/finance';
 
 export function usePortfolio(assets, trades, quotes, snapshots) {
   const [now] = useState(() => Date.now());
   return useMemo(() => {
     const posizioni = (assets || []).map((a) => {
-      const ops = (trades || []).filter((t) => t.assetId === a.id).sort((x, y) => x.data.localeCompare(y.data));
-      let qta = 0, costo = 0, realizzato = 0, dividendi = 0, commissioni = 0;
-      ops.forEach((t) => {
-        commissioni += t.commissioni || 0;
-        if (t.tipo === "acquisto") { costo += t.quantita * t.prezzo + (t.commissioni || 0); qta += t.quantita; }
-        else if (t.tipo === "vendita") {
-          const medio = qta ? costo / qta : 0;
-          realizzato += t.quantita * (t.prezzo - medio) - (t.commissioni || 0);
-          costo -= medio * t.quantita; qta -= t.quantita;
-        } else if (t.tipo === "dividendo") dividendi += t.quantita * t.prezzo;
-      });
+      const { ops, qta, costo, medio, realizzato, dividendi, commissioni } = positionOf((trades || []).filter((t) => t.assetId === a.id));
       const q = (quotes || {})[a.id];
       const prezzo = q?.prezzo || 0;
       const valore = qta * prezzo;
-      const medio = qta ? costo / qta : 0;
       const pl = prezzo ? valore - costo : 0;
       return { ...a, ops, qta, costo, medio, prezzo, valore, pl, plPct: costo ? (pl / costo) * 100 : 0, realizzato, dividendi, commissioni, varGiorno: q?.varGiorno ?? null, aggiornato: q?.ts, senzaPrezzo: !prezzo && qta > 0 };
     });

@@ -111,6 +111,9 @@ function loadGlobeLib() {
     const sc = document.createElement("script");
     sc.src = "https://unpkg.com/globe.gl@2.46.1/dist/globe.gl.min.js";
     sc.async = true;
+    // il browser esegue il file solo se è identico a quello verificato
+    sc.integrity = "sha384-fS13P48RBFel+cPUp5960AhzvtEr64LerQ00neZuM+Hi/VDxxemdQnN7IcWPYvPb";
+    sc.crossOrigin = "anonymous";
     sc.onload = () => (window.Globe ? res(window.Globe) : rej(new Error("Globe non disponibile")));
     sc.onerror = () => rej(new Error("Impossibile caricare la libreria del globo"));
     document.head.appendChild(sc);

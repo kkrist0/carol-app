@@ -20,7 +20,6 @@ export function Impostazioni({
   restoreBackup,
   exportJSON,
   exportCSV,
-  exportXLSX,
   importJSON,
   restoreTx,
   hardDelete,
@@ -28,12 +27,6 @@ export function Impostazioni({
   notify,
   setConfirmDlg,
   setData,
-  syncCfg,
-  saveSyncCfg,
-  syncState,
-  pushNow,
-  pullNow,
-  pendingPush,
   user,
   mailConnectionError,
   mailSettingsRevision,
@@ -43,7 +36,7 @@ export function Impostazioni({
   const trash = data.transactions.filter((t) => t.deletedAt);
   const fileRef = useRef(null);
   const configuredServices = [
-    user || syncCfg.enabled,
+    user,
     hasLogoDevKey(),
   ].filter(Boolean).length;
 
@@ -92,7 +85,7 @@ export function Impostazioni({
             <MailSettings user={user} connectionError={mailConnectionError} settingsRevision={mailSettingsRevision} />
           </AccountSettings>
         ) : (
-          <SyncSettings data={data} syncCfg={syncCfg} saveSyncCfg={saveSyncCfg} syncState={syncState} pushNow={pushNow} pullNow={pullNow} pendingPush={pendingPush} />
+          <p className="text-sm text-slate-400">Modalità locale: i dati restano in questo browser.</p>
         )}
       </SettingsSection>
 
@@ -109,7 +102,6 @@ export function Impostazioni({
             persistente.
           </p>
           <div className="flex flex-wrap gap-3">
-            <BtnPrimary onClick={exportXLSX}>Excel (.xlsx)</BtnPrimary>
             <BtnGhost onClick={exportCSV}>CSV</BtnGhost>
             <BtnGhost onClick={exportJSON}>Backup JSON</BtnGhost>
             <BtnGhost onClick={() => fileRef.current?.click()}>
@@ -224,7 +216,7 @@ export function Impostazioni({
                 msg: "Azzerare TUTTI i dati e ripartire da zero? Viene creato un backup automatico prima dell'azzeramento.",
                 onOk: async () => {
                   await manualBackup();
-                  setData(freshData(false));
+                  setData(freshData());
                   notify("Dati azzerati (backup disponibile)");
                 },
               })
@@ -766,129 +758,5 @@ function MailSettings({ user, connectionError, settingsRevision = 0 }) {
         </div>
       )}
     </div>
-  );
-}
-
-function SyncSettings({ data, syncCfg, saveSyncCfg, syncState, pushNow, pullNow, pendingPush }) {
-  return (
-    <Card className="p-5 mb-4" hover={false} delay={30}>
-      <div className="flex items-center justify-between mb-3">
-        <div>
-          <h2 className="font-display text-white">Sincronizzazione Cloud</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Salva i dati su Google Sheets.
-          </p>
-        </div>
-        <label className="relative inline-flex items-center cursor-pointer">
-          <input
-            type="checkbox"
-            className="sr-only peer"
-            checked={syncCfg.enabled}
-            onChange={(e) =>
-              saveSyncCfg({ ...syncCfg, enabled: e.target.checked })
-            }
-          />
-          <div className="w-9 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-white after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-400"></div>
-        </label>
-      </div>
-
-      {syncCfg.enabled && (
-        <div
-          className="space-y-3 mt-4 pt-4 border-t border-white/5"
-          style={{ animation: "fadeIn .3s both" }}
-        >
-          <div
-            className="grid sm:grid-cols-2 gap-3"
-            style={{ animation: "fadeIn .2s both" }}
-          >
-            <div>
-              <Label>URL App Web (Google)</Label>
-              <Input
-                value={syncCfg.url || ""}
-                onChange={(e) =>
-                  saveSyncCfg({ ...syncCfg, provider: "sheets", url: e.target.value })
-                }
-                placeholder="https://script.google.com/..."
-              />
-            </div>
-            <div>
-              <Label>Token Sicurezza</Label>
-              <Input
-                type="password"
-                value={syncCfg.token || ""}
-                onChange={(e) =>
-                  saveSyncCfg({ ...syncCfg, provider: "sheets", token: e.target.value })
-                }
-                placeholder="Il tuo token segreto"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 mt-4 p-3 rounded-xl bg-white/5 border border-white/10">
-            <div className="flex items-center gap-2 text-sm text-slate-300">
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  syncState === "error"
-                    ? "bg-rose-400"
-                    : pendingPush
-                    ? "bg-amber-400"
-                    : syncState === "ok"
-                    ? "bg-emerald-400"
-                    : "bg-slate-500"
-                }`}
-              ></span>
-              {syncState === "pulling"
-                ? "Lettura..."
-                : syncState === "pushing"
-                ? "Scrittura..."
-                : syncState === "error"
-                ? "Errore di sync"
-                : pendingPush
-                ? "In attesa..."
-                : syncCfg.lastSync
-                ? `Sincronizzato (${new Date(
-                    syncCfg.lastSync
-                  ).toLocaleDateString("it-IT")} ${new Date(
-                    syncCfg.lastSync
-                  ).toLocaleTimeString("it-IT", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })})`
-                : "Mai sincronizzato"}
-            </div>
-            <div className="flex gap-2">
-              <BtnGhost
-                onClick={pullNow}
-                disabled={syncState === "pulling" || syncState === "pushing"}
-                className="py-1.5! text-xs!"
-              >
-                ⬇ Ricevi
-              </BtnGhost>
-              <BtnPrimary
-                onClick={() => pushNow(data, false)}
-                disabled={syncState === "pulling" || syncState === "pushing"}
-                className="py-1.5! text-xs!"
-              >
-                ⬆ Invia
-              </BtnPrimary>
-            </div>
-          </div>
-
-          <label className="flex items-center gap-2 cursor-pointer mt-2 w-max">
-            <input
-              type="checkbox"
-              className="rounded border-white/10 bg-white/5 text-indigo-400 focus:ring-indigo-400/30"
-              checked={syncCfg.autoPush !== false}
-              onChange={(e) =>
-                saveSyncCfg({ ...syncCfg, autoPush: e.target.checked })
-              }
-            />
-            <span className="text-xs text-slate-400">
-              Invia automaticamente le modifiche al database (Auto-Push)
-            </span>
-          </label>
-        </div>
-      )}
-    </Card>
   );
 }

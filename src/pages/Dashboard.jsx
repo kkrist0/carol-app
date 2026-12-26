@@ -84,10 +84,10 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
         const q = await marketData.quote(a, { forza: true });
         nuoviDati[a.id] = {
           prezzo: q.prezzo,
-          variazione: q.variazione,
+          varGiorno: q.variazione,
           valuta: q.valuta || a.valuta,
           fonte: q.fonte,
-          aggiornato: new Date().toISOString()
+          ts: new Date().toISOString()
         };
         ciSonoAggiornamenti = true;
       } catch {

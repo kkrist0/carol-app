@@ -6,6 +6,7 @@ import { Input, Label, Select } from "../components/Forms";
 import Modal from "../components/Modal";
 import { CompanyAutocomplete } from "../components/shared/CompanyAutocomplete";
 import { eur, fmtDate, todayISO, uid } from "../utils/helpers";
+import { nextOccurrence } from "../utils/finance";
 import { hasLogoDevKey } from "../utils/logoDev";
 
 const FREQUENCIES = [
@@ -16,25 +17,10 @@ const FREQUENCIES = [
   { value: "yearly", label: "Ogni anno" },
 ];
 
-function nextOccurrence(date, frequency) {
-  const next = new Date(`${date}T12:00:00`);
-  if (frequency === "weekly" || frequency === "every28Days") {
-    next.setDate(next.getDate() + (frequency === "weekly" ? 7 : 28));
-  } else {
-    const months = frequency === "quarterly" ? 3 : frequency === "yearly" ? 12 : 1;
-    const day = next.getDate();
-    next.setDate(1);
-    next.setMonth(next.getMonth() + months);
-    const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
-    next.setDate(Math.min(day, lastDay));
-  }
-  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}`;
-}
-
-function finalOccurrence(date, frequency, remainingRates) {
+function finalOccurrence(date, frequency, remainingRates, day) {
   let finalDate = date;
   for (let rate = 1; rate < remainingRates; rate += 1) {
-    finalDate = nextOccurrence(finalDate, frequency);
+    finalDate = nextOccurrence(finalDate, frequency, day);
   }
   return finalDate;
 }
@@ -95,7 +81,9 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg, quickCreate })
       if (current.rateRimanenti === 0) {
         current.attivo = false;
       } else {
-        current.prossimaData = nextOccurrence(current.prossimaData, current.frequenza);
+        // per i pagamenti creati prima di questo campo vale il giorno attuale
+        current.giorno ||= Number(current.prossimaData.slice(8, 10));
+        current.prossimaData = nextOccurrence(current.prossimaData, current.frequenza, current.giorno);
       }
       return d;
     });
@@ -171,7 +159,7 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg, quickCreate })
                     {item.attivo ? `${overdue ? "Scaduto · " : "Prossimo · "}${fmtDate(item.prossimaData)}` : completed ? "Finanziamento completato" : "In pausa"}
                   </p>
                   {Number.isInteger(item.rateRimanenti) && item.rateRimanenti > 0 && (
-                    <p className="text-xs text-slate-400">Termine · {fmtDate(finalOccurrence(item.prossimaData, item.frequenza, item.rateRimanenti))}</p>
+                    <p className="text-xs text-slate-400">Termine · {fmtDate(finalOccurrence(item.prossimaData, item.frequenza, item.rateRimanenti, item.giorno))}</p>
                   )}
                 </div>
                 {!item.attivo && <span className={`text-[10px] uppercase tracking-wider ${completed ? "text-emerald-300" : "text-slate-500"}`}>{completed ? "Completato" : "Sospeso"}</span>}
@@ -258,6 +246,8 @@ function RecurringModal({ entry, categories, accounts, existingCompanies, onClos
     onSave({
       id: entry.id || uid(),
       ...form,
+      // il giorno di scadenza cambia solo se si cambia la data
+      giorno: (form.prossimaData === entry.prossimaData && entry.giorno) || Number(form.prossimaData.slice(8, 10)),
       nome: form.nome.trim(),
       importo: Number(form.importo),
       rateRimanenti,
