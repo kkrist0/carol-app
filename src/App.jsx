@@ -104,7 +104,6 @@ const Rubrica = lazy(() =>
 );
 import { storage } from "./services/storage";
 import { Spinner } from "./components/Spinner";
-import { StyleTag } from "./components/Typography";
 import { marketData } from "./services/markets";
 import { BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, LayoutDashboard, LogOut, Menu as MenuIcon, Plane, Plus, Search, Settings, Tags, Target, Trophy, UserRound, WalletCards, X } from "lucide-react";
 import { supabase, supabaseConfigured } from "./services/supabase";
@@ -1745,7 +1744,6 @@ useEffect(() => {
   if (!data) {
     return (
       <div className="min-h-screen bg-[#0A0C12] p-4 pt-[max(1rem,env(safe-area-inset-top))] md:p-8">
-        <StyleTag />
         <div className="w-full max-w-[2400px] mx-auto md:pl-56">
           <div className="skeleton h-4 w-24 rounded-md mb-2" />
           <div className="skeleton h-8 w-72 rounded-lg mb-6" />
@@ -1759,7 +1757,7 @@ useEffect(() => {
               />
             ))}
           </div>
-          <div className="grid lg:grid-cols-5 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
             <div className="skeleton lg:col-span-3 h-72 rounded-2xl" />
             <div className="skeleton lg:col-span-2 h-72 rounded-2xl" />
           </div>
@@ -1769,8 +1767,7 @@ useEffect(() => {
   }
 
   return (
-    <div className="min-h-screen bg-[#0A0C12] text-slate-200 font-body overflow-x-hidden">
-      <StyleTag />
+    <div className="app-height bg-[#0A0C12] text-slate-200 font-body overflow-hidden">
       {/* C.A.R.O.L. ambientale */}
       <div className="fixed inset-0 pointer-events-none" aria-hidden>
         <div
@@ -1798,9 +1795,9 @@ useEffect(() => {
         />
       </div>
 
-      <div className="relative flex h-screen overflow-hidden">
+      <div className="relative flex h-full overflow-hidden">
         {/* Sidebar Desktop */}
-        <aside className="hidden md:flex flex-col w-56 shrink-0 p-5 gap-1 border-r border-white/5 h-screen overflow-hidden transition-colors">
+        <aside className="hidden md:flex flex-col w-[calc(14rem+env(safe-area-inset-left,0px))] shrink-0 p-5 pl-[max(1.25rem,env(safe-area-inset-left,0px))] pt-[max(1.25rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] gap-1 border-r border-white/5 h-full overflow-y-auto overflow-x-hidden transition-colors">
           <div
             className="flex items-center gap-2.5 mb-4 px-1"
             style={{ animation: "fadeUp .5s both" }}
@@ -1913,11 +1910,11 @@ useEffect(() => {
           </div>
         </aside>
         {/* Notch / Dynamic Island Blur Overlay */}
-        <div className="md:hidden fixed top-0 inset-x-0 h-[env(safe-area-inset-top,20px)] bg-[#0A0C12]/80 backdrop-blur-md z-50 pointer-events-none" />
+        <div className="status-scrim fixed top-0 inset-x-0 h-[env(safe-area-inset-top,0px)] bg-[#0A0C12]/80 backdrop-blur-md z-50 pointer-events-none" />
         {/* Main Content Area */}
         <main
           ref={mainRef}
-          className="main-pad flex-1 min-w-0 h-screen overflow-y-auto overflow-x-hidden p-4 pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] pb-[calc(env(safe-area-inset-bottom,0px)+5.5rem)] md:p-8 md:pt-8"
+          className="main-pad flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden p-4 pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] md:p-8 md:pt-[max(2rem,env(safe-area-inset-top,0px))] md:pr-[max(2rem,env(safe-area-inset-right,0px))]"
         >
           <div
             key={page}
@@ -2315,7 +2312,7 @@ useEffect(() => {
       </div>
 
       {/* FAB Standalone per Desktop (Visibile solo da md in su) */}
-      <div className="hidden md:block fixed right-8 bottom-8 z-40">
+      <div className="hidden md:block fixed right-[max(2rem,env(safe-area-inset-right,0px))] bottom-[max(2rem,env(safe-area-inset-bottom,0px))] z-40">
         {currentTrip ? (
           <button
             onClick={() => setQuickTripExpense({ trip: currentTrip })}
@@ -2339,7 +2336,7 @@ useEffect(() => {
       {/* Toast Notifiche */}
       {toast && (
         <div
-          className="fixed top-5 left-1/2 -translate-x-1/2 z-120 glass-strong rounded-xl px-4 py-2.5 text-sm text-white flex items-center gap-2 shadow-xl"
+          className="fixed top-[max(1.25rem,calc(env(safe-area-inset-top,0px)+0.5rem))] left-1/2 w-max max-w-[calc(100vw-2rem)] z-120 glass-strong rounded-xl px-4 py-2.5 text-sm text-white flex items-center gap-2 shadow-xl"
           style={{
             animation: "slideDown .35s cubic-bezier(.22,1,.36,1) both",
           }}

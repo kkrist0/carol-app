@@ -116,7 +116,7 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg, quickCreate })
 
   return (
     <div className="w-full max-w-[2400px] mx-auto">
-      <header className="mb-5 flex items-end justify-between gap-3" style={{ animation: "fadeUp .5s both" }}>
+      <header className="page-header mb-5" style={{ animation: "fadeUp .5s both" }}>
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Spese programmate</p>
           <h1 className="font-display text-xl sm:text-2xl text-white mt-1">Pagamenti ricorrenti</h1>
@@ -130,7 +130,7 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg, quickCreate })
         </div>
         <CalendarClock className="w-6 h-6 text-indigo-300" />
       </Card>
-      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {items.map((item, index) => {
           const overdue = item.attivo && item.prossimaData < todayISO();
           const completed = item.rateRimanenti === 0;

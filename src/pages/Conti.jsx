@@ -29,7 +29,7 @@ export function Conti({ data, balances, update, onTransfer, notify, setConfirmDl
 
   return (
     <div className="w-full max-w-[2400px] mx-auto">
-      <header className="mb-5 flex items-end justify-between gap-3" style={{ animation: "fadeUp .5s both" }}>
+      <header className="page-header mb-5" style={{ animation: "fadeUp .5s both" }}>
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Conti</p>
           <h1 className="font-display text-xl sm:text-2xl text-white mt-1">Dove vivono i tuoi soldi</h1>
@@ -40,7 +40,7 @@ export function Conti({ data, balances, update, onTransfer, notify, setConfirmDl
         </div>
       </header>
       <p className="text-xs text-slate-500 mb-4" style={{ animation: "fadeUp .5s both", animationDelay: "60ms" }}>Tocca un conto per modificarlo: nome, tipo, icona, colore e saldo iniziale. Ogni modifica si riflette subito su saldi, patrimonio e movimenti.</p>
-      <div className="grid sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {data.accounts.map((a, i) => (
           <Card key={a.id} className="p-5 relative overflow-hidden cursor-pointer" delay={60 + i * 70}>
             <div onClick={() => setAccModal(a)}>
@@ -56,9 +56,9 @@ export function Conti({ data, balances, update, onTransfer, notify, setConfirmDl
               <p className="text-[11px] text-slate-600 mt-0.5">Saldo iniziale {eur(a.saldoIniziale)}</p>
               {a.iban && <p className="text-[11px] text-slate-500 mt-1 truncate">IBAN · {a.iban}</p>}
             </div>
-            <div className="absolute bottom-3 right-3 flex gap-2">
-              <button onClick={(e) => { e.stopPropagation(); setAccModal(a); }} className="text-xs text-slate-500 hover:text-white transition-colors">Modifica</button>
-              <button onClick={(e) => { e.stopPropagation(); deleteAcc(a); }} className="text-xs text-slate-600 hover:text-rose-300 transition-colors">Elimina</button>
+            <div className="relative -mb-3 -mr-3 flex justify-end">
+              <button onClick={(e) => { e.stopPropagation(); setAccModal(a); }} className="min-h-11 min-w-11 px-3 text-xs text-slate-400 hover:text-white transition-colors">Modifica</button>
+              <button onClick={(e) => { e.stopPropagation(); deleteAcc(a); }} className="min-h-11 min-w-11 px-3 text-xs text-slate-400 hover:text-rose-300 transition-colors">Elimina</button>
             </div>
           </Card>
         ))}

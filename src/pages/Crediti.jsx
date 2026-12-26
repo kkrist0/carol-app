@@ -408,7 +408,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
 
   return (
     <div className="w-full max-w-[2400px] mx-auto">
-      <header className="mb-5 flex items-end justify-between gap-3" style={{ animation: "fadeUp .5s both" }}>
+      <header className="page-header mb-5" style={{ animation: "fadeUp .5s both" }}>
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Soldi da ricevere</p>
           <h1 className="font-display text-xl sm:text-2xl text-white mt-1">Crediti</h1>
@@ -444,11 +444,11 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
           <p className="text-xs text-slate-400 mt-1">Somma dei crediti ancora aperti per ciascuna persona.</p>
         </div>
         {personSummaries.length ? (
-          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
             {personSummaries.map((person) => (
               <Card key={person.key} className="p-4" hover={false}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-[9rem] flex-1 items-center gap-2.5">
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-300/10 text-amber-200"><UserRound className="h-4 w-4" /></span>
                     <div className="min-w-0">
                       <p className="truncate text-white">{person.name}</p>
@@ -525,7 +525,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
         </button>
         <div id="open-credit-list" hidden={!openCreditsOpen} className="mt-3">
           {openCredits.length ? (
-            <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">{renderCreditCards(openCredits)}</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{renderCreditCards(openCredits)}</div>
           ) : (
             <Card className="p-5 text-sm text-slate-500" hover={false}>Non ci sono crediti aperti.</Card>
           )}
@@ -549,7 +549,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
         </button>
         <div id="archived-credit-list" hidden={!archivedOpen} className="mt-3">
           {archivedCredits.length ? (
-            <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">{renderCreditCards(archivedCredits)}</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{renderCreditCards(archivedCredits)}</div>
           ) : (
             <Card className="p-5 text-sm text-slate-500" hover={false}>Non ci sono crediti archiviati.</Card>
           )}

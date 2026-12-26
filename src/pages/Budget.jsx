@@ -41,14 +41,14 @@ export function BudgetPage({ data, update, cur, catById, notify }) {
           const c = catById[categoryId];
           return (
             <Card key={k} className="p-4" delay={100 + i * 60}>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 mb-2">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <span className="text-lg">{c?.icona}</span>
                   <span className="text-sm text-white">{c?.nome}{subcategory ? ` › ${subcategory}` : ""}</span>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="ml-auto flex items-center gap-3">
                   <span className="text-xs text-slate-400 tabular-nums">{eur(speso)} / {eur(limite)}</span>
-                  <button onClick={() => update((d) => { delete d.budgets[k]; return d; })} className="text-slate-600 hover:text-rose-300 text-xs transition-colors">✕</button>
+                  <button onClick={() => update((d) => { delete d.budgets[k]; return d; })} aria-label="Elimina budget" className="grid h-11 w-11 -my-3 -mr-3 place-items-center text-xs text-slate-400 hover:text-rose-300 transition-colors">✕</button>
                 </div>
               </div>
               <div className="h-2 rounded-full bg-white/5 overflow-hidden">

@@ -1,5 +1,5 @@
 /* 1. Importiamo il font e il nucleo di Tailwind (sintassi v4) */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
 :root {
@@ -20,9 +20,9 @@
 .font-display { font-family: 'Sora', system-ui, sans-serif; font-weight: 600; letter-spacing: -0.02em; }
 .font-body { font-family: 'Inter', system-ui, sans-serif; }
 
-.glass { position: relative; background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.glass { position: relative; background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08); backdrop-filter: blur(18px); }
 .glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(255,255,255,0) 28%); opacity: .7; }
-.glass-strong { background: rgba(16,19,28,0.88); border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+.glass-strong { background: rgba(16,19,28,0.88); border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(24px); }
 
 .card-hover { transition: transform .35s cubic-bezier(.22,1,.36,1), box-shadow .35s, border-color .35s; }
 .card-hover:hover { transform: translateY(-3px); border-color: rgba(165,180,252,0.25); box-shadow: 0 20px 44px -20px rgba(99,102,241,0.4), 0 0 0 1px rgba(139,157,249,0.08); }
@@ -56,21 +56,19 @@
   .modal-sheet .modal-actions > div:not(.flex-1) { display: flex; flex-direction: column-reverse; align-items: stretch; }
   .modal-sheet .modal-actions button { width: 100%; min-height: 48px; padding-top: .7rem; padding-bottom: .7rem; }
   .modal-sheet .modal-actions > .flex-1 { display: none; }
+  .modal-sheet .modal-actions > div:not(.flex-1):empty { display: none; }
+  /* sotto i tasti resta il maggiore tra la zona della linea Home e 1rem, non la somma */
+  .modal-sheet .modal-sheet-content .modal-actions { padding-bottom: max(0px, calc(1rem - env(safe-area-inset-bottom, 0px))); }
 }
 
 .modal-viewport {
-  bottom: calc(0px - env(safe-area-inset-bottom, 0px));
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
 
-.modal-backdrop {
-  bottom: calc(0px - env(safe-area-inset-bottom, 0px));
-}
-
 .modal-sheet {
-  max-height: calc(100vh - var(--safe-area-top, 0px));
-  max-height: calc(100svh - var(--safe-area-top, 0px));
+  max-height: calc(100vh - var(--safe-area-top, 0px) - 0.75rem);
+  max-height: calc(100svh - var(--safe-area-top, 0px) - 0.75rem);
   transition: transform 180ms cubic-bezier(.22, 1, .36, 1);
 }
 
@@ -96,7 +94,6 @@
   z-index: 4;
   flex: 0 0 auto;
   background: rgba(244, 63, 94, .18);
-  -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
 }
@@ -132,10 +129,11 @@ html.light-theme .modal-validation-message {
   margin-bottom: -1rem; background: linear-gradient(to top, rgba(16,19,28,.98) 62%, rgba(16,19,28,0)); }
 .modal-sheet-content { padding-bottom: 1rem; }
 
-.main-pad { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 7.5rem); }
+/* la barra in basso sta a max(1rem, safe area) ed è alta 3.5rem: sotto resta 1rem d'aria */
+.main-pad { padding-bottom: calc(max(1rem, env(safe-area-inset-bottom, 0px)) + 4.5rem); }
 
 @media (min-width: 768px) { 
-  .main-pad { padding-bottom: 2rem; } 
+  .main-pad { padding-bottom: max(2rem, env(safe-area-inset-bottom, 0px)); } 
   .fab-bottom { bottom: 2rem !important; } 
 }
 
@@ -177,7 +175,6 @@ html.light-theme .modal-validation-message {
       linear-gradient(145deg, rgba(255,255,255,var(--liquid-tint-opacity)) 0%, rgba(255,255,255,var(--liquid-base-intensity)) var(--liquid-edge-distance), rgba(15,23,42,.68) var(--liquid-rim-distance));
     border-color: rgba(255,255,255,calc(.12 + var(--liquid-edge-intensity) + var(--liquid-corner-boost)));
     backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
-    -webkit-backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
     box-shadow: inset 0 1px 0 rgba(255,255,255,calc(.12 + var(--liquid-rim-intensity))), 0 12px 30px rgba(0,0,0,.3);
   }
   .mobile-liquid-nav::before {
@@ -203,7 +200,6 @@ html.light-theme .modal-validation-message {
     overflow: hidden;
     border-width: 1px;
     backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
-    -webkit-backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
     box-shadow: inset 0 1px 0 rgba(255,255,255,calc(var(--liquid-rim-intensity) + .12)), 0 14px 28px rgba(15,23,42,.34);
   }
   .mobile-liquid-fab::before {
@@ -236,7 +232,6 @@ html.light-theme .modal-validation-message {
     border: 1px solid rgba(255,255,255,calc(.14 + var(--liquid-edge-intensity)));
     color: #e2e8f0;
     backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
-    -webkit-backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
     box-shadow: inset 0 1px 0 rgba(255,255,255,calc(.1 + var(--liquid-rim-intensity))), 0 6px 16px rgba(0,0,0,.16);
   }
   .modal-sheet .modal-actions .btn-shine {
@@ -244,7 +239,6 @@ html.light-theme .modal-validation-message {
     border: 1px solid rgba(199,210,254,calc(.3 + var(--liquid-edge-intensity) + var(--liquid-corner-boost)));
     color: #fff;
     backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
-    -webkit-backdrop-filter: blur(var(--liquid-blur-radius)) saturate(calc(1 + var(--liquid-ripple-effect)));
     box-shadow: inset 0 1px 0 rgba(255,255,255,calc(.18 + var(--liquid-rim-intensity))), 0 8px 18px rgba(99,102,241,.2);
   }
   .modal-sheet .modal-validation-message {
@@ -949,3 +943,30 @@ html.light-theme .travel-map .text-slate-500 {
 .recharts-wrapper *:focus {
   outline: none !important;
 }
+
+/* Altezza dell'app. Nel browser segue la barra degli indirizzi (dvh). Installata si usa vh:
+   su iOS con black-translucent il dvh è più corto dello schermo e lascia una striscia in basso. */
+html, body { height: 100%; height: 100dvh; touch-action: manipulation; }
+.app-height { height: 100dvh; }
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body, .app-height { height: 100vh; }
+}
+
+/* sotto i 16px iOS ingrandisce la pagina quando si tocca un campo */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea { font-size: 16px; }
+}
+
+/* iOS scrive orologio e batteria sempre in bianco: nel tema chiaro serve una fascia scura */
+@supports (-webkit-touch-callout: none) {
+  html.light-theme .status-scrim { background-color: rgba(15, 23, 42, 0.72) !important; z-index: 130; }
+}
+
+/* intestazioni di pagina: il titolo va a capo, i tasti restano a destra e su una riga */
+.page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem; }
+.page-header > div:first-child { flex: 1 1 10rem; min-width: 0; }
+.page-header button { white-space: nowrap; }
+
+/* importi nelle schede strette: si rimpiccioliscono invece di andare a capo */
+.fit-box { container-type: inline-size; }
+.fit-amount { display: block; white-space: nowrap; font-size: min(1.125rem, 16cqi); }

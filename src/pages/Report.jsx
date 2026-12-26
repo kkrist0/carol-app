@@ -220,7 +220,7 @@ export function Report({ txs, catById, monthStats, data, update }) {
         </Card>
       )}
 
-      <div className="grid lg:grid-cols-2 gap-5 mb-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
         <Card className="p-5" hover={false} delay={200}>
           <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
             <h2 className="font-display text-white">Entrate vs uscite · {periodLabel}</h2>
@@ -300,7 +300,7 @@ export function Report({ txs, catById, monthStats, data, update }) {
           <Card key={s.l} className="p-4" delay={i * 50}><p className="text-xs text-slate-400">{s.l}</p><p className={`font-display text-xl mt-1 tabular-nums ${s.tone}`}>{s.v}</p></Card>
         ))}
       </div>
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <Card className="p-4" delay={80}><p className="text-xs text-slate-400">Mese più costoso</p><p className="text-white mt-1">{annual.maxSpesa ? `${annual.maxSpesa.mese} · ${eur(annual.maxSpesa.Spese)}` : "—"}</p></Card>
         <Card className="p-4" delay={130}><p className="text-xs text-slate-400">Miglior risparmio</p><p className="text-white mt-1">{annual.maxRisp ? `${annual.maxRisp.mese} · ${eur(annual.maxRisp.Risparmio)}` : "—"}</p></Card>
         <Card className="p-4" delay={180}><p className="text-xs text-slate-400">Categoria più costosa</p><p className="text-white mt-1 truncate">{annual.topSum ? `${catById[annual.topSum[0]]?.icona || ""} ${catById[annual.topSum[0]]?.nome || "?"} · ${eur(annual.topSum[1])}` : "—"}</p></Card>

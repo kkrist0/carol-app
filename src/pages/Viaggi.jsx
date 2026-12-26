@@ -673,7 +673,7 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quick
 
   return (
     <div className="w-full max-w-[2400px] mx-auto">
-      <header className="mb-5 flex flex-col md:flex-row md:items-end justify-between gap-4" style={{ animation: "fadeUp .5s both" }}>
+      <header className="mb-5 flex flex-col lg:flex-row lg:items-end justify-between gap-4" style={{ animation: "fadeUp .5s both" }}>
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Viaggi</p>
           <h1 className="font-display text-2xl md:text-3xl text-white mt-1">Il tuo diario del mondo 🌍</h1>
@@ -720,7 +720,7 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quick
       {tab === "mappa" && (
         <>
           {/* mappa + pannello laterale */}
-          <div className="grid lg:grid-cols-[1fr_20rem] gap-4 mb-5" style={{ animation: "fadeUp .5s both", animationDelay: "40ms" }}>
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_20rem] gap-4 mb-5" style={{ animation: "fadeUp .5s both", animationDelay: "40ms" }}>
             <Globe3D trips={trips} wishlist={wishlist} selectedTripId={sel} onSelectTrip={(t) => setSel(t.id)} height={typeof window !== "undefined" && window.innerWidth < 640 ? 340 : 470} />
             <TripPanel trip={panelTrip} spesa={panelTrip ? st.speseByTrip[panelTrip.id] || 0 : 0} expenses={expenses} categoriesById={catById}
               onOpen={() => panelTrip && setOpenTrip(panelTrip)} onNew={() => setEditTrip({})} />
@@ -775,7 +775,7 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quick
           </div>
 
           <h2 className="font-display text-white mb-3" style={{ animation: "fadeUp .4s both" }}>I tuoi viaggi</h2>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {sorted.map((t, i) => (
               <TripCard key={t.id} trip={t} spesa={st.speseByTrip[t.id] || 0} active={panelTrip?.id === t.id}
                 onOpen={() => setOpenTrip(t)} onHighlight={() => setSel(t.id)} delay={i * 50} />
@@ -1161,25 +1161,25 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
 
       <div className="p-4 sm:p-5">
         {/* budget */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-4">
-          <Card className="p-3.5" hover={false}>
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2 sm:gap-3 mb-4">
+          <Card className="fit-box p-3 sm:p-3.5" hover={false}>
             <p className="text-[11px] text-slate-500">Speso</p>
             <CountEur
               value={totale}
-              cls={`font-display text-lg tabular-nums ${
+              cls={`fit-amount font-display tabular-nums ${
                 pct > 100 ? "text-rose-300" : "text-white"
               }`}
             />
           </Card>
-          <Card className="p-3.5" hover={false}>
+          <Card className="fit-box p-3 sm:p-3.5" hover={false}>
             <p className="text-[11px] text-slate-500">Budget</p>
-            <p className="font-display text-lg text-slate-300 tabular-nums">
+            <p className="fit-amount font-display text-slate-300 tabular-nums">
               {trip.budget > 0 ? eur(trip.budget) : "—"}
             </p>
           </Card>
-          <Card className="p-3.5" hover={false}>
+          <Card className="fit-box p-3 sm:p-3.5" hover={false}>
             <p className="text-[11px] text-slate-500">{gg} giorni · media</p>
-            <p className="font-display text-lg text-indigo-300 tabular-nums">
+            <p className="fit-amount font-display text-indigo-300 tabular-nums">
               {eur(gg ? totale / gg : 0)}
             </p>
           </Card>
@@ -1243,7 +1243,7 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
                 {trip.descrizione}
               </p>
             )}
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Card className="p-4" hover={false}>
                 <p className="text-xs text-slate-400 mb-2">Spese per categoria</p>
                 {byCat.length ? (
@@ -1911,7 +1911,7 @@ function TripStats({ st, trips, expenses, categoriesById }) {
           <Card key={c.l} className="p-4" delay={i * 45}><p className="text-xs text-slate-400">{c.l}</p><p className="font-display text-base text-white mt-1 truncate">{c.v}</p></Card>
         ))}
       </div>
-      <div className="grid lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card className="p-5" hover={false} delay={200}>
           <h2 className="font-display text-white mb-3">Viaggi e spesa per anno</h2>
           <div className="h-56">
@@ -2003,7 +2003,7 @@ useEffect(() => {
         <p className="text-sm text-slate-400">{list.length} luoghi da visitare</p>
         <BtnPrimary onClick={() => setWishEdit({})}>+ Aggiungi</BtnPrimary>
       </div>
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {list.map((w, i) => (
           <Card key={w.id} className="overflow-hidden" delay={i * 50}>
             {w.foto && <div className="h-24 overflow-hidden"><img src={w.foto} alt="" loading="lazy" className="w-full h-full object-cover opacity-80" onError={(e) => (e.currentTarget.parentElement.style.display = "none")} /></div>}

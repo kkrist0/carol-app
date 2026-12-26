@@ -118,7 +118,7 @@ export function CategoriePage({
   return (
     <div className="w-full max-w-[2400px] mx-auto">
       <header
-        className="mb-5 flex items-end justify-between"
+        className="page-header mb-5"
         style={{ animation: "fadeUp .5s both" }}
       >
         <div>
@@ -147,7 +147,7 @@ export function CategoriePage({
             </h2>
             <button
               onClick={() => deleteGroup(g)}
-              className="text-[11px] text-slate-600 hover:text-rose-300 transition-colors"
+              className="-my-3 -mr-2 min-h-11 px-2 text-[11px] text-slate-500 hover:text-rose-300 transition-colors"
             >
               Elimina gruppo
             </button>
@@ -396,7 +396,7 @@ function CatForm({
       title={isEdit ? "Modifica categoria" : "Nuova categoria"}
       wide
     >
-      <div className="grid sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <Label>Nome</Label>
           <Input

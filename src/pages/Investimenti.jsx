@@ -292,7 +292,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                   <p className="text-[11px] text-slate-400 mt-0.5">{esitoAgg.falliti[0]?.nome}: {esitoAgg.falliti[0]?.suggerimento || esitoAgg.falliti[0]?.motivo}</p>
                   <p className="text-[11px] text-slate-500 mt-1">Puoi sempre inserire il prezzo a mano dal dettaglio dello strumento.</p>
                 </div>
-                <button onClick={() => setEsitoAgg(null)} className="text-xs text-slate-500 hover:text-white transition-colors">Chiudi</button>
+                <button onClick={() => setEsitoAgg(null)} className="-my-3 -mr-2 min-h-11 min-w-11 px-2 text-xs text-slate-500 hover:text-white transition-colors">Chiudi</button>
               </div>
             </Card>
           )}
@@ -359,7 +359,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
               </div>
 
               {/* Grafici principali */}
-              <div className="grid lg:grid-cols-5 gap-5 mb-5">
+              <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 mb-5">
                 <Card className="lg:col-span-3 p-5" hover={false} delay={160}>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                     <h2 className="font-display text-white">Capitale investito nel tempo</h2>
@@ -476,7 +476,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
               </Card>
 
               {/* Ripartizioni */}
-              <div className="grid sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {[["Area geografica", pf?.perArea || []], ["Settore", pf?.perSettore || []], ["Valuta", pf?.perValuta || []]].map(([titolo, dati], k) => {
                   const tot = dati.reduce((s, d) => s + d.value, 0) || 1;
                   return (
@@ -511,7 +511,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
       
       <Modal open={snapshotModalOpen} onClose={() => setSnapshotModalOpen(false)} title={snapshotModalOpen ? `Valutazione fine mese · ${labelMk(snapshotMonth)}` : "Valutazione fine mese"}>
         <div className="space-y-4">
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <Label>Periodo</Label>
               <Select value={snapshotMonth} onChange={(e) => setSnapshotMonth(e.target.value)}>
@@ -830,7 +830,7 @@ function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
         )}
       </Card>
 
-      <div className="grid sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {lista.map((e, i) => {
           const q = dati[e.t];
           const su = (q?.variazione ?? 0) >= 0;

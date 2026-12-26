@@ -127,7 +127,7 @@ export function AuthScreen({ initialMode = "login", onPasswordUpdated }) {
           </>
         )}
 
-        {mode !== "new-password" && <div className="mt-5 flex flex-wrap justify-between gap-2 text-sm text-slate-400">
+        {mode !== "new-password" && <div className="mt-2 -mb-2 flex flex-wrap justify-between gap-2 text-sm text-slate-400 [&>button]:min-h-11">
           {mode === "login" ? (
             <>
               <button type="button" onClick={() => setMode("signup")} className="hover:text-white">Crea account</button>

@@ -880,7 +880,7 @@ function SezioneTfr({ st, anno, setTfrEdit }) {
         </div>
       </Card>
 
-      <div className="grid lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="p-4 sm:p-5" hover={false} delay={160}>
           <h2 className="font-display text-white mb-3">Proiezione</h2>
           <div className="h-44">
@@ -981,7 +981,7 @@ function SezioneContratti({ st, setJobEdit, setConfirmDlg, update, notify }) {
         </p>
         <BtnPrimary onClick={() => setJobEdit({})}>+ Contratto</BtnPrimary>
       </div>
-      <div className="grid sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {st.jobs.map((j, i) => (
           <Card key={j.id} className="p-4" delay={i * 50}>
             <div className="flex items-start justify-between gap-2">
@@ -2020,7 +2020,7 @@ function JobModal({ open, job, onClose, onSave }) {
       wide
     >
       <div className="space-y-3">
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <Label>Azienda</Label>
             <Input

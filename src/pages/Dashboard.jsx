@@ -294,7 +294,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
                   <button 
                     onClick={() => forceUpdateQuotes()} 
                     disabled={isUpdatingQuotes}
-                    className={`text-slate-500 hover:text-white transition-all text-xs flex items-center justify-center w-5 h-5 rounded-md hover:bg-white/10 ${isUpdatingQuotes ? "animate-spin text-white" : ""}`}
+                    className={`text-slate-500 hover:text-white transition-all text-sm flex items-center justify-center h-11 w-11 -m-3 rounded-full hover:bg-white/10 ${isUpdatingQuotes ? "animate-spin text-white" : ""}`}
                     title="Aggiorna quotazioni investimenti"
                   >
                     ⟳
@@ -478,7 +478,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
 
       <section className="mb-5" aria-label={`Crediti e pagamenti ricorrenti di ${labelMk(selMonth)}`}>
         <h2 className="font-display text-white mb-3">Da tenere d’occhio · {labelMk(selMonth)}</h2>
-        <div className="grid lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Card className="p-5 min-w-0" delay={300} hover={false}>
             <button onClick={() => setPage("crediti")} className="w-full flex items-center justify-between gap-3 text-left">
               <div>
@@ -498,7 +498,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
                 </button>
               ))}
               {openCredits.length === 0 && <p className="text-xs text-slate-500 pt-2">Non hai crediti aperti.</p>}
-              {openCredits.length > 4 && <button onClick={() => setPage("crediti")} className="text-xs text-indigo-300 hover:text-indigo-200">Vedi tutti i {openCredits.length} crediti →</button>}
+              {openCredits.length > 4 && <button onClick={() => setPage("crediti")} className="min-h-11 text-xs text-indigo-300 hover:text-indigo-200">Vedi tutti i {openCredits.length} crediti →</button>}
             </div>
           </Card>
 
@@ -521,18 +521,18 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
                 </button>
               ))}
               {monthRecurring.length === 0 && <p className="text-xs text-slate-500 pt-2">Nessun pagamento in scadenza questo mese.</p>}
-              {monthRecurring.length > 4 && <button onClick={() => setPage("ricorrenti")} className="text-xs text-indigo-300 hover:text-indigo-200">Vedi tutti i {monthRecurring.length} pagamenti →</button>}
+              {monthRecurring.length > 4 && <button onClick={() => setPage("ricorrenti")} className="min-h-11 text-xs text-indigo-300 hover:text-indigo-200">Vedi tutti i {monthRecurring.length} pagamenti →</button>}
             </div>
           </Card>
         </div>
       </section>
 
-      <div className="grid lg:grid-cols-5 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
         {/* Movimenti del mese */}
         <Card className="lg:col-span-3 p-5 min-w-0" delay={340} hover={false}>
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-display text-white">Movimenti di {labelMk(selMonth).toLowerCase()}</h2>
-            <button onClick={() => setPage("movimenti")} className="text-xs text-indigo-300 hover:text-indigo-200 transition-colors">Vedi tutti →</button>
+            <button onClick={() => setPage("movimenti")} className="-my-3 min-h-11 pl-3 text-xs text-indigo-300 hover:text-indigo-200 transition-colors">Vedi tutti →</button>
           </div>
           <div key={"tx-" + selMonth}>
             <TxList txs={monthTxs} catById={catById} accById={accById} onEdit={setTxModal} onDelete={softDelete} compact />

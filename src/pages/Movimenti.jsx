@@ -131,7 +131,7 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, softDelete 
 
   return (
     <div className="w-full max-w-[2400px] mx-auto">
-      <header className="mb-5 flex items-end justify-between gap-3 flex-wrap" style={{ animation: "fadeUp .5s both" }}>
+      <header className="page-header mb-5" style={{ animation: "fadeUp .5s both" }}>
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Movimenti</p>
           <h1 className="font-display text-xl sm:text-2xl text-white mt-1">Spese ed entrate nel tempo</h1>
@@ -201,7 +201,7 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, softDelete 
         {/* GRIGLIA ANIMATA E PULSANTE RESET */}
         <div className={`flex flex-col transition-all duration-300 ease-in-out overflow-hidden ${showFilters ? "max-h-125 mt-3 opacity-100" : "max-h-0 opacity-0 md:max-h-125 md:mt-3 md:opacity-100"}`}>
           
-          <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
             <Input placeholder="Cerca note, categorie, tag…" value={q} onChange={(e) => setQ(e.target.value)} />
             <Select value={fTipo} onChange={(e) => setFTipo(e.target.value)}><option value="">Tutti i tipi</option><option value="spesa">Spese</option><option value="entrata">Entrate</option><option value="trasferimento">Trasferimenti</option></Select>
             <Select value={fCat} onChange={(e) => setFCat(e.target.value)}><option value="">Tutte le categorie</option>{[...data.categories].sort((a, b) => a.ordine - b.ordine).map((c) => <option key={c.id} value={c.id}>{c.icona} {c.nome}</option>)}</Select>
@@ -227,10 +227,10 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, softDelete 
       </Card>
 
       {/* riepilogo del periodo filtrato */}
-      <div key={"sum-" + periodLabel + fCat + fConto + fTipo} className="grid grid-cols-3 gap-3 mb-4">
-        <Card className="p-3.5" delay={60}><p className="text-[11px] text-slate-500">Spese · {periodLabel.toLowerCase()}</p><CountEur value={tot.spese} cls="font-display text-lg text-rose-300 tabular-nums" /></Card>
-        <Card className="p-3.5" delay={110}><p className="text-[11px] text-slate-500">Entrate</p><CountEur value={tot.entrate} cls="font-display text-lg text-emerald-300 tabular-nums" /></Card>
-        <Card className="p-3.5" delay={160}><p className="text-[11px] text-slate-500">Saldo</p><CountEur value={tot.entrate - tot.spese} cls={`font-display text-lg tabular-nums ${tot.entrate - tot.spese >= 0 ? "text-teal-300" : "text-rose-300"}`} /></Card>
+      <div key={"sum-" + periodLabel + fCat + fConto + fTipo} className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-3 mb-4">
+        <Card className="fit-box p-3 sm:p-3.5" delay={60}><p className="text-[11px] text-slate-500">Spese · {periodLabel.toLowerCase()}</p><CountEur value={tot.spese} cls="fit-amount font-display text-rose-300 tabular-nums" /></Card>
+        <Card className="fit-box p-3 sm:p-3.5" delay={110}><p className="text-[11px] text-slate-500">Entrate</p><CountEur value={tot.entrate} cls="fit-amount font-display text-emerald-300 tabular-nums" /></Card>
+        <Card className="fit-box p-3 sm:p-3.5" delay={160}><p className="text-[11px] text-slate-500">Saldo</p><CountEur value={tot.entrate - tot.spese} cls={`fit-amount font-display tabular-nums ${tot.entrate - tot.spese >= 0 ? "text-teal-300" : "text-rose-300"}`} /></Card>
       </div>
 
       {/* grafici del periodo (anno / intervallo) */}

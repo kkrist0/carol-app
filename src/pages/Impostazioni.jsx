@@ -66,7 +66,7 @@ export function Impostazioni({
 
       <nav
         aria-label="Indice delle impostazioni"
-        className="glass-strong sticky top-2 z-20 mb-7 grid grid-cols-2 gap-2 rounded-2xl p-2 shadow-xl sm:grid-cols-4"
+        className="glass-strong sticky -top-4 md:-top-6 z-20 mb-7 grid grid-cols-2 gap-2 rounded-2xl p-2 shadow-xl sm:grid-cols-4"
       >
         <SettingsJump href="#settings-preferences" title="Preferenze" summary={`${data.settings?.theme === "light" ? "Chiaro" : "Scuro"} · ${data.settings?.currency || "EUR"}`} />
         <SettingsJump href="#settings-services" title="Collegamenti" summary={`${configuredServices}/2 configurati`} />
@@ -267,7 +267,7 @@ function SettingsSection({ id, title, description, summary, children }) {
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="mb-8 scroll-mt-28"
+      className="mb-8 last:mb-0 scroll-mt-28"
     >
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
@@ -704,7 +704,7 @@ function MailSettings({ user, connectionError, settingsRevision = 0 }) {
               <p className="text-xs text-slate-400">
                 Alternativa a Gmail, per App Password o altri provider. Il mittente SMTP deve corrispondere all’email C.A.R.O.L.; il test viene inviato a {user.email}.
               </p>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <Label>Host</Label>
                   <Input value={smtp.host} onChange={(event) => setSmtpField("host", event.target.value)} placeholder="smtp.gmail.com" autoComplete="url" />
