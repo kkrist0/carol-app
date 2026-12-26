@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { diffAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts, syncableState } from "./stateSync.js";
+import { onceWithin, diffAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts, syncableState } from "./stateSync.js";
 
 test("uses populated cloud state on first sync without a baseline", () => {
   const local = {
@@ -137,4 +137,22 @@ test("keeps additions, edits and deletions made while a sync was running", () =>
   assert.deepEqual(rebaseEdits(start, current, merged).transactions, [
     { id: "edit", importo: 2 }, { id: "same" }, { id: "cloud" }, { id: "added" },
   ]);
+});
+
+test("hands a stored value out once, only while fresh", () => {
+  let time = 0;
+  const box = onceWithin(10_000, () => time);
+
+  box.put("a");
+  time = 10_000;
+  assert.equal(box.take(), "a");
+  assert.equal(box.take(), null);
+
+  box.put("b");
+  time = 20_001;
+  assert.equal(box.take(), null);
+
+  box.put("c");
+  box.clear();
+  assert.equal(box.take(), null);
 });

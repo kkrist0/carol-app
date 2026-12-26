@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { ChevronDown, Moon, Sun } from "lucide-react";
 import { eur } from "../utils/helpers";
+import { purgeableIds, withoutPurged } from "../utils/finance";
 import { hasLogoDevKey } from "../utils/logoDev";
 import { Card } from "../components/Card";
 import { BtnPrimary, BtnGhost } from "../components/Buttons";
@@ -34,13 +35,11 @@ export function Impostazioni({
   signOutError,
 }) {
   const trash = data.transactions.filter((t) => t.deletedAt);
-  // senza il movimento collegato un credito aperto non si può più rimborsare
-  const heldByCredit = new Set((data.credits || []).filter((c) => c.riscosso < c.importo).map((c) => c.movimentoId));
-  const purgeable = new Set(trash.filter((t) => !heldByCredit.has(t.id)).map((t) => t.id));
+  const purgeable = purgeableIds(trash, data.credits);
   const emptyTrash = () => setConfirmDlg({
     msg: `Eliminare definitivamente ${purgeable.size} ${purgeable.size === 1 ? "movimento" : "movimenti"} del cestino? Questa azione non è reversibile.`,
     onOk: () => {
-      setData((d) => ({ ...d, transactions: d.transactions.filter((t) => !purgeable.has(t.id)) }));
+      setData((d) => ({ ...d, transactions: withoutPurged(d.transactions, purgeable) }));
       notify("Cestino svuotato");
     },
   });

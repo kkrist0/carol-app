@@ -203,3 +203,17 @@ export function diffAppStates(base, next) {
 
   return { upserts, deletes };
 }
+
+/** Un valore che si riprende una volta sola e solo entro `maxAge` millisecondi. */
+export function onceWithin(maxAge, now = Date.now) {
+  let held = null;
+  return {
+    put(value) { held = { value, at: now() }; },
+    take() {
+      const found = held;
+      held = null;
+      return found && now() - found.at <= maxAge ? found.value : null;
+    },
+    clear() { held = null; },
+  };
+}

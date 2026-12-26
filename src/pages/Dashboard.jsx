@@ -72,14 +72,14 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
   const [isUpdatingQuotes, setIsUpdatingQuotes] = useState(false);
 
   /* Funzione per aggiornare le quotazioni, usata all'avvio e al click */
-  const forceUpdateQuotes = useCallback(async () => {
-    if (!pf.aperte || pf.aperte.length === 0 || isUpdatingQuotes) return;
+  const forceUpdateQuotes = useCallback(async (assets = pf.aperte) => {
+    if (!assets || assets.length === 0 || isUpdatingQuotes) return;
     setIsUpdatingQuotes(true);
 
     let ciSonoAggiornamenti = false;
     const nuoviDati = {};
 
-    for (const a of pf.aperte) {
+    for (const a of assets) {
       try {
         const q = await marketData.quote(a, { forza: true });
         nuoviDati[a.id] = {
@@ -115,9 +115,9 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
 
   // All'apertura aggiorna solo le quotazioni più vecchie di 15 minuti: ogni richiesta finisce anche sul cloud
   useEffect(() => {
-    const stale = pf.aperte?.some((a) => !(Date.now() - Date.parse(data.quotes?.[a.id]?.ts) < 15 * 60000));
-    if (!stale) return undefined;
-    const timer = setTimeout(() => forceUpdateQuotes(), 0);
+    const stale = (pf.aperte || []).filter((a) => !(Date.now() - Date.parse(data.quotes?.[a.id]?.ts) < 15 * 60000));
+    if (!stale.length) return undefined;
+    const timer = setTimeout(() => forceUpdateQuotes(stale), 0);
     return () => clearTimeout(timer);
     
     // Diciamo a React di ignorare la regola, perché vogliamo che scatti SOLO al mount
@@ -291,7 +291,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
                 {/* Mostra il tasto di aggiornamento solo sul mese in corso e se ci sono investimenti */}
                 {isCurrentMonth && pf.aperte?.length > 0 && (
                   <button 
-                    onClick={forceUpdateQuotes} 
+                    onClick={() => forceUpdateQuotes()} 
                     disabled={isUpdatingQuotes}
                     className={`text-slate-500 hover:text-white transition-all text-xs flex items-center justify-center w-5 h-5 rounded-md hover:bg-white/10 ${isUpdatingQuotes ? "animate-spin text-white" : ""}`}
                     title="Aggiorna quotazioni investimenti"

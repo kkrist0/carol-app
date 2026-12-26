@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cents, nextOccurrence, positionOf } from "./finance.js";
+import { cents, nextOccurrence, positionOf, purgeableIds, withoutPurged } from "./finance.js";
 import { toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
@@ -35,4 +35,22 @@ test("compares the price with the last close before the trading day", () => {
 
 test("quotes CSV fields that would break columns or rows", () => {
   assert.equal(toCsv([["a", 1, null], ["x;y", 'il "bar"', "due\nrighe"]]), 'a;1;\n"x;y";"il ""bar""";"due\nrighe"');
+});
+
+test("keeps CSV text from being read as a formula, but not negative numbers", () => {
+  assert.equal(toCsv([["- caffè", "=1+1", "+39", "@x", "-5,50", -3]]), " - caffè; =1+1; +39; @x;-5,50;-3");
+});
+
+test("empties the trash but keeps movements of open credits and restored ones", () => {
+  const trash = { deletedAt: "2026-12-01" };
+  const transactions = [{ id: "open", ...trash }, { id: "paid", ...trash }, { id: "plain", ...trash }, { id: "live" }];
+  const ids = purgeableIds(transactions, [
+    { movimentoId: "open", importo: 10, riscosso: 4 },
+    { movimentoId: "paid", importo: 10, riscosso: 10 },
+  ]);
+
+  assert.deepEqual([...ids], ["paid", "plain"]);
+  // "plain" ripristinato mentre la conferma era aperta
+  const now = transactions.map((t) => (t.id === "plain" ? { id: "plain" } : t));
+  assert.deepEqual(withoutPurged(now, ids).map((t) => t.id), ["open", "plain", "live"]);
 });

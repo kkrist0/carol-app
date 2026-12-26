@@ -37,3 +37,12 @@ export function nextOccurrence(date, frequency, day) {
   }
   return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}`;
 }
+
+/** Movimenti del cestino che si possono eliminare: senza quello collegato un credito aperto non si rimborsa più. */
+export function purgeableIds(transactions, credits = []) {
+  const held = new Set(credits.filter((c) => c.riscosso < c.importo).map((c) => c.movimentoId));
+  return new Set(transactions.filter((t) => t.deletedAt && !held.has(t.id)).map((t) => t.id));
+}
+
+/** Elimina solo ciò che è ancora nel cestino: un movimento ripristinato nel frattempo resta. */
+export const withoutPurged = (transactions, ids) => transactions.filter((t) => !(t.deletedAt && ids.has(t.id)));

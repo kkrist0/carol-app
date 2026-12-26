@@ -62,7 +62,8 @@ export function convertTripExpenses(data) {
 /** CSV per Excel italiano: separatore ";", virgolette solo dove servono. */
 export const toCsv = (rows) => rows
   .map((row) => row.map((value) => {
-    const text = s(value);
+    // Excel leggerebbe "- caffè" o "=..." come formula; i numeri negativi restano numeri
+    const text = s(value).replace(/^(?!-?\d+(,\d+)?$)(?=[=+\-@])/, " ");
     return /[;"\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }).join(";"))
   .join("\n");
