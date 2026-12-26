@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cents, nextOccurrence, positionOf } from "./finance.js";
+import { toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
 test("keeps the average cost after a partial sale", () => {
@@ -30,4 +31,8 @@ test("compares the price with the last close before the trading day", () => {
   const history = [{ data: "2026-06-01", prezzo: 90 }, { data: "2026-12-23", prezzo: 99 }, { data: "2026-12-24", prezzo: 100 }];
   assert.equal(previousClose(history, "2026-12-24"), 99);
   assert.equal(previousClose(history.slice(2), "2026-12-24"), null);
+});
+
+test("quotes CSV fields that would break columns or rows", () => {
+  assert.equal(toCsv([["a", 1, null], ["x;y", 'il "bar"', "due\nrighe"]]), 'a;1;\n"x;y";"il ""bar""";"due\nrighe"');
 });

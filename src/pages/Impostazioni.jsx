@@ -34,6 +34,16 @@ export function Impostazioni({
   signOutError,
 }) {
   const trash = data.transactions.filter((t) => t.deletedAt);
+  // senza il movimento collegato un credito aperto non si può più rimborsare
+  const heldByCredit = new Set((data.credits || []).filter((c) => c.riscosso < c.importo).map((c) => c.movimentoId));
+  const purgeable = new Set(trash.filter((t) => !heldByCredit.has(t.id)).map((t) => t.id));
+  const emptyTrash = () => setConfirmDlg({
+    msg: `Eliminare definitivamente ${purgeable.size} ${purgeable.size === 1 ? "movimento" : "movimenti"} del cestino? Questa azione non è reversibile.`,
+    onOk: () => {
+      setData((d) => ({ ...d, transactions: d.transactions.filter((t) => !purgeable.has(t.id)) }));
+      notify("Cestino svuotato");
+    },
+  });
   const fileRef = useRef(null);
   const configuredServices = [
     user,
@@ -203,6 +213,16 @@ export function Impostazioni({
               <p className="text-xs text-slate-500">Il cestino è vuoto.</p>
             )}
           </div>
+          {trash.length > purgeable.size && (
+            <p className="text-xs text-slate-500 mt-3">
+              I movimenti collegati a un credito aperto restano nel cestino anche svuotandolo.
+            </p>
+          )}
+          {purgeable.size > 0 && (
+            <BtnGhost onClick={emptyTrash} className="mt-3 py-1.5! text-xs!">
+              Svuota cestino
+            </BtnGhost>
+          )}
         </Card>
 
         <Card className="p-5" hover={false} delay={240}>

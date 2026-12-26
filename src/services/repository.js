@@ -4,6 +4,7 @@ import { supabase } from './supabase';
 import { diffAppStates, syncableState } from './stateSync';
 
 const SYNC_BASE_KEY = "__app_sync_base";
+const FIRST_PULL_MAX_AGE = 10_000;
 
 export class SyncError extends Error {
   constructor(message, { retriable = true, hint = "" } = {}) { super(message); this.name = "SyncError"; this.retriable = retriable; this.hint = hint; }
@@ -102,9 +103,10 @@ class SupabaseProvider extends DataProvider {
   }
 }
 class FinanceRepository {
-  constructor() { this.local = new LocalProvider(); this.remote = null; this.userId = null; }
+  constructor() { this.local = new LocalProvider(); this.remote = null; this.userId = null; this.firstPull = null; }
   setAuthenticatedUser(userId) {
     this.userId = userId || null;
+    this.firstPull = null;
     this.resetRemote();
   }
   /** Riparte da zero: senza account non c'è nessun cloud. */
@@ -146,6 +148,21 @@ class FinanceRepository {
   }
   saveLocal(state) { return this.local.write(state); }
   pull() { if (!this.remote) throw new SyncError("Sincronizzazione non configurata.", { retriable: false }); return this.remote.read(); }
+  /** Il download che apre l'account: resta da parte per il primo caricamento. */
+  async pullFirst() {
+    const remote = this.remote;
+    const data = await this.pull();
+    if (data && remote === this.remote) this.firstPull = { data, revision: remote.revision, at: Date.now() };
+    return data;
+  }
+  /** Una volta sola e solo se recente: una copia vecchia annullerebbe modifiche più nuove. */
+  takeFirstPull() {
+    const first = this.firstPull;
+    this.firstPull = null;
+    if (!first || Date.now() - first.at > FIRST_PULL_MAX_AGE) return null;
+    this.setRemoteBaseline(first.data, first.revision);
+    return first.data;
+  }
   async push(state) {
     if (!this.remote) throw new SyncError("Sincronizzazione non configurata.", { retriable: false });
     const result = await this.remote.write(state);

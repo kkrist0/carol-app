@@ -11,7 +11,7 @@ import {
 
 import {
   eur,
-  todayISO,
+  todayISO, toCsv,
   convertTripExpenses,
   monthKey,
   addMonthsMk,
@@ -332,7 +332,7 @@ export default function App() {
     let active = true;
     storage.setScope(userId);
     repository.setAuthenticatedUser(userId);
-    Promise.all([repository.pull(), repository.loadLegacyLocal()])
+    Promise.all([repository.pullFirst(), repository.loadLegacyLocal()])
       .then(([remoteData, legacyData]) => {
         if (!active) return;
         if (remoteData) {
@@ -651,7 +651,8 @@ useEffect(() => {
       if (repository.hasRemote) {
         setSyncState("pulling");
         try {
-          const remote = await repository.pull();
+          // i dati appena scaricati per aprire l'account, se ci sono: niente secondo download
+          const remote = repository.takeFirstPull() ?? await repository.pull();
           if (remote) {
             const saved = hasLocalData ? await repository.loadSyncBase() : null;
             const current = dataRef.current || d;
@@ -1412,6 +1413,7 @@ useEffect(() => {
         "Metodo",
         "Note",
         "Tag",
+        "Conto destinazione",
       ],
     ];
     txs.forEach((t) =>
@@ -1422,13 +1424,14 @@ useEffect(() => {
         accById[t.conto]?.nome || "",
         String(t.importo).replace(".", ","),
         t.metodo || "",
-        (t.note || "").replace(/;/g, ","),
+        t.note || "",
         (t.tags || []).join("|"),
+        accById[t.contoDest]?.nome || "",
       ])
     );
     download(
       `C.A.R.O.L.-movimenti-${todayISO()}.csv`,
-      "\uFEFF" + rows.map((r) => r.join(";")).join("\n"),
+      "\uFEFF" + toCsv(rows),
       "text/csv"
     );
   };

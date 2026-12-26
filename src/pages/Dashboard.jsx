@@ -113,8 +113,10 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
     setIsUpdatingQuotes(false);
   }, [pf.aperte, isUpdatingQuotes, update]);
 
-  // Esegue l'aggiornamento in automatico all'apertura della pagina
+  // All'apertura aggiorna solo le quotazioni più vecchie di 15 minuti: ogni richiesta finisce anche sul cloud
   useEffect(() => {
+    const stale = pf.aperte?.some((a) => !(Date.now() - Date.parse(data.quotes?.[a.id]?.ts) < 15 * 60000));
+    if (!stale) return undefined;
     const timer = setTimeout(() => forceUpdateQuotes(), 0);
     return () => clearTimeout(timer);
     

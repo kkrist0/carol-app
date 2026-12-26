@@ -59,6 +59,13 @@ export function convertTripExpenses(data) {
   }
   return data;
 }
+/** CSV per Excel italiano: separatore ";", virgolette solo dove servono. */
+export const toCsv = (rows) => rows
+  .map((row) => row.map((value) => {
+    const text = s(value);
+    return /[;"\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  }).join(";"))
+  .join("\n");
 export const budgetKey = (categoryId, subcategory = "") => subcategory ? `${categoryId}::${subcategory}` : categoryId;
 export const parseBudgetKey = (key) => { const [categoryId, ...parts] = String(key).split("::"); return { categoryId, subcategory: parts.join("::") }; };
 export const annoCorr = String(new Date().getFullYear());
