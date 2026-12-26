@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { ArrowDownRight, CalendarClock } from "lucide-react";
 import { eur, fmtDate, monthKey, todayISO, addMonthsMk, labelMk, labelMkShortEn, parseBudgetKey } from "../utils/helpers";
+import { countsFrom } from "../utils/finance";
 import { Card } from "../components/Card";
 import { ChartTip } from "../components/charts/ChartTip";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
@@ -144,7 +145,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
   const creditMovementDates = useMemo(
     () => new Map((data.transactions || [])
       .filter((transaction) => transaction.tipo === "spesa")
-      .map((transaction) => [transaction.id, transaction.data])),
+      .map((transaction) => [transaction.id, countsFrom(transaction)])),
     [data.transactions]
   );
   const today = todayISO();

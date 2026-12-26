@@ -3,6 +3,8 @@ import { COUNTRY_PATHS, countryFlag, countryLabel, countryRegion, geocodingServi
 import { dayCount, daysTo, ensureTravelCategory, eur, fmtDate, todayISO, tripStatus, uid } from "../utils/helpers";
 import { useTripStats } from "../hooks/useTrips";
 import { BtnGhost, BtnPrimary } from "../components/Buttons";
+import { ContaSubito } from "../components/shared/ContaSubito";
+import { keptContaDal, trashTrip } from "../utils/finance";
 import { Card } from "../components/Card";
 import { COLOR_SET, HOME_BASE, MESI, metodiSpesa, TRIP_ICONS } from "../config/constants";
 import { Chip, CountEur, EmptyState } from "../components/Typography";
@@ -607,7 +609,7 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quick
 
   const trips = useMemo(() => data.trips || [], [data.trips]);
   const expenses = useMemo(
-    () => (data.transactions || []).filter((transaction) => transaction.tripId),
+    () => (data.transactions || []).filter((transaction) => transaction.tripId && !transaction.deletedAt),
     [data.transactions],
   );
   const wishlist = useMemo(() => data.wishlist || [], [data.wishlist]);
@@ -637,8 +639,8 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quick
     notify(trips.some((x) => x.id === t.id) ? "Viaggio aggiornato" : `"${t.nome}" aggiunto`);
   };
   const removeTrip = (t) => setConfirmDlg({
-    msg: `Eliminare il viaggio "${t.nome}" e le sue ${expenses.filter((e) => e.tripId === t.id).length} spese?`,
-    onOk: () => { update((d) => { d.trips = d.trips.filter((x) => x.id !== t.id); d.transactions = d.transactions.filter((transaction) => transaction.tripId !== t.id); return d; }); setOpenTrip(null); setSel(null); notify("Viaggio eliminato"); },
+    msg: `Eliminare il viaggio "${t.nome}" e le sue ${expenses.filter((e) => e.tripId === t.id).length} spese? Le spese vanno nel cestino.`,
+    onOk: () => { update((d) => { trashTrip(d, t.id); return d; }); setOpenTrip(null); setSel(null); notify("Viaggio eliminato"); },
   });
 
   const countryInfo = country ? st.perPaese[country] : null;
@@ -1022,7 +1024,7 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
   const [expModal, setExpModal] = useState(null);
   const [lightbox, setLightbox] = useState(null);
   const expenses = useMemo(() => (data.transactions || [])
-    .filter((transaction) => transaction.tripId === trip.id)
+    .filter((transaction) => transaction.tripId === trip.id && !transaction.deletedAt)
     .sort((a, b) => b.data.localeCompare(a.data)), [data.transactions, trip.id]);
   const totale = expenses.reduce((s, e) => s + e.importo, 0);
   const gg = dayCount(trip.partenza, trip.ritorno);
@@ -1073,6 +1075,7 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
         ricevuta: e.ricevuta || "",
         tags: [...new Set([...(existing.tags || []), "viaggio"])],
         tripId: trip.id,
+        contaDal: keptContaDal(e),
       };
       if (index >= 0) d.transactions[index] = transaction;
       else d.transactions.push(transaction);
@@ -1084,8 +1087,8 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
   };
 
   const delExp = (id) => setConfirmDlg({
-    msg: "Eliminare questa spesa del viaggio dal bilancio?",
-    onOk: () => { update((d) => { d.transactions = d.transactions.filter((transaction) => transaction.id !== id); return d; }); notify("Spesa eliminata"); },
+    msg: "Spostare questa spesa del viaggio nel cestino?",
+    onOk: () => { update((d) => { const tx = d.transactions.find((transaction) => transaction.id === id); if (tx) tx.deletedAt = new Date().toISOString(); return d; }); notify("Spesa spostata nel cestino"); },
   });
 
   return createPortal(
@@ -1577,7 +1580,8 @@ function TripExpenseForm({ open, exp, trip, accounts, categories, onClose, onSav
       descrizione: exp?.note?.replace(`${trip.nome}: `, "") || "",
       metodo: exp?.metodo || metodiSpesa[0],
       conto: exp?.conto || accounts[0]?.id || "", 
-      ricevuta: exp?.ricevuta || "" 
+      ricevuta: exp?.ricevuta || "",
+      contaDal: exp?.contaDal 
     };
   });
 
@@ -1625,6 +1629,8 @@ function TripExpenseForm({ open, exp, trip, accounts, categories, onClose, onSav
             />
           </div>
         </div>
+
+        <ContaSubito data={f.data} value={f.contaDal} onChange={(v) => set("contaDal", v)} />
 
         {/* CONTO E METODO AFFIANCATI */}
         <div className="grid grid-cols-2 gap-3">

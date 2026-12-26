@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cents, nextOccurrence, positionOf, purgeableIds, withoutPurged } from "./finance.js";
+import { balancesAt, cents, countsFrom, keptContaDal, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, withoutPurged } from "./finance.js";
 import { toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
@@ -53,4 +53,36 @@ test("empties the trash but keeps movements of open credits and restored ones", 
   // "plain" ripristinato mentre la conferma era aperta
   const now = transactions.map((t) => (t.id === "plain" ? { id: "plain" } : t));
   assert.deepEqual(withoutPurged(now, ids).map((t) => t.id), ["open", "plain", "live"]);
+});
+
+test("counts only existing accounts, and future movements from their day", () => {
+  const accounts = [{ id: "bank", saldoIniziale: 100 }, { id: "cash", saldoIniziale: 0 }];
+  const txs = [
+    { tipo: "spesa", conto: "gone", importo: 50, data: "2026-01-01" },
+    { tipo: "trasferimento", conto: "bank", contoDest: "gone", importo: 10, data: "2026-01-02" },
+    { tipo: "trasferimento", conto: "bank", contoDest: "cash", importo: 5, data: "2026-01-02" },
+    { tipo: "spesa", conto: "bank", importo: 20, data: "2026-08-01" },
+    { tipo: "spesa", conto: "bank", importo: 30, data: "2026-08-01", contaDal: "2026-02-01" },
+  ];
+
+  assert.deepEqual(balancesAt(accounts, txs, "2026-01-31"), { bank: 85, cash: 5 });
+  assert.equal(netWorthAt(accounts, txs, "2026-02-01"), 60);
+  assert.equal(netWorthAt(accounts, txs, "2026-08-01"), 40);
+});
+
+test("keeps the early date only while it comes before the movement", () => {
+  assert.equal(keptContaDal({ data: "2026-08-01", contaDal: "2026-02-01" }), "2026-02-01");
+  assert.equal(keptContaDal({ data: "2026-01-01", contaDal: "2026-02-01" }), undefined);
+  assert.equal(countsFrom({ data: "2026-01-01", contaDal: "2026-02-01" }), "2026-01-01");
+});
+
+test("moves the expenses of a deleted trip to the trash", () => {
+  const data = {
+    trips: [{ id: "t1" }, { id: "t2" }],
+    transactions: [{ id: "a", tripId: "t1" }, { id: "b", tripId: "t1", deletedAt: "old" }, { id: "c", tripId: "t2" }],
+  };
+  trashTrip(data, "t1", "now");
+
+  assert.deepEqual(data.trips, [{ id: "t2" }]);
+  assert.deepEqual(data.transactions, [{ id: "a", deletedAt: "now" }, { id: "b", deletedAt: "old" }, { id: "c", tripId: "t2" }]);
 });

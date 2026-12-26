@@ -58,6 +58,11 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg, quickCreate })
       notify("Aggiungi un conto prima di registrare il pagamento");
       return;
     }
+    if (!data.accounts.some((account) => account.id === item.conto)) {
+      notify("Il conto di questo pagamento non esiste più: scegline un altro");
+      setEditing(item);
+      return;
+    }
     update((d) => {
       const current = d.recurringPayments.find((entry) => entry.id === item.id);
       if (!current) return d;
@@ -69,7 +74,7 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg, quickCreate })
         categoria: current.categoria || null,
         sottocategoria: current.sottocategoria || "",
         compagnia: current.compagnia || undefined,
-        conto: current.conto || d.accounts[0].id,
+        conto: current.conto,
         metodo: "Addebito",
         note: `Pagamento ricorrente: ${current.nome}`,
         tags: [],
@@ -230,7 +235,7 @@ function RecurringModal({ entry, categories, accounts, existingCompanies, onClos
     categoria: entry?.categoria || "",
     sottocategoria: entry?.sottocategoria || "",
     compagnia: entry?.compagnia || "",
-    conto: entry?.conto || accounts[0]?.id || "",
+    conto: entry?.conto ? (accounts.some((account) => account.id === entry.conto) ? entry.conto : "") : accounts[0]?.id || "",
     rateRimanenti: entry?.rateRimanenti ?? "",
     attivo: entry?.attivo ?? true,
   }));

@@ -1,11 +1,13 @@
 import { memo, useState } from "react";
-import { eur } from "../../utils/helpers";
+import { eur, todayISO } from "../../utils/helpers";
+import { countsFrom } from "../../utils/finance";
 import { CompanyLogo } from "./CompanyLogo";
 
 // eslint-disable-next-line no-unused-vars
 export const TxRow = memo(function TxRow({ t, c, contoNome, contoColore, contoDestNome, contoDestColore, onEdit, compact, i }) {
   const isIn = t.tipo === "entrata";
   const isTr = t.tipo === "trasferimento";
+  const futuro = t.data > todayISO() ? (countsFrom(t) > todayISO() ? "in programma" : "già nel saldo") : null;
   const categoryIcon = c?.icona || "•";
   const categoryInitial = (c?.nome || "").trim().charAt(0).toLocaleUpperCase("it-IT") || categoryIcon;
   const categoryColor = c?.colore || "#94A3B8";
@@ -47,6 +49,7 @@ export const TxRow = memo(function TxRow({ t, c, contoNome, contoColore, contoDe
       <div className="min-w-0 flex-1">
         <p className="text-sm text-white truncate">{t.note || (isTr ? "Trasferimento tra conti" : c?.nome || "Movimento")}</p>
         <div className="flex flex-nowrap gap-1.5 mt-1.5 min-w-0 overflow-hidden">
+          {futuro && <span className="shrink-0 rounded-full border border-white/20 px-2 py-1 text-[10px] text-slate-400">{futuro}</span>}
           <span
             className={`min-w-0 max-w-full truncate rounded-full px-3 py-1 text-[10px] font-semibold ${isTr ? "border-2 border-transparent" : "border"}`}
             style={isTr

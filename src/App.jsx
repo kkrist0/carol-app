@@ -36,6 +36,7 @@ import {
 } from "./config/constants";
 
 // --- SERVIZI ---
+import { balancesAt, countsFrom, keptContaDal, netDelta, netWorthAt } from "./utils/finance";
 import { repository, syncableState } from "./services/repository";
 import { equalAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts } from "./services/stateSync";
 
@@ -964,22 +965,10 @@ useEffect(() => {
     [data]
   );
 
-  const balances = useMemo(() => {
-    const b = {};
-    (data?.accounts || []).forEach((a) => (b[a.id] = a.saldoIniziale));
-    const has = (id) => Object.prototype.hasOwnProperty.call(b, id);
-    txs.forEach((t) => {
-      if (t.tipo === "entrata") {
-        if (has(t.conto)) b[t.conto] += t.importo;
-      } else if (t.tipo === "spesa") {
-        if (has(t.conto)) b[t.conto] -= t.importo;
-      } else if (t.tipo === "trasferimento") {
-        if (has(t.conto)) b[t.conto] -= t.importo;
-        if (has(t.contoDest)) b[t.contoDest] += t.importo;
-      }
-    });
-    return b;
-  }, [txs, data]);
+  const balances = useMemo(
+    () => balancesAt(data?.accounts || [], txs, todayISO()),
+    [txs, data]
+  );
 
   const patrimonio = useMemo(
     () => Object.values(balances).reduce((s, v) => s + v, 0),
@@ -1040,27 +1029,13 @@ useEffect(() => {
   const cur = monthStats(selMonth);
   const prev = monthStats(addMonthsMk(selMonth, -1));
 
-  const base0 = useMemo(
-    () => (data?.accounts || []).reduce((s, a) => s + a.saldoIniziale, 0),
-    [data]
-  );
-
+  // mai oltre oggi: i movimenti futuri entrano nel saldo quando arriva il loro giorno
   const patAt = useCallback(
-    (iso) =>
-      base0 +
-      txs
-        .filter((t) => t.data <= iso)
-        .reduce(
-          (s, t) =>
-            s +
-            (t.tipo === "entrata"
-              ? t.importo
-              : t.tipo === "spesa"
-              ? -t.importo
-              : 0),
-          0
-        ),
-    [base0, txs]
+    (iso) => {
+      const today = todayISO();
+      return netWorthAt(data?.accounts || [], txs, iso < today ? iso : today);
+    },
+    [data, txs]
   );
 
   const anchorIso = isCurrentMonth ? todayISO() : endOfMonthIso(selMonth);
@@ -1072,17 +1047,12 @@ useEffect(() => {
         (s, a) => s + a.saldoIniziale,
         0
       );
-      const events = [...txs]
-        .sort((a, b) => a.data.localeCompare(b.data))
-        .map((t) => ({
-          d: t.data,
-          delta:
-            t.tipo === "entrata"
-              ? t.importo
-              : t.tipo === "spesa"
-              ? -t.importo
-              : 0,
-        }));
+      const known = balancesAt(data?.accounts || [], [], endIso);
+      const today = todayISO();
+      const events = txs
+        .map((t) => ({ d: countsFrom(t), delta: netDelta(t, known) }))
+        .filter((event) => event.d <= today)
+        .sort((a, b) => a.d.localeCompare(b.d));
       const end = new Date(endIso + "T12:00:00");
       const out = [];
       const firstDate = new Date(end);
@@ -1174,6 +1144,7 @@ useEffect(() => {
         ricevuta: e.ricevuta,
         tags: ["viaggio"],
         tripId: trip.id,
+        contaDal: keptContaDal(e),
       });
       d.transactions.sort((a, b) => b.data.localeCompare(a.data));
       return d;
@@ -1376,8 +1347,10 @@ useEffect(() => {
       onOk: async () => {
         try {
           const r = await storage?.get(BACKUP_PREFIX + slot);
-          const b = JSON.parse(r.value);
-          setData(fromBackup(b.data));
+          const restored = fromBackup(JSON.parse(r.value).data);
+          // prima si legge e poi si salva: la copia nuova può finire proprio in quel posto
+          if (!(await manualBackup())) return;
+          setData(restored);
           notify("Backup ripristinato");
         } catch {
           notify("Impossibile leggere il backup");

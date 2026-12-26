@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { addMonthsMk, endOfMonthIso, eur, labelMk, labelMkShort, mkOf, monthKey, parseMk, todayISO } from "../utils/helpers";
+import { netWorthAt } from "../utils/finance";
 import { MESI, YEAR_MAX, YEAR_MIN } from "../config/constants";
 import { Card } from "../components/Card";
 import { MonthNavigator } from "../components/shared/MonthNavigator";
@@ -56,8 +57,10 @@ export function Report({ txs, catById, monthStats, data, update }) {
   const periodLabel = mode === "mese" ? labelMk(pMk) : mode === "anno" ? `Anno ${pYear}` : `${labelMk(periodMonths[0])} → ${labelMk(periodMonths[periodMonths.length - 1])}`;
 
   /* patrimonio a una certa data */
-  const base0 = useMemo(() => (data?.accounts || []).reduce((s, a) => s + a.saldoIniziale, 0), [data]);
-  const patAt = useCallback((iso) => base0 + txs.filter((t) => t.data <= iso).reduce((s, t) => s + (t.tipo === "entrata" ? t.importo : t.tipo === "spesa" ? -t.importo : 0), 0), [base0, txs]);
+  const patAt = useCallback((iso) => {
+    const today = todayISO();
+    return netWorthAt(data?.accounts || [], txs, iso < today ? iso : today);
+  }, [data, txs]);
 
   /* statistiche aggregate del periodo */
   const pStats = useMemo(() => {

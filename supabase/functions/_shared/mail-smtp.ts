@@ -1,4 +1,4 @@
-import nodemailer from "npm:nodemailer@6.9.10";
+import nodemailer from "npm:nodemailer@10.6.5";
 import { MailError } from "./mail-http.ts";
 import { normalizeSmtpConfig, SmtpConfigError } from "./mail-smtp-config.js";
 

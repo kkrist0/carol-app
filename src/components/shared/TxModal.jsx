@@ -5,6 +5,8 @@ import Modal from "../Modal";
 import { BtnGhost, BtnPrimary } from "../Buttons";
 import { metodiEntrata, metodiSpesa } from "../../config/constants";
 import { CompanyAutocomplete } from "./CompanyAutocomplete";
+import { ContaSubito } from "./ContaSubito";
+import { keptContaDal } from "../../utils/finance";
 import { hasLogoDevKey } from "../../utils/logoDev";
 
 export function TxModal(props) {
@@ -53,6 +55,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
       id: tx?.id,
       tripId: tx?.tripId,
       ricevuta: tx?.ricevuta,
+      contaDal: tx?.contaDal,
     };
   });
   
@@ -75,7 +78,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
     if (!(importo > 0)) return;
     if (isTr) {
       if (!form.conto || !form.contoDest || form.conto === form.contoDest) return;
-      onSave({ id: form.id, tipo: "trasferimento", importo, data: form.data, conto: form.conto, contoDest: form.contoDest, categoria: null, sottocategoria: "", metodo: "Trasferimento", note: form.note, tags: [] });
+      onSave({ id: form.id, tipo: "trasferimento", importo, data: form.data, conto: form.conto, contoDest: form.contoDest, categoria: null, sottocategoria: "", metodo: "Trasferimento", note: form.note, tags: [], contaDal: keptContaDal(form) });
     } else {
       if (!form.categoria) return;
       const gruppo = form.gruppo || (spendGroups[0] || (form.tipo === "entrata" ? "Entrate" : "Wants"));
@@ -87,6 +90,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
         importo,
         gruppo,
         compagnia: form.compagnia?.trim() || undefined,
+        contaDal: keptContaDal(form),
         tags: form.tags.split(",").map((s) => s.trim()).filter(Boolean),
       });
     }
@@ -161,6 +165,8 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
             />
           </div>
         </div>
+
+        <ContaSubito data={form.data} value={form.contaDal} onChange={(v) => set("contaDal", v)} />
 
         {isTr ? (
           <>

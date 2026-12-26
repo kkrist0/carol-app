@@ -46,3 +46,43 @@ export function purgeableIds(transactions, credits = []) {
 
 /** Elimina solo ciò che è ancora nel cestino: un movimento ripristinato nel frattempo resta. */
 export const withoutPurged = (transactions, ids) => transactions.filter((t) => !(t.deletedAt && ids.has(t.id)));
+
+/** Giorno da cui un movimento conta nei saldi: la sua data, o prima se segnato "conta già". */
+export const countsFrom = (t) => (t.contaDal && t.contaDal < t.data ? t.contaDal : t.data);
+
+/** `contaDal` da salvare: serve solo se anticipa la data del movimento. */
+export const keptContaDal = (t) => (t.contaDal && t.contaDal < t.data ? t.contaDal : undefined);
+
+/** Effetto di un movimento sulla somma dei conti in `balances`: un conto che non esiste non conta. */
+export function netDelta(t, balances) {
+  const has = (id) => Object.hasOwn(balances, id);
+  if (t.tipo === "entrata") return has(t.conto) ? t.importo : 0;
+  if (t.tipo === "spesa") return has(t.conto) ? -t.importo : 0;
+  if (t.tipo === "trasferimento") return (has(t.contoDest) ? t.importo : 0) - (has(t.conto) ? t.importo : 0);
+  return 0;
+}
+
+/** Saldo di ogni conto esistente alla data `iso`. */
+export function balancesAt(accounts, txs, iso) {
+  const b = Object.fromEntries(accounts.map((a) => [a.id, a.saldoIniziale]));
+  const move = (id, amount) => { if (Object.hasOwn(b, id)) b[id] += amount; };
+  for (const t of txs) {
+    if (countsFrom(t) > iso) continue;
+    move(t.conto, t.tipo === "entrata" ? t.importo : -t.importo);
+    if (t.tipo === "trasferimento") move(t.contoDest, t.importo);
+  }
+  return b;
+}
+
+export const netWorthAt = (accounts, txs, iso) =>
+  Object.values(balancesAt(accounts, txs, iso)).reduce((s, v) => s + v, 0);
+
+/** Elimina un viaggio: le sue spese vanno nel cestino, senza più il legame col viaggio. */
+export function trashTrip(data, tripId, now = new Date().toISOString()) {
+  data.trips = data.trips.filter((trip) => trip.id !== tripId);
+  for (const t of data.transactions) {
+    if (t.tripId !== tripId) continue;
+    delete t.tripId;
+    t.deletedAt ||= now;
+  }
+}

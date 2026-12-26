@@ -22,7 +22,7 @@ async function encryptionKey() {
   const secret = Deno.env.get("MAIL_ENCRYPTION_KEY");
   if (!secret) throw new MailError("MAIL_ENCRYPTION_KEY_MISSING", "Chiave di cifratura email non configurata.", 500);
 
-  let raw: Uint8Array;
+  let raw: Uint8Array<ArrayBuffer>;
   try {
     raw = decodeBase64(secret);
   } catch {
