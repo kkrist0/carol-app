@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { X } from "lucide-react";
 import { CompanyLogo } from "./CompanyLogo";
-import { Label } from "../Forms";
+import { Label } from "../ui/Forms";
 
 // Catalogo predefinito di brand e compagnie popolari (Italia e Internazionale)
 const POPULAR_COMPANIES = [

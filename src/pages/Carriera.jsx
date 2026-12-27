@@ -4,21 +4,21 @@ import { Check, ChevronDown, FileText, Link2, Pencil, Plus, Trash2, X, Zap } fro
 import { ResponsiveContainer, ComposedChart, Area, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip } from "recharts";
 import { eur, fmtDate, todayISO, monthKey, labelMk, parseMk, mkOf, uid } from "../utils/helpers";
 import { cedoliniStore } from "../services/cedoliniStore";
-import { Card } from "../components/Card";
-import { BtnPrimary, BtnGhost } from "../components/Buttons";
-import { Input, Select, Label } from "../components/Forms";
-import { Chip, EmptyState } from "../components/Typography";
-import Modal from "../components/Modal";
+import { Card } from "../components/ui/Card";
+import { BtnPrimary, BtnGhost } from "../components/ui/Buttons";
+import { Input, Select, Label } from "../components/ui/Forms";
+import { Chip, EmptyState } from "../components/ui/Typography";
+import Modal from "../components/ui/Modal";
 import { MESI } from "../config/constants";
 import { ChartTip } from "../components/charts/ChartTip";
-import { Spinner } from "../components/Spinner";
+import { Spinner } from "../components/ui/Spinner";
 import { nettoTotale, quotaTfrAnnua, useCarrieraStats } from "../hooks/useCarriera";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Segmented } from "../components/ui/Segmented";
 import { PeriodStepper } from "../components/ui/PeriodStepper";
 import { StatGroup } from "../components/ui/StatGroup";
 import { Meter } from "../components/ui/Meter";
-import { AXIS, CURSOR, GRID } from "../components/ui/chartTheme";
+import { AXIS, CURSOR, GRID } from "../components/charts/chartTheme";
 
 export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
   const [tab, setTab] = useState("stipendio");

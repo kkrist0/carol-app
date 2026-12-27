@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { Check, Pause, Play, Plus, Trash2 } from "lucide-react";
-import { BtnGhost, BtnPrimary } from "../components/Buttons";
-import { Card } from "../components/Card";
-import { Input, Label, Select } from "../components/Forms";
+import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
+import { Card } from "../components/ui/Card";
+import { Input, Label, Select } from "../components/ui/Forms";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatGroup } from "../components/ui/StatGroup";
-import Modal from "../components/Modal";
+import Modal from "../components/ui/Modal";
 import { CompanyAutocomplete } from "../components/shared/CompanyAutocomplete";
 import { eur, fmtDate, todayISO, uid } from "../utils/helpers";
 import { nextOccurrence } from "../utils/finance";

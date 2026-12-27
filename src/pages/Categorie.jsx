@@ -2,10 +2,10 @@ import { useState, useRef, useMemo } from "react";
 import { Copy, GripVertical, Plus, Trash2, X } from "lucide-react";
 import { dropCategory, eur, getCategoryGroups, uid } from "../utils/helpers";
 import { EMOJI_SET } from "../config/constants";
-import { Card } from "../components/Card";
-import { BtnPrimary, BtnGhost } from "../components/Buttons";
-import { Input, Label } from "../components/Forms";
-import Modal from "../components/Modal";
+import { Card } from "../components/ui/Card";
+import { BtnPrimary, BtnGhost } from "../components/ui/Buttons";
+import { Input, Label } from "../components/ui/Forms";
+import Modal from "../components/ui/Modal";
 import { PageHeader } from "../components/ui/PageHeader";
 import { ColorPicker, EmojiPicker } from "../components/ui/SwatchPicker";
 

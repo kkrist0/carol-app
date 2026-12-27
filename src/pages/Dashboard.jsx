@@ -2,21 +2,21 @@ import { useState, useMemo, useEffect, useCallback } from "react";
 import { RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 import { eur, fmtDate, monthKey, todayISO, addMonthsMk, labelMk, labelMkShort, parseBudgetKey } from "../utils/helpers";
 import { countsFrom } from "../utils/finance";
-import { Card } from "../components/Card";
+import { Card } from "../components/ui/Card";
 import { ChartTip } from "../components/charts/ChartTip";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { usePortfolio } from "../hooks/usePortfolio";
 import { useCarrieraStats } from "../hooks/useCarriera";
 import { marketData } from "../services/markets";
 import { MonthNavigator } from "../components/shared/MonthNavigator";
-import { CountEur, EmptyState } from "../components/Typography";
+import { CountEur, EmptyState } from "../components/ui/Typography";
 import { TxList } from "../components/shared/TxList";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Segmented } from "../components/ui/Segmented";
 import { Meter } from "../components/ui/Meter";
 import { StatGroup } from "../components/ui/StatGroup";
 import { Dot, ListRow } from "../components/ui/ListRow";
-import { AXIS } from "../components/ui/chartTheme";
+import { AXIS } from "../components/charts/chartTheme";
 
 export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, cur, series, chartRange, setChartRange, txs, catById, accById, data, update, setTxModal, setPage }) {
   const budgetEntries = Object.entries(data.budgets || {});

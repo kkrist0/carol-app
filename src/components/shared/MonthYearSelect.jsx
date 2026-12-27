@@ -1,6 +1,6 @@
 import { MESI, YEAR_MAX, YEAR_MIN } from "../../config/constants";
 import { parseMk, mkOf } from "../../utils/helpers";
-import { Select } from "../Forms";
+import { Select } from "../ui/Forms";
 
 export function MonthYearSelect({ value, onChange }) {
   const { y, m } = parseMk(value);

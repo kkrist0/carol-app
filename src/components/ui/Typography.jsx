@@ -1,5 +1,5 @@
-import { useCountUp } from "../hooks/useCountUp";
-import { eur } from "../utils/helpers";
+import { useCountUp } from "../../hooks/useCountUp";
+import { eur } from "../../utils/helpers";
 
 export const CountEur = ({ value, cls }) => {
   const v = useCountUp(value);

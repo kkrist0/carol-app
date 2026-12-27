@@ -41,10 +41,10 @@ import { repository, syncableState } from "./services/repository";
 import { equalAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts } from "./services/stateSync";
 
 // --- COMPONENTI UI COMUNI ---
-import { Logo } from "./components/Logo";
-import { BtnPrimary, BtnGhost } from "./components/Buttons";
-import { ErrorBoundary } from "./components/ErrorBoundary";
-import Modal from "./components/Modal";
+import { Logo } from "./components/layout/Logo";
+import { BtnPrimary, BtnGhost } from "./components/ui/Buttons";
+import { ErrorBoundary } from "./components/layout/ErrorBoundary";
+import Modal from "./components/ui/Modal";
 import { useBottomSheetDrag } from "./hooks/useBottomSheetDrag";
 
 // --- MODALI ---
@@ -102,16 +102,16 @@ const Rubrica = lazy(() =>
   import("./pages/Rubrica").then((module) => ({ default: module.Rubrica }))
 );
 import { storage } from "./services/storage";
-import { Spinner } from "./components/Spinner";
+import { Spinner } from "./components/ui/Spinner";
 import { marketData } from "./services/markets";
 import { BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, LayoutDashboard, LogOut, Menu as MenuIcon, Plane, Plus, RefreshCw, Settings, Tags, Target, Trophy, TriangleAlert, UserRound, WalletCards, X } from "lucide-react";
 import { supabase, supabaseConfigured } from "./services/supabase";
-import { AuthScreen } from "./components/AuthScreen";
-import { AccountSetup } from "./components/AccountSetup";
-import { GoogleMark } from "./components/GoogleMark";
+import { AuthScreen } from "./components/auth/AuthScreen";
+import { AccountSetup } from "./components/auth/AccountSetup";
+import { GoogleMark } from "./components/auth/GoogleMark";
 import { MailServiceError, mailService } from "./services/mail";
 import { rememberGoogleMailConsent } from "./services/googleMailAuth";
-import { SyncConflictDialog } from "./components/SyncConflictDialog";
+import { SyncConflictDialog } from "./components/layout/SyncConflictDialog";
 
 function hasGoogleIdentity(user) {
   return user?.app_metadata?.provider === "google" ||

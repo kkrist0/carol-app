@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Card } from "../components/Card";
-import { BtnGhost, BtnPrimary } from "../components/Buttons";
+import { Card } from "../components/ui/Card";
+import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
 import { eur, uid } from "../utils/helpers";
-import { Input } from "../components/Forms";
-import { EmptyState } from "../components/Typography";
+import { Input } from "../components/ui/Forms";
+import { EmptyState } from "../components/ui/Typography";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Meter } from "../components/ui/Meter";
 

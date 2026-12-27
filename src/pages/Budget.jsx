@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { budgetKey, eur, getCategoryGroups, parseBudgetKey } from "../utils/helpers";
-import { Card } from "../components/Card";
-import { Input, Select } from "../components/Forms";
-import { BtnPrimary } from "../components/Buttons";
-import { EmptyState } from "../components/Typography";
+import { Card } from "../components/ui/Card";
+import { Input, Select } from "../components/ui/Forms";
+import { BtnPrimary } from "../components/ui/Buttons";
+import { EmptyState } from "../components/ui/Typography";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Meter } from "../components/ui/Meter";
 

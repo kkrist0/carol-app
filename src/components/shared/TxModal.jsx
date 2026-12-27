@@ -1,9 +1,9 @@
 import { useState, useCallback, useMemo } from "react";
 import { getCategoryGroups, todayISO } from "../../utils/helpers";
-import { Input, Label, Select } from "../Forms";
+import { Input, Label, Select } from "../ui/Forms";
 import { Segmented } from "../ui/Segmented";
-import Modal from "../Modal";
-import { BtnGhost, BtnPrimary, BtnDanger } from "../Buttons";
+import Modal from "../ui/Modal";
+import { BtnGhost, BtnPrimary, BtnDanger } from "../ui/Buttons";
 import { metodiEntrata, metodiSpesa } from "../../config/constants";
 import { CompanyAutocomplete } from "./CompanyAutocomplete";
 import { ContaSubito } from "./ContaSubito";

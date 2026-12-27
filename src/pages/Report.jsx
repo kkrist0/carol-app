@@ -3,13 +3,13 @@ import { ArrowLeftRight, Flame, TrendingDown, TrendingUp, Trophy } from "lucide-
 import { addMonthsMk, endOfMonthIso, eur, labelMk, labelMkShort, mkOf, monthKey, parseMk, todayISO } from "../utils/helpers";
 import { netWorthAt } from "../utils/finance";
 import { MESI, YEAR_MAX, YEAR_MIN } from "../config/constants";
-import { Card } from "../components/Card";
-import { BtnGhost } from "../components/Buttons";
+import { Card } from "../components/ui/Card";
+import { BtnGhost } from "../components/ui/Buttons";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Segmented } from "../components/ui/Segmented";
 import { PeriodStepper } from "../components/ui/PeriodStepper";
 import { StatGroup } from "../components/ui/StatGroup";
-import { AXIS, CURSOR, GRID } from "../components/ui/chartTheme";
+import { AXIS, CURSOR, GRID } from "../components/charts/chartTheme";
 import { MonthNavigator } from "../components/shared/MonthNavigator";
 import { MonthYearSelect } from "../components/shared/MonthYearSelect";
 import { ChartTip } from "../components/charts/ChartTip";

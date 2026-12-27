@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, Plus } from "lucide-react";
-import { BtnGhost, BtnPrimary } from "../components/Buttons";
-import { Card } from "../components/Card";
-import { CountEur, EmptyState } from "../components/Typography";
+import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
+import { Card } from "../components/ui/Card";
+import { CountEur, EmptyState } from "../components/ui/Typography";
 import { eur, uid } from "../utils/helpers";
 import { ACCOUNT_ICON_BY_TYPE, ACCOUNT_TYPES } from "../config/constants";
-import { Input, Label, Select } from "../components/Forms";
-import Modal from "../components/Modal";
+import { Input, Label, Select } from "../components/ui/Forms";
+import Modal from "../components/ui/Modal";
 import { PageHeader } from "../components/ui/PageHeader";
 import { ColorPicker } from "../components/ui/SwatchPicker";
 import { AccountIcon } from "../components/shared/AccountIcon";

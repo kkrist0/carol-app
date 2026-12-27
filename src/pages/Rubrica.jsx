@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Mail, Phone, Plus, Trash2 } from "lucide-react";
-import { BtnGhost, BtnPrimary } from "../components/Buttons";
-import { Card } from "../components/Card";
+import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
+import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
-import { Input, Label } from "../components/Forms";
-import Modal from "../components/Modal";
+import { Input, Label } from "../components/ui/Forms";
+import Modal from "../components/ui/Modal";
 import { contactFullName } from "../utils/contacts";
 import { uid } from "../utils/helpers";
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { repository, syncableState } from "../services/repository";
-import { Logo } from "./Logo";
-import { BtnGhost, BtnPrimary } from "./Buttons";
+import { repository, syncableState } from "../../services/repository";
+import { Logo } from "../layout/Logo";
+import { BtnGhost, BtnPrimary } from "../ui/Buttons";
 
 export function AccountSetup({ email, legacyData, onComplete, onSignOut }) {
   const [busy, setBusy] = useState(false);

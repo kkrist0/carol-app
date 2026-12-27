@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { supabase } from "../services/supabase";
+import { supabase } from "../../services/supabase";
 import { GoogleMark } from "./GoogleMark";
-import { Logo } from "./Logo";
-import { Input } from "./Forms";
-import { BtnPrimary } from "./Buttons";
-import { googleMailConsentNeeded, googleMailOAuthOptions } from "../services/googleMailAuth";
+import { Logo } from "../layout/Logo";
+import { Input } from "../ui/Forms";
+import { BtnPrimary } from "../ui/Buttons";
+import { googleMailConsentNeeded, googleMailOAuthOptions } from "../../services/googleMailAuth";
 
 export function AuthScreen({ initialMode = "login", onPasswordUpdated }) {
   const [mode, setMode] = useState(initialMode);

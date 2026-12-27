@@ -1,6 +1,6 @@
 import { useState } from "react";
-import Modal from "./Modal";
-import { BtnGhost, BtnPrimary } from "./Buttons";
+import Modal from "../ui/Modal";
+import { BtnGhost, BtnPrimary } from "../ui/Buttons";
 
 const LABELS = {
   transactions: "Movimento",

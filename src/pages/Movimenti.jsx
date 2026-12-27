@@ -2,21 +2,21 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { addMonthsMk, eur, labelMk, labelMkShort, mkOf, monthKey, parseMk } from "../utils/helpers";
 import { MESI, YEAR_MAX, YEAR_MIN } from "../config/constants";
 import { ChevronDown, ListFilter, Plus, X } from "lucide-react";
-import { BtnGhost, BtnPrimary } from "../components/Buttons";
-import { Card } from "../components/Card";
+import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
+import { Card } from "../components/ui/Card";
 import { MonthNavigator } from "../components/shared/MonthNavigator";
 import { MonthYearSelect } from "../components/shared/MonthYearSelect";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartTip } from "../components/charts/ChartTip";
-import { Input, Select } from "../components/Forms";
-import { CountEur, EmptyState } from "../components/Typography";
+import { Input, Select } from "../components/ui/Forms";
+import { CountEur, EmptyState } from "../components/ui/Typography";
 import { TxList } from "../components/shared/TxList";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Segmented } from "../components/ui/Segmented";
 import { PeriodStepper } from "../components/ui/PeriodStepper";
 import { StatGroup } from "../components/ui/StatGroup";
 import { Meter } from "../components/ui/Meter";
-import { AXIS, CURSOR, GRID } from "../components/ui/chartTheme";
+import { AXIS, CURSOR, GRID } from "../components/charts/chartTheme";
 
 export function Movimenti({ txs, catById, accById, data, setTxModal, softDelete }) {
   const [nowMk] = useState(() => monthKey(new Date()));

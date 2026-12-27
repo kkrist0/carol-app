@@ -3,24 +3,24 @@ import { ChevronLeft, ChevronRight, Crown, Image as ImageIcon, LocateFixed, Lugg
 import { avanzamentoContinente, COUNTRY_PATHS, countryFlag, countryLabel, countryRegion, geocodingService, geoToXY, haversine, MAP_H, MAP_LAT_BOT, MAP_LAT_TOP, MAP_W, photoService, raggruppaViaggi } from "../services/geo";
 import { dayCount, daysTo, ensureTravelCategory, escapeHtml, eur, fmtDate, todayISO, tripStatus, uid } from "../utils/helpers";
 import { useTripStats } from "../hooks/useTrips";
-import { BtnGhost, BtnPrimary } from "../components/Buttons";
+import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
 import { ContaSubito } from "../components/shared/ContaSubito";
 import { keptContaDal, trashTrip } from "../utils/finance";
-import { Card } from "../components/Card";
+import { Card } from "../components/ui/Card";
 import { HOME_BASE, MESI, metodiSpesa } from "../config/constants";
-import { Chip, CountEur, EmptyState } from "../components/Typography";
+import { Chip, CountEur, EmptyState } from "../components/ui/Typography";
 import { createPortal } from "react-dom";
 import { Bar, CartesianGrid, Cell, ComposedChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartTip } from "../components/charts/ChartTip";
-import Modal from "../components/Modal";
+import Modal from "../components/ui/Modal";
 import { ColorPicker } from "../components/ui/SwatchPicker";
-import { Input, Label, Select } from "../components/Forms";
-import { Spinner } from "../components/Spinner";
+import { Input, Label, Select } from "../components/ui/Forms";
+import { Spinner } from "../components/ui/Spinner";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Segmented } from "../components/ui/Segmented";
 import { StatGroup } from "../components/ui/StatGroup";
 import { Meter } from "../components/ui/Meter";
-import { AXIS, CURSOR, GRID } from "../components/ui/chartTheme";
+import { AXIS, CURSOR, GRID } from "../components/charts/chartTheme";
 
 function travelExpenseCategory(transaction, categoriesById) {
   const category = categoriesById[transaction.categoria];
