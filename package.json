@@ -3,11 +3,14 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "test": "node --test src/services/stateSync.test.js src/services/storage.test.js src/utils/contacts.test.js src/utils/travel.test.js src/utils/finance.test.js src/services/geo.test.js supabase/functions/_shared/mail-content.test.js supabase/functions/_shared/mail-smtp-config.test.js",
+    "test": "node --test \"src/**/*.test.js\" \"supabase/functions/**/*.test.js\"",
     "preview": "vite preview"
   },
   "dependencies": {
