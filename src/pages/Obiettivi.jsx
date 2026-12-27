@@ -18,8 +18,8 @@ export function Obiettivi({ data, update, notify, setConfirmDlg }) {
         <h2 className="mb-3 font-display text-lg text-ink">Nuovo obiettivo</h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Input placeholder="Nome (es. Viaggio in Giappone)" value={nome} onChange={(e) => setNome(e.target.value)} />
-          <Input type="number" placeholder="Traguardo €" value={target} onChange={(e) => setTarget(e.target.value)} />
-          <BtnPrimary onClick={() => { if (!nome || !target) return; update((d) => { d.goals.push({ id: uid(), nome, target: Number(target), salvato: 0, colore: "#5EEAD4" }); return d; }); setNome(""); setTarget(""); notify("Obiettivo creato"); }}>Crea</BtnPrimary>
+          <Input type="number" min="0.01" step="0.01" placeholder="Traguardo €" value={target} onChange={(e) => setTarget(e.target.value)} />
+          <BtnPrimary onClick={() => { if (!nome || !(Number(target) > 0)) { notify("Servono un nome e un traguardo maggiore di zero"); return; } update((d) => { d.goals.push({ id: uid(), nome, target: Number(target), salvato: 0, colore: "#5EEAD4" }); return d; }); setNome(""); setTarget(""); notify("Obiettivo creato"); }}>Crea</BtnPrimary>
         </div>
       </Card>
       <div className="space-y-4">

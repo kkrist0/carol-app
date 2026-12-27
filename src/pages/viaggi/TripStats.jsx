@@ -45,7 +45,7 @@ export function TripStats({ st, trips, expenses, categoriesById }) {
     { label: "Mese preferito", value: st.topMese ? MESI[+st.topMese[0]] : "—", hint: st.topMese && `${st.topMese[1]} ${st.topMese[1] === 1 ? "viaggio" : "viaggi"}` },
     { label: "Anno con più viaggi", value: st.topAnno ? st.topAnno[0] : "—", hint: st.topAnno && `${st.topAnno[1]} ${st.topAnno[1] === 1 ? "viaggio" : "viaggi"}` },
     { label: "Voli registrati", value: st.nVoli },
-    { label: "Notti in hotel", value: st.nHotel },
+    { label: "Spese hotel", value: st.nHotel },
   ];
 
   return (

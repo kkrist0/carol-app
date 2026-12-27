@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { eur } from "../../utils/helpers";
+import { cents } from "../../utils/finance";
 import { BtnPrimary, BtnGhost } from "../../components/ui/Buttons";
 import { Input, Select, Label } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
@@ -76,6 +77,11 @@ export function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera
         <div>
           <Label>Netto medio mensile</Label>
           <Input
+            required
+            min="0.01"
+            step="0.01"
+            max={lordoMese > 0 ? cents(lordoMese) : undefined}
+            data-modal-message="Scrivi il netto di un mese: serve a calcolare le trattenute e non può superare il lordo."
             type="number"
             inputMode="decimal"
             placeholder="es. 1850"
@@ -134,12 +140,12 @@ export function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
         <BtnPrimary
           onClick={() => {
-            if (Number(f.ral) > 0)
+            if (Number(f.ral) > 0 && Number(f.netto) > 0 && Number(f.netto) <= cents(lordoMese))
               onGenera({
                 ...f,
                 ral: Number(f.ral),
                 mensilita: Number(f.mensilita),
-                netto: Number(f.netto) || 0,
+                netto: Number(f.netto),
               });
           }}
         >

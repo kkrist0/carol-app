@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { eur, todayISO, uid } from "../../utils/helpers";
+import { positionOf } from "../../utils/finance";
 import { Segmented } from "../../components/ui/Segmented";
 import { BtnPrimary, BtnGhost } from "../../components/ui/Buttons";
 import { Input, Select, Label } from "../../components/ui/Forms";
@@ -30,6 +31,8 @@ function TradeForm({ open, trade, assets, data, onClose, onSave }) {
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   
   const isBuy = f.tipo === "acquisto";
+  const possedute = positionOf((data?.trades || []).filter((t) => t.assetId === f.assetId && t.id !== f.id)).qta;
+  const troppe = f.tipo === "vendita" && Number(f.quantita) > possedute + 1e-9;
   const totale = isBuy
     ? (Number(f.quantita) || 0) * (Number(f.prezzo) || 0) + (Number(f.commissioni) || 0)
     : (Number(f.quantita) || 0) * (Number(f.prezzo) || 0) - (Number(f.commissioni) || 0);
@@ -43,7 +46,7 @@ function TradeForm({ open, trade, assets, data, onClose, onSave }) {
         <Segmented block label="Tipo di operazione" value={f.tipo} onChange={(tipo) => set("tipo", tipo)} options={[{ value: "acquisto", label: "Acquisto" }, { value: "vendita", label: "Vendita" }, { value: "dividendo", label: "Dividendo" }]} />
         <div><Label>Strumento</Label><Select required value={f.assetId} onChange={(e) => set("assetId", e.target.value)}><option value="">Seleziona uno strumento...</option>{assetsList.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select></div>
         <div className="grid grid-cols-2 gap-3">
-          <div><Label>{f.tipo === "dividendo" ? "Quote possedute" : "Quantità"}</Label><Input required type="number" min="0.0001" step="0.0001" value={f.quantita} onChange={(e) => set("quantita", e.target.value)} placeholder="10" /></div>
+          <div><Label>{f.tipo === "dividendo" ? "Quote possedute" : "Quantità"}</Label><Input required type="number" min="0.0001" step="0.0001" data-modal-invalid={String(troppe)} data-modal-message={`Ne possiedi ${+possedute.toFixed(4)}: non puoi venderne di più.`} value={f.quantita} onChange={(e) => set("quantita", e.target.value)} placeholder="10" /></div>
           <div><Label>{f.tipo === "dividendo" ? "Dividendo per quota" : "Prezzo unitario"}</Label><Input required type="number" min="0" step="0.0001" value={f.prezzo} onChange={(e) => set("prezzo", e.target.value)} placeholder="98,50" /></div>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -59,7 +62,7 @@ function TradeForm({ open, trade, assets, data, onClose, onSave }) {
       </div>
       <div className="modal-actions flex justify-end gap-3 mt-5">
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
-        <BtnPrimary onClick={() => { const q = Number(f.quantita), p = Number(f.prezzo); if (!(q > 0) || !(p >= 0) || !f.assetId) return; onSave({ ...f, id: f.id || uid(), quantita: q, prezzo: p, commissioni: Number(f.commissioni) || 0 }); }}>{f.id ? "Salva" : "Registra"}</BtnPrimary>
+        <BtnPrimary onClick={() => { const q = Number(f.quantita), p = Number(f.prezzo); if (!(q > 0) || !(p >= 0) || !f.assetId || troppe) return; onSave({ ...f, id: f.id || uid(), quantita: q, prezzo: p, commissioni: Number(f.commissioni) || 0 }); }}>{f.id ? "Salva" : "Registra"}</BtnPrimary>
       </div>
     </Modal>
   );

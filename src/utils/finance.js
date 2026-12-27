@@ -87,6 +87,9 @@ export function trashTrip(data, tripId, now = new Date().toISOString()) {
   }
 }
 
+/** Spesa su cui si può scalare un rimborso: nel cestino resta valida solo se azzerata dai rimborsi stessi. */
+export const usableExpense = (t) => t?.tipo === "spesa" && (!t.deletedAt || !t.importo);
+
 /** Capitale ancora investito: il costo delle quote rimaste, non quanto incassato dalle vendite. */
 export function investedCost(trades) {
   // niente Object.groupBy: manca su Node 20 e sugli iPhone non aggiornati

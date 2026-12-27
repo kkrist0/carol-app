@@ -28,7 +28,7 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
 
   const trips = useMemo(() => data.trips || [], [data.trips]);
   const expenses = useMemo(
-    () => (data.transactions || []).filter((transaction) => transaction.tripId && !transaction.deletedAt),
+    () => (data.transactions || []).filter((transaction) => transaction.tripId && transaction.tipo === "spesa" && !transaction.deletedAt),
     [data.transactions],
   );
   const wishlist = useMemo(() => data.wishlist || [], [data.wishlist]);

@@ -129,4 +129,6 @@ export function dropCategory(data, categoryId) {
 }
 
 /** Testo da inserire in una stringa HTML. */
+/** Cerca `query` all'inizio di una parola: `\b` non riconosce le lettere accentate. */
+export const wordStartRegex = (query) => new RegExp(`(^|[^\\p{L}\\p{N}])${query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "iu");
 export const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

@@ -61,7 +61,7 @@ export function CategoriePage({
         mode === "copy"
           ? [...new Set([...groups, targetGroup].filter(Boolean))]
           : groups.includes(targetGroup)
-          ? groups.filter((g) => g !== targetGroup && g !== "")
+          ? groups
           : [targetGroup];
       dragged.gruppo = nextGroups.join("|");
       const idx = targetId

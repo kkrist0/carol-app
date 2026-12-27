@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { labelMk, mkOf, uid } from "../utils/helpers";
+import { cents } from "../utils/finance";
 import { cedoliniStore } from "../services/cedoliniStore";
 import { useCarrieraStats } from "../hooks/useCarriera";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -23,7 +24,20 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
   const st = useCarrieraStats(data, anno);
   const jobAttivo = st.jobs.find((j) => !j.fine) || st.jobs[0];
 
-  const salvaBusta = (b) => {
+  const salvaBusta = async (b, allegato) => {
+    const nomeMese = labelMk(b.mese).toLowerCase();
+    if ((data.payslips || []).some((p) => p.mese === b.mese && p.id !== b.id)) {
+      notify(`C'è già una busta di ${nomeMese}: modifica quella`);
+      return;
+    }
+    const prima = (data.payslips || []).find((p) => p.id === b.id);
+    try {
+      if (allegato && b.cedolino?.tipo === "file") await cedoliniStore.salva(b.id, allegato);
+      else if (prima?.cedolino?.tipo === "file" && b.cedolino?.tipo !== "file") await cedoliniStore.elimina(b.id);
+    } catch {
+      notify("Allegato non salvato: spazio esaurito o archivio non disponibile");
+      return;
+    }
     update((d) => {
       if (!d.payslips) d.payslips = [];
       const i = d.payslips.findIndex((x) => x.id === b.id);
@@ -33,7 +47,7 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
       return d;
     });
     setBustaEdit(null);
-    notify(`Busta paga di ${labelMk(b.mese).toLowerCase()} salvata`);
+    notify(`Busta paga di ${nomeMese} salvata`);
   };
 
   const eliminaBusta = (b) =>
@@ -59,7 +73,6 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
         if (anno === oggi.getFullYear() && m > oggi.getMonth()) continue;
         const esistente = d.payslips.find((p) => p.mese === mk);
         if (esistente && !sovrascrivi) continue;
-        if (esistente && !esistente.auto && !sovrascrivi) continue;
         const rec = {
           id: esistente?.id || uid(),
           jobId,
@@ -67,7 +80,7 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
           auto: true,
           ral,
           lordo: Math.round(lordoMese * 100) / 100,
-          netto: Math.round(netto * 100) / 100,
+          netto: cents(netto),
           tfr: 0,
           cedolino: esistente?.cedolino || null,
           bonus: 0,
@@ -79,7 +92,7 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
           quattordicesima:
             mensilita >= 14 && m === 5 ? Math.round(netto * 100) / 100 : 0,
           altre: 0,
-          trattenute: 0,
+          trattenute: cents(cents(lordoMese) - netto),
           note: "Generata automaticamente",
         };
         if (esistente) Object.assign(esistente, rec);

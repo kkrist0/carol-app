@@ -10,10 +10,9 @@ export const cedoliniStore = {
       return null;
     }
   },
-  async salva(payslipId, file) {
-    const data = await this._prepara(file);
+  /** `data` è ciò che restituisce `prepara`. */
+  async salva(payslipId, data) {
     await storage.set(CEDOLINO_PREFIX + payslipId, JSON.stringify(data));
-    return { tipo: "file", nome: file.name, mime: data.mime, dimensione: data.dimensione };
   },
   async elimina(payslipId) {
     try {
@@ -22,7 +21,7 @@ export const cedoliniStore = {
       // Local attachment cleanup is best-effort if the browser storage is unavailable.
     }
   },
-  async _prepara(file) {
+  async prepara(file) {
     if (file.size > 4 * 1024 * 1024) {
       throw new Error("Il file supera i 4 MB: riducilo o usa un link esterno.");
     }

@@ -6,7 +6,8 @@ import { BtnGhost } from "../../components/ui/Buttons";
 import { Input } from "../../components/ui/Forms";
 import { Spinner } from "../../components/ui/Spinner";
 
-export function CedolinoBox({ payslipId, valore, onChange, notify }) {
+/** `bozza` è il file scelto e non ancora salvato: finché la busta non si salva, sul dispositivo non cambia nulla. */
+export function CedolinoBox({ payslipId, valore, bozza, onChange, notify }) {
   const [drag, setDrag] = useState(false);
   const [caricando, setCaricando] = useState(false);
   const [errore, setErrore] = useState("");
@@ -20,7 +21,11 @@ export function CedolinoBox({ payslipId, valore, onChange, notify }) {
   let vivo = true;
   let timer;
 
-  if (valore?.tipo === "file" && payslipId) {
+  if (valore?.tipo === "file" && bozza) {
+    timer = setTimeout(() => {
+      if (vivo) setAnteprima(bozza);
+    }, 0);
+  } else if (valore?.tipo === "file" && payslipId) {
     cedoliniStore.leggi(payslipId).then((d) => {
       if (vivo) setAnteprima(d);
     });
@@ -34,24 +39,22 @@ export function CedolinoBox({ payslipId, valore, onChange, notify }) {
     vivo = false;
     if (timer) clearTimeout(timer);
   };
-}, [valore, payslipId]);
+}, [valore, bozza, payslipId]);
 
   const gestisciFile = async (file) => {
     if (!file) return;
     setErrore("");
     setCaricando(true);
     try {
-      const meta = await cedoliniStore.salva(payslipId, file);
-      onChange(meta);
-      notify?.("Cedolino allegato su questo dispositivo");
+      const data = await cedoliniStore.prepara(file);
+      onChange({ tipo: "file", nome: file.name, mime: data.mime, dimensione: data.dimensione }, data);
     } catch (e) {
       setErrore(e.suggerimento ? `${e.message} ${e.suggerimento}` : e.message);
     }
     setCaricando(false);
   };
 
-  const rimuovi = async () => {
-    await cedoliniStore.elimina(payslipId);
+  const rimuovi = () => {
     onChange(null);
     setAnteprima(null);
     setLink("");

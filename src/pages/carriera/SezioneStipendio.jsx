@@ -133,9 +133,9 @@ export function SezioneStipendio({
         <StatGroup
           items={[
             { label: `Totale percepito ${anno}`, value: eur(st.totNetto), hint: `${st.conDati.length} mesi registrati`, tone: "text-up" },
-            { label: `Lordo ${anno}`, value: eur(st.totLordo), hint: st.cur ? `media ${eur(st.mediaLordo)} al mese` : null },
+            { label: `Lordo ${anno}`, value: eur(st.totLordo), hint: st.conDati.length ? `media ${eur(st.mediaLordo)} al mese` : null },
             { label: "Netto medio", value: eur(st.mediaNetto), hint: "per mese registrato" },
-            { label: "Rispetto all’anno prima", value: st.crescita != null ? `${st.crescita >= 0 ? "+" : ""}${st.crescita.toFixed(1)}%` : "—", hint: st.prec ? `${anno - 1}: ${eur(st.prec.Netto)}` : "nessun confronto", tone: st.crescita >= 0 ? "text-up" : "text-down" },
+            { label: "Rispetto all’anno prima", value: st.confronto ? `${st.confronto.crescita >= 0 ? "+" : ""}${st.confronto.crescita.toFixed(1)}%` : "—", hint: st.confronto ? `${st.confronto.mesi === 1 ? "stesso mese" : `stessi ${st.confronto.mesi} mesi`} del ${anno - 1}: ${eur(st.confronto.precedente)}` : "nessun mese in comune", tone: !st.confronto || st.confronto.crescita >= 0 ? "text-up" : "text-down" },
             { label: "Bonus e premi", value: eur(st.totBonus), hint: st.mediaBonus > 0 ? `media ${eur(st.mediaBonus)} quando c’è` : "nessuno quest’anno" },
             { label: "Straordinari", value: eur(st.totStraordinari), hint: st.totRimborsi > 0 ? `+ ${eur(st.totRimborsi)} di rimborsi` : "nessun rimborso" },
             { label: "Tasse e contributi stimati", value: eur(st.tasseStimate), hint: `circa il ${st.aliquota.toFixed(0)}% del lordo`, tone: "text-down" },

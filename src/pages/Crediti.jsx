@@ -10,7 +10,7 @@ import { beginGoogleMailConnection } from "../services/googleMailAuth";
 import { mailService } from "../services/mail";
 import { creditPersonKey } from "../utils/contacts";
 import { eur, fmtDate, uid } from "../utils/helpers";
-import { cents } from "../utils/finance";
+import { cents, usableExpense } from "../utils/finance";
 import { CreditModal } from "./crediti/CreditModal";
 import { CollectionModal, BulkCollectionModal } from "./crediti/CollectionModal";
 
@@ -114,7 +114,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
     const linkedTransaction = credit.movimentoId
       ? data.transactions.find((transaction) => transaction.id === credit.movimentoId)
       : null;
-    if (credit.movimentoId && (!linkedTransaction || linkedTransaction.tipo !== "spesa")) {
+    if (credit.movimentoId && !usableExpense(linkedTransaction)) {
       notify("Il movimento collegato non è disponibile: modifica il credito prima di registrare il rimborso");
       return;
     }
@@ -188,7 +188,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
     const remainingByMovement = new Map();
     for (const credit of creditsToCollect) {
       if (!credit.movimentoId) continue;
-      const movement = data.transactions.find((transaction) => transaction.id === credit.movimentoId && transaction.tipo === "spesa");
+      const movement = data.transactions.find((transaction) => transaction.id === credit.movimentoId && usableExpense(transaction));
       if (!movement) {
         notify("Un movimento collegato non è disponibile. Nessun rimborso è stato registrato.");
         return;
@@ -359,12 +359,12 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
           </div>
         )}
         <div className="flex flex-wrap gap-2 mt-4">
-          {(!paid || credit.movimentoId) && (!credit.movimentoId || data.transactions.some((transaction) => transaction.id === credit.movimentoId && transaction.tipo === "spesa")) && (
+          {(!paid || credit.movimentoId) && (!credit.movimentoId || data.transactions.some((transaction) => transaction.id === credit.movimentoId && usableExpense(transaction))) && (
             <BtnPrimary onClick={() => setCollecting(credit)}>
               <ArrowDownRight className="h-4 w-4" aria-hidden="true" />Registra rimborso
             </BtnPrimary>
           )}
-          {!paid && credit.movimentoId && !data.transactions.some((transaction) => transaction.id === credit.movimentoId && transaction.tipo === "spesa") && (
+          {!paid && credit.movimentoId && !data.transactions.some((transaction) => transaction.id === credit.movimentoId && usableExpense(transaction)) && (
             <span className="text-xs text-down px-2 py-2">Movimento non disponibile</span>
           )}
           {paid && <span className="text-xs text-up px-2 py-2"><CircleCheck className="w-3.5 h-3.5 inline mr-1" />Credito saldato</span>}

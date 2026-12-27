@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { addMonthsMk, eur, labelMk, labelMkShort, mkOf, monthKey, parseMk } from "../utils/helpers";
+import { addMonthsMk, eur, labelMk, labelMkShort, mkOf, monthKey, parseMk, wordStartRegex } from "../utils/helpers";
 import { MESI, YEAR_MAX, YEAR_MIN } from "../config/constants";
 import { ChevronDown, ListFilter, Plus, X } from "lucide-react";
 import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
@@ -78,11 +78,8 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, softDelete 
     if (fConto && t.conto !== fConto && t.contoDest !== fConto) return false;
     if (fTipo && t.tipo !== fTipo) return false;
     if (dq) {
-      const s = `${t.note || ""} ${t.compagnia || ""} ${catById[t.categoria]?.nome || ""} ${t.sottocategoria || ""} ${accById[t.conto]?.nome || ""} ${(t.tags || []).join(" ")}`.toLowerCase();
-      const escapeRegExp = (string) => string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const query = escapeRegExp(dq.toLowerCase());
-      const regex = new RegExp(`\\b${query}`, 'i');
-      if (!regex.test(s)) return false;
+      const s = `${t.note || ""} ${t.compagnia || ""} ${catById[t.categoria]?.nome || ""} ${t.sottocategoria || ""} ${accById[t.conto]?.nome || ""} ${(t.tags || []).join(" ")}`;
+      if (!wordStartRegex(dq).test(s)) return false;
     }
     return true;
   }), [txs, dq, fCat, fConto, fTipo, periodSet, catById, accById]);

@@ -80,6 +80,7 @@ function TripExpenseForm({ open, exp, trip, accounts, categories, onClose, onSav
           <div className="min-w-0">
             <Label>Conto</Label>
             <Select required value={f.conto} onChange={(e) => set("conto", e.target.value)}>
+              {f.conto && !accounts.some((a) => a.id === f.conto) && <option value={f.conto}>Conto eliminato</option>}
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
             </Select>
           </div>

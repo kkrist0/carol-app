@@ -213,11 +213,15 @@ export function Impostazioni({
             onClick={() =>
               setConfirmDlg({
                 msg: "Azzerare TUTTI i dati e ripartire da zero? Viene creato un backup automatico prima dell'azzeramento.",
-                onOk: async () => {
-                  await manualBackup();
-                  setData(freshData());
-                  notify("Dati azzerati (backup disponibile)");
-                },
+                onOk: () => setConfirmDlg({
+                  msg: "Ultima conferma: movimenti, conti e tutto il resto verranno cancellati, anche dall'account.",
+                  onOk: async () => {
+                    // senza backup non si cancella nulla
+                    if (!(await manualBackup())) return;
+                    setData(freshData());
+                    notify("Dati azzerati (backup disponibile)");
+                  },
+                }),
               })
             }
           >

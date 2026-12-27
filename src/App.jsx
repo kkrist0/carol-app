@@ -240,6 +240,11 @@ export default function App() {
             I dati legacy sono stati conservati; correggi le anomalie e riprova la migrazione.
           </p>
         )}
+        <div className="mt-4 flex gap-3">
+          <BtnGhost onClick={() => window.location.reload()}>Riprova</BtnGhost>
+          <BtnGhost onClick={signOut}>Esci</BtnGhost>
+        </div>
+        {signOutError && <p className="mt-2 text-sm">{signOutError}</p>}
       </div>
     );
   }
@@ -1073,8 +1078,9 @@ useEffect(() => {
           <BtnPrimary
             autoFocus
             onClick={() => {
-              confirmDlg.onOk();
+              // prima si chiude: onOk può aprire una seconda conferma
               setConfirmDlg(null);
+              confirmDlg.onOk();
             }}
           >
             Conferma

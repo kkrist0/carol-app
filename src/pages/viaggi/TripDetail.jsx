@@ -114,7 +114,7 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
   const [expModal, setExpModal] = useState(null);
   const [lightbox, setLightbox] = useState(null);
   const expenses = useMemo(() => (data.transactions || [])
-    .filter((transaction) => transaction.tripId === trip.id && !transaction.deletedAt)
+    .filter((transaction) => transaction.tripId === trip.id && transaction.tipo === "spesa" && !transaction.deletedAt)
     .sort((a, b) => b.data.localeCompare(a.data)), [data.transactions, trip.id]);
   const totale = expenses.reduce((s, e) => s + e.importo, 0);
   const gg = dayCount(trip.partenza, trip.ritorno);

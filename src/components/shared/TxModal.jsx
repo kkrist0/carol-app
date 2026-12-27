@@ -74,6 +74,11 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
     metodiAttuali.push(form.metodo);
   }
 
+  // un conto eliminato resta scritto nel movimento: va detto, non sostituito in silenzio dal primo dell'elenco
+  const contoMancante = (id) => (
+    id && !data.accounts.some((a) => a.id === id) ? <option value={id}>Conto eliminato</option> : null
+  );
+
   const submit = () => {
     const importo = Number(form.importo);
     if (!(importo > 0)) return;
@@ -193,6 +198,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
                     });
                   }}
                 >
+                  {contoMancante(form.conto)}
                   {data.accounts.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
                 </Select>
               </div>
@@ -208,6 +214,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
                     setForm((f) => ({ ...f, contoDest: nuovoContoDest, note: getTransferNote(f.conto, nuovoContoDest) }));
                   }}
                 >
+                  {contoMancante(form.contoDest)}
                   {data.accounts.filter((a) => a.id !== form.conto).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
                 </Select>
               </div>
@@ -217,7 +224,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
           <>
             {/* CONTO E METODO AFFIANCATI */}
             <div className="grid grid-cols-2 gap-3">
-              <div className="min-w-0"><Label>Conto</Label><Select required value={form.conto} onChange={(e) => set("conto", e.target.value)}>{data.accounts.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select></div>
+              <div className="min-w-0"><Label>Conto</Label><Select required value={form.conto} onChange={(e) => set("conto", e.target.value)}>{contoMancante(form.conto)}{data.accounts.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select></div>
               <div className="min-w-0">
                 <Label>Metodo</Label>
                 <Select value={form.metodo} onChange={(e) => set("metodo", e.target.value)}>
@@ -246,6 +253,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
                 }}
               >
                 <option value="">Seleziona categoria...</option>
+                {form.categoria && !selCat && <option value={form.categoria}>Categoria eliminata</option>}
                 {data.categories
                   .filter((c) => form.tipo === "entrata" ? getCategoryGroups(c).includes("Entrate") : !getCategoryGroups(c).includes("Entrate"))
                   .sort((a, b) => a.ordine - b.ordine)

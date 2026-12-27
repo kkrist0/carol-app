@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { balancesAt, cents, countsFrom, investedCost, keptContaDal, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, withoutPurged } from "./finance.js";
+import { balancesAt, cents, countsFrom, investedCost, keptContaDal, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
 import { dropCategory, escapeHtml, toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
@@ -106,4 +106,12 @@ test("removes a category with the budgets of its subcategories", () => {
 
 test("escapes text before it becomes HTML", () => {
   assert.equal(escapeHtml(`<img src=x onerror="a">&'`), "&#60;img src=x onerror=&#34;a&#34;&#62;&#38;&#39;");
+});
+
+test("il rimborso si scala solo da una spesa viva o azzerata dai rimborsi", () => {
+  assert.equal(usableExpense({ tipo: "spesa", importo: 10 }), true);
+  assert.equal(usableExpense({ tipo: "spesa", importo: 0, deletedAt: "x" }), true);
+  assert.equal(usableExpense({ tipo: "spesa", importo: 10, deletedAt: "x" }), false);
+  assert.equal(usableExpense({ tipo: "entrata", importo: 10 }), false);
+  assert.equal(usableExpense(undefined), false);
 });

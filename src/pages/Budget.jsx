@@ -28,8 +28,8 @@ export function BudgetPage({ data, update, cur, catById, notify }) {
               {selectedCat.sottocategorie.map((sub) => <option key={sub} value={sub}>{sub}</option>)}
             </Select>
           )}
-          <Input type="number" placeholder="Limite €" value={editVal} onChange={(e) => setEditVal(e.target.value)} className="sm:w-36" />
-          <BtnPrimary onClick={() => { if (!editCat || !editVal) return; update((d) => { d.budgets[budgetKey(editCat, editSub)] = Number(editVal); return d; }); setEditCat(""); setEditSub(""); setEditVal(""); notify("Budget aggiornato"); }}>Imposta</BtnPrimary>
+          <Input type="number" min="0.01" step="0.01" placeholder="Limite €" value={editVal} onChange={(e) => setEditVal(e.target.value)} className="sm:w-36" />
+          <BtnPrimary onClick={() => { if (!editCat || !(Number(editVal) > 0)) { notify("Scegli una categoria e un limite maggiore di zero"); return; } update((d) => { d.budgets[budgetKey(editCat, editSub)] = Number(editVal); return d; }); setEditCat(""); setEditSub(""); setEditVal(""); notify("Budget aggiornato"); }}>Imposta</BtnPrimary>
         </div>
       </Card>
       <div className="space-y-3">

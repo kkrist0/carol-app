@@ -207,7 +207,8 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify })
         <CedolinoBox
           payslipId={f.id}
           valore={f.cedolino}
-          onChange={(c) => set("cedolino", c)}
+          bozza={f.allegato}
+          onChange={(cedolino, allegato) => setF((x) => ({ ...x, cedolino, allegato }))}
           notify={notify}
         />
 
@@ -244,7 +245,7 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify })
               quattordicesima: num(f.quattordicesima),
               altre: num(f.altre),
               trattenute: num(f.trattenute),
-            })
+            }, f.allegato)
           }
         >
           {busta?.id ? "Salva modifiche" : "Aggiungi"}

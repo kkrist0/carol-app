@@ -1,10 +1,22 @@
 import { useMemo } from "react";
-import { MESI, TFR_CONTRIBUTO, TFR_DIVISORE, TFR_RIVAL_BASE } from "../config/constants";
-import { labelMkShort, mkOf } from "../utils/helpers";
+import { MESI, TFR_CONTRIBUTO, TFR_DIVISORE, TFR_RIVAL_BASE } from "../config/constants.js";
+import { labelMkShort, mkOf } from "../utils/helpers.js";
 
 export const tfrMensile = (lordoAnnuo) => (lordoAnnuo / TFR_DIVISORE - lordoAnnuo * TFR_CONTRIBUTO) / 12;
 export const nettoTotale = (p) => (p.lordo || 0) + (p.bonus || 0) + (p.straordinari || 0) + (p.rimborsi || 0) + (p.premio || 0) + (p.tredicesima || 0) + (p.quattordicesima || 0) + (p.altre || 0) - (p.trattenute || 0);
-export const quotaTfrAnnua = (ral) => (ral / 13.5) - ral * 0.005;
+export const quotaTfrAnnua = (ral) => ral / TFR_DIVISORE - ral * TFR_CONTRIBUTO;
+
+/** Netto dell'anno contro il precedente, solo sui mesi che hanno entrambi: un anno a metà non è un calo. */
+export function confrontoAnnuo(payslips, anno) {
+  const perMese = (year) => payslips.filter((p) => p.mese.startsWith(`${year}-`))
+    .reduce((map, p) => map.set(p.mese.slice(5), (map.get(p.mese.slice(5)) || 0) + nettoTotale(p)), new Map());
+  const questo = perMese(anno);
+  const prima = perMese(anno - 1);
+  const comuni = [...questo.keys()].filter((m) => prima.has(m));
+  const somma = (map) => comuni.reduce((s, m) => s + map.get(m), 0);
+  const precedente = somma(prima);
+  return precedente ? { mesi: comuni.length, precedente, crescita: ((somma(questo) - precedente) / precedente) * 100 } : null;
+}
 
 export function useCarrieraStats(data, anno) {
   return useMemo(() => {
@@ -55,10 +67,7 @@ export function useCarrieraStats(data, anno) {
     const anni = Object.values(perAnno)
       .map((a) => ({ ...a, Lordo: Math.round(a.Lordo * 100) / 100, Netto: Math.round(a.Netto * 100) / 100, mediaNetto: a.Netto / a.mesi }))
       .sort((a, b) => a.anno.localeCompare(b.anno));
-    const idx = anni.findIndex((a) => a.anno === annoStr);
-    const prec = idx > 0 ? anni[idx - 1] : null;
-    const cur = anni[idx] || null;
-    const crescita = cur && prec && prec.Netto ? ((cur.Netto - prec.Netto) / prec.Netto) * 100 : null;
+    const confronto = confrontoAnnuo(payslips, anno);
 
     /* --- TFR: calcolato dalle buste paga, con override manuali --- */
     const tuttiMesi = [...new Set([...payslips.map((p) => p.mese), ...tfrManuali.map((t) => t.mese)])].sort();
@@ -91,6 +100,6 @@ export function useCarrieraStats(data, anno) {
     });
 
     const anniDisponibili = [...new Set([...payslips.map((p) => +p.mese.slice(0, 4)), new Date().getFullYear()])].sort((a, b) => b - a);
-    return { jobs, jobById, payslips, mesiAnno, conDati, totLordo, totNetto, mediaNetto, mediaLordo, totBonus, mediaBonus, totStraordinari, totRimborsi, totTrattenute, tasseStimate, aliquota, anni, cur, prec, crescita, tfrSerie, tfrTotale, tfrMaturatoAnno, tfrAnticipi, mediaTfrMese, proiezione, anniDisponibili, tfrAnno };
+    return { jobs, jobById, payslips, mesiAnno, conDati, totLordo, totNetto, mediaNetto, mediaLordo, totBonus, mediaBonus, totStraordinari, totRimborsi, totTrattenute, tasseStimate, aliquota, anni, confronto, tfrSerie, tfrTotale, tfrMaturatoAnno, tfrAnticipi, mediaTfrMese, proiezione, anniDisponibili, tfrAnno };
   }, [data, anno]);
 };
