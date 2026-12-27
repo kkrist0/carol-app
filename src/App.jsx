@@ -1,54 +1,29 @@
-import {
-  useState,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useMemo,
-  useCallback,
-  lazy,
-  Suspense,
-} from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, lazy, Suspense } from "react";
 
-import {
-  eur,
-  todayISO, toCsv,
-  convertTripExpenses,
-  monthKey,
-  addMonthsMk,
-  endOfMonthIso,
-  getTxGroup,
-  uid,
-  getCategoryGroups,
-  applyTheme,
-  setGlobalCurrency,
-  ensureTravelCategory,
-} from "./utils/helpers";
+import { eur, todayISO, monthKey, addMonthsMk, endOfMonthIso, getTxGroup, uid, applyTheme, setGlobalCurrency, ensureTravelCategory } from "./utils/helpers";
 
-import {
-  DEFAULT_SYNC_CFG,
-  ACCOUNT_ICON_BY_TYPE,
-  STORAGE_KEY,
-  BACKUP_PREFIX,
-  SYNC_CFG_KEY,
-  DATA_VERSION,
-  freshData,
-  DEFAULT_EXCHANGE_RATES,
-} from "./config/constants";
+import { DEFAULT_EXCHANGE_RATES } from "./config/constants";
 
 // --- SERVIZI ---
 import { balancesAt, countsFrom, keptContaDal, netDelta, netWorthAt, purgeableIds } from "./utils/finance";
-import { repository, syncableState } from "./services/repository";
-import { equalAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts } from "./services/stateSync";
+import { repository } from "./services/repository";
 
 // --- COMPONENTI UI COMUNI ---
-import { Logo } from "./components/layout/Logo";
+
 import { BtnPrimary, BtnGhost } from "./components/ui/Buttons";
 import { ErrorBoundary } from "./components/layout/ErrorBoundary";
 import Modal from "./components/ui/Modal";
-import { useBottomSheetDrag } from "./hooks/useBottomSheetDrag";
 
 // --- MODALI ---
 import { TxModal } from "./components/shared/TxModal";
+
+import { useSyncedData } from "./hooks/useSyncedData";
+import { useBackups } from "./hooks/useBackups";
+import { useNavOrder } from "./hooks/useNavOrder";
+
+import { Sidebar } from "./components/layout/Sidebar";
+import { MobileMenu } from "./components/layout/MobileMenu";
+import { BottomBar } from "./components/layout/BottomBar";
 
 const PAGE_HISTORY_KEY = "__carolPage";
 
@@ -104,11 +79,11 @@ const Rubrica = lazy(() =>
 import { storage } from "./services/storage";
 import { Spinner } from "./components/ui/Spinner";
 import { marketData } from "./services/markets";
-import { BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, LayoutDashboard, LogOut, Menu as MenuIcon, Plane, Plus, RefreshCw, Settings, Tags, Target, Trophy, TriangleAlert, UserRound, WalletCards, X } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { supabase, supabaseConfigured } from "./services/supabase";
 import { AuthScreen } from "./components/auth/AuthScreen";
 import { AccountSetup } from "./components/auth/AccountSetup";
-import { GoogleMark } from "./components/auth/GoogleMark";
+
 import { MailServiceError, mailService } from "./services/mail";
 import { rememberGoogleMailConsent } from "./services/googleMailAuth";
 import { SyncConflictDialog } from "./components/layout/SyncConflictDialog";
@@ -117,136 +92,6 @@ function hasGoogleIdentity(user) {
   return user?.app_metadata?.provider === "google" ||
     user?.app_metadata?.providers?.includes("google") ||
     user?.identities?.some((identity) => identity.provider === "google");
-}
-
-function AccountIdentity({ user }) {
-  const isGoogleUser =
-    user?.app_metadata?.provider === "google" ||
-    user?.app_metadata?.providers?.includes("google");
-  const email = user?.email || "Account personale";
-  const initial = email.trim().charAt(0).toUpperCase() || "A";
-
-  return (
-    <div className="flex min-w-0 flex-1 items-center gap-2.5">
-      <span
-        className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold ${
-          isGoogleUser
-            ? "bg-white"
-            : "bg-field-muted text-ink"
-        }`}
-      >
-        {isGoogleUser ? (
-          <GoogleMark className="h-5 w-5" />
-        ) : (
-          initial
-        )}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-xs text-muted">Account</span>
-        <span className="block truncate text-sm text-ink" title={email}>
-          {email}
-        </span>
-      </span>
-    </div>
-  );
-}
-
-function PersistenceStatus({
-  saveState,
-  syncState,
-  pendingPush,
-  lastSync,
-  hasRemote,
-  onRefresh,
-}) {
-  const localLabel =
-    saveState === "saving"
-      ? "Salvataggio…"
-      : saveState === "error"
-        ? "Errore di salvataggio"
-        : "Salvato in locale";
-  const localDot =
-    saveState === "saving" ? "animate-pulse bg-warn" : saveState === "error" ? "bg-down" : "bg-up";
-  const syncBusy = syncState === "pulling" || syncState === "pushing";
-  const cloudLabel =
-    syncState === "pulling"
-      ? "Lettura dal cloud…"
-      : syncState === "pushing"
-        ? "Scrittura nel cloud…"
-        : syncState === "error"
-          ? "Errore di sincronizzazione"
-          : pendingPush
-            ? "Invio in attesa"
-            : syncState === "ok" || lastSync
-              ? "Sincronizzato"
-              : "Non ancora sincronizzato";
-  const cloudDot =
-    syncState === "error"
-      ? "bg-down"
-      : syncBusy || pendingPush
-        ? "animate-pulse bg-warn"
-        : syncState === "ok" || lastSync
-          ? "bg-up"
-          : "bg-muted";
-  const rowClass = "flex min-h-9 w-full items-center gap-2 rounded-[10px] px-2 text-xs text-muted";
-
-  return (
-    <div
-      role="group"
-      aria-label="Stato dei salvataggi"
-      className="space-y-0.5"
-    >
-      <div
-        role="status"
-        aria-live="polite"
-        className={rowClass}
-      >
-        <span className={`h-2 w-2 shrink-0 rounded-full ${localDot}`} />
-        <span className="shrink-0 text-ink">Locale</span>
-        <span className="min-w-0 flex-1 truncate">{localLabel}</span>
-      </div>
-      {hasRemote && (
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={syncBusy}
-          title="Rileggi i dati dal cloud"
-          aria-label={`Stato cloud: ${cloudLabel}. Attiva per rileggere i dati dal cloud.`}
-          className={`${rowClass} text-left hover:bg-field-muted disabled:cursor-wait disabled:opacity-70`}
-        >
-          {syncBusy ? (
-            <Spinner />
-          ) : (
-            <span className={`h-2 w-2 shrink-0 rounded-full ${cloudDot}`} />
-          )}
-          <span className="shrink-0 text-ink">Cloud</span>
-          <span aria-live="polite" className="min-w-0 flex-1 truncate">
-            {cloudLabel}
-          </span>
-          {!syncBusy && (
-            <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          )}
-        </button>
-      )}
-    </div>
-  );
-}
-
-/** Nuovo movimento, o spesa di viaggio se c'è un viaggio in corso. */
-function AddButton({ trip, onAdd, onTripExpense }) {
-  const label = trip ? `Aggiungi spesa a ${trip.nome}` : "Nuovo movimento";
-  const Icon = trip ? Plane : Plus;
-  return (
-    <button
-      type="button"
-      onClick={trip ? onTripExpense : onAdd}
-      title={label}
-      aria-label={label}
-      className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-accent text-on-accent transition active:scale-95 hover:brightness-110"
-    >
-      <Icon className="h-6 w-6 stroke-[2.4]" aria-hidden="true" />
-    </button>
-  );
 }
 
 /* ============================================================
@@ -421,8 +266,6 @@ export default function App() {
 }
 
 function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevision = 0, onSignOut, signOutError }) {
-  const [data, setData] = useState(null);
-  const [loaded, setLoaded] = useState(false);
   const [page, setPageState] = useState(() => (
     new URLSearchParams(window.location.search).get("page") === "impostazioni"
       ? "impostazioni"
@@ -440,34 +283,13 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
     );
     setPageState(resolvedPage);
   }, [page]);
-  const [saveState, setSaveState] = useState("saved");
   const [toast, setToast] = useState(null);
   const [txModal, setTxModal] = useState(null); // null | {} | tx
   const [catEditor, setCatEditor] = useState(null); // null | {cat?, prefillName?, prefillGroup?, onDone?}
   const [confirmDlg, setConfirmDlg] = useState(null); // {msg, onOk}
   const [menuOpen, setMenuOpen] = useState(false);
-  const [draggedNavId, setDraggedNavId] = useState(null);
-  const [desktopNavDropTarget, setDesktopNavDropTarget] = useState(null);
-  const [mobileDropTarget, setMobileDropTarget] = useState(null);
-  const mobileNavGridRef = useRef(null);
-  const desktopNavDragRef = useRef(null);
-  const suppressDesktopNavClickRef = useRef(false);
-  const desktopNavClickResetRef = useRef(null);
-  const mobileTouchDragRef = useRef(null);
-  const mobileNavReorderRef = useRef(null);
-  const suppressMobileNavClickRef = useRef(false);
-  const mobileNavClickResetRef = useRef(null);
   const menuTriggerRef = useRef(null);
-  const menuCloseRef = useRef(null);
-  const menuSheetRef = useRef(null);
   const closeMobileMenu = useCallback(() => setMenuOpen(false), []);
-  const menuDragHandleProps = useBottomSheetDrag(menuSheetRef, closeMobileMenu);
-  const [syncCfg, setSyncCfg] = useState(DEFAULT_SYNC_CFG);
-  const [syncState, setSyncState] = useState("idle"); // idle | pulling | pushing | ok | error
-  const [syncError, setSyncError] = useState(null);
-  const [pendingPush, setPendingPush] = useState(false);
-  const [syncConflicts, setSyncConflicts] = useState(null);
-  const needsInitialPush = useRef(false);
   const [quickTripExpense, setQuickTripExpense] = useState(null); // null | { trip }
 
   useEffect(() => {
@@ -508,11 +330,6 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
     };
   }, []);
 
-  const saveTimer = useRef(null);
-  const pushTimer = useRef(null);
-  const skipSave = useRef(true);
-  const skipPush = useRef(true);
-
   const nowMk = monthKey(new Date());
   const [selMonth, setSelMonth] = useState(nowMk);
   const isCurrentMonth = selMonth === nowMk;
@@ -525,49 +342,11 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
     setTimeout(() => setToast(null), 2600);
   }, []);
 
-  /* ---------- Normalizzazione / migrazioni ---------- */
-  const normalize = useCallback((d) => {
-    if (!d.trash) d.trash = [];
-    if (!d.settings) d.settings = { theme: "dark", onboarded: false };
-    if (!d.groups || !d.groups.length)
-      d.groups = [
-        ...new Set((d.categories || []).flatMap((c) => getCategoryGroups(c))),
-      ];
-    (d.categories || []).forEach((c, i) => {
-      if (c.ordine == null) c.ordine = i;
-      if (!c.sottocategorie) c.sottocategorie = [];
-    });
-    (d.accounts || []).forEach((a) => {
-      if (!a.icona) a.icona = ACCOUNT_ICON_BY_TYPE[a.tipo] || "💼";
-    });
-    if (!d.budgets) d.budgets = {};
-    if (!d.goals) d.goals = [];
-    if (!d.recurringPayments) d.recurringPayments = [];
-    if (!d.credits) d.credits = [];
-    if (!Array.isArray(d.contacts)) d.contacts = [];
-    if (!d.trips) d.trips = [];
-    delete d.tripExpenses;
-    if (!d.wishlist) d.wishlist = [];
-    delete d.accountTypes;
-    d.trips.forEach((trip) => delete trip.syncFinanza);
+  const {
+    data, setData, update, loaded, saveState, syncCfg, syncState, syncError, setSyncError,
+    pendingPush, syncConflicts, pushNow, pullNow, resolveSyncConflicts, writeBackup,
+  } = useSyncedData({ notify, setSelMonth });
 
-    if (!d.jobs) d.jobs = [];
-    if (!d.payslips) d.payslips = [];
-    d.payslips.forEach((payslip) => {
-      if (payslip.cedolino?.tipo === "drive" || payslip.cedolino?.driveFileId) {
-        payslip.cedolino = null;
-      }
-    });
-    if (!d.tfrEntries) d.tfrEntries = [];
-    delete d.documenti;
-    if (!d.salaryEvents) d.salaryEvents = [];
-    if (!d.assets) d.assets = [];
-    if (!d.trades) d.trades = [];
-    if (!d.quotes) d.quotes = {};
-    delete d.settings.drive;
-    delete d.settings.market;
-    return d;
-  }, []);
   /* ---------- Gestione Tema Chiaro / Scuro ---------- */
   useEffect(() => {
     if (data?.settings?.theme) {
@@ -595,192 +374,12 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
       });
     }
   });
-}, []);
+}, [setData]);
 
 useEffect(() => {
   const selectedCurrency = data?.settings?.currency || "EUR";
   setGlobalCurrency(selectedCurrency, rates);
 }, [data?.settings?.currency, rates]);
-
-  // ultimo stato, per le funzioni asincrone che hanno atteso la rete
-  const dataRef = useRef(null);
-  useEffect(() => {
-    dataRef.current = data;
-  }, [data]);
-  const needsPull = useRef(false);
-
-  /* ---------- Caricamento: locale subito, poi sincronizzazione remota ---------- */
-  useEffect(() => {
-    (async () => {
-      let cfg = DEFAULT_SYNC_CFG;
-      try {
-        const r = await storage?.get(SYNC_CFG_KEY);
-        if (r?.value) cfg = { lastSync: JSON.parse(r.value).lastSync || null };
-      } catch {
-        //ignore the exceptions
-      }
-      setSyncCfg(cfg);
-      repository.resetRemote();
-
-      let d = await repository.loadLocal();
-      const hasLocalData = Boolean(d);
-      if (!d) {
-        d = freshData();
-        await repository.saveLocal(d);
-      }
-      d = normalize(d);
-      setData(d);
-      if (d.settings?.lastDashboardMonth)
-        setSelMonth(d.settings.lastDashboardMonth);
-      setTimeout(() => setLoaded(true), 150);
-
-      if (repository.hasRemote) {
-        setSyncState("pulling");
-        try {
-          // i dati appena scaricati per aprire l'account, se ci sono: niente secondo download
-          const remote = repository.takeFirstPull() ?? await repository.pull();
-          if (remote) {
-            const saved = hasLocalData ? await repository.loadSyncBase() : null;
-            const current = dataRef.current || d;
-            const base = saved?.state || null;
-            const { state, conflicts } = mergeAppStates(
-              base,
-              hasLocalData ? syncableState(base ? current : d) : {},
-              remote,
-            );
-            const mergedState = rebaseEdits(d, current, state);
-            repository.setRemoteBaseline(remote, repository.remoteRevision);
-            const merged = normalize({ ...current, ...mergedState });
-            if (conflicts.length) {
-              setSyncConflicts({
-                state: mergedState,
-                conflicts,
-                remoteState: remote,
-                revision: repository.remoteRevision,
-              });
-            } else if (!equalAppStates(syncableState(mergedState), remote)) {
-              needsInitialPush.current = true;
-            }
-            setData(merged);
-            await repository.saveLocal(merged);
-            if (!conflicts.length) await repository.saveSyncBase(remote);
-            setSyncState("ok");
-            setSyncError(null);
-          } else {
-            const ts = await repository.push(syncableState(d));
-            setSyncState("ok");
-            setSyncError(null);
-            const next = { ...cfg, lastSync: ts };
-            setSyncCfg(next);
-            try {
-              await storage?.set(SYNC_CFG_KEY, JSON.stringify(next));
-            } catch {
-              //ignore the exceptions
-            }
-            notify("Account inizializzato");
-          }
-        } catch (e) {
-          setSyncState("error");
-          setSyncError({
-            message: e.message,
-            hint: e.hint || "",
-            retriable: e.retriable !== false,
-          });
-          // gli invii successivi partono dall'ultima base: se il cloud è avanti, danno conflitto
-          const saved = await repository.loadSyncBase();
-          if (saved) repository.setRemoteBaseline(saved.state, saved.revision);
-          needsPull.current = e.retriable !== false;
-        } finally {
-          skipPush.current = true;
-        }
-      }
-    })();
-  }, [normalize, notify]);
-
-  /* ---------- Push / Pull manuali ---------- */
-  const pushNow = useCallback(
-    async (state, silent) => {
-      if (!repository.hasRemote || !state) return false;
-      setSyncState("pushing");
-      try {
-        const ts = await repository.push(syncableState(state));
-        setSyncState("ok");
-        setSyncError(null);
-        setPendingPush(false);
-        setSyncCfg((c) => {
-          const next = { ...c, lastSync: ts };
-          storage?.set(SYNC_CFG_KEY, JSON.stringify(next)).catch(() => {});
-          return next;
-        });
-        if (!silent) notify("Account aggiornato");
-        return true;
-      } catch (e) {
-        if (e.code === "SYNC_CONFLICT" && e.remoteState) {
-          // la base di questa scheda: quella salvata nel browser è condivisa e può essere più nuova
-          const baseState = repository.lastRemoteData ?? (await repository.loadSyncBase())?.state;
-          const current = dataRef.current || state;
-          const merge = mergeAppStates(
-            baseState,
-            syncableState(baseState ? current : state),
-            e.remoteState,
-          );
-          const mergedState = rebaseEdits(state, current, merge.state);
-          const merged = normalize({ ...current, ...mergedState });
-          repository.setRemoteBaseline(e.remoteState, e.revision);
-          if (!merge.conflicts.length) needsInitialPush.current = true;
-          setData(merged);
-          await repository.saveLocal(merged);
-          setSyncState(merge.conflicts.length ? "error" : "ok");
-          setSyncError(merge.conflicts.length ? {
-            message: "Alcuni dati sono stati modificati su più dispositivi.",
-            hint: "Risolvi i conflitti per completare la sincronizzazione.",
-            retriable: false,
-          } : null);
-          setPendingPush(false);
-          if (merge.conflicts.length) {
-            setSyncConflicts({
-              state: mergedState,
-              conflicts: merge.conflicts,
-              remoteState: e.remoteState,
-              revision: e.revision,
-            });
-          }
-          return false;
-        }
-        setSyncState("error");
-        setPendingPush(true);
-        setSyncError({
-          message: e.message,
-          hint: e.hint || "",
-          retriable: e.retriable !== false,
-        });
-        if (!silent) notify("Sincronizzazione non riuscita");
-        return false;
-      }
-    },
-    [notify, normalize, setSyncError]
-  );
-
-  useEffect(() => {
-    if (!needsInitialPush.current || !data || !loaded || syncConflicts) return;
-    needsInitialPush.current = false;
-    pushNow(data, true);
-  }, [data, loaded, syncConflicts, pushNow]);
-
-  const resolveSyncConflicts = useCallback(async (choices) => {
-    if (!syncConflicts) return;
-    const resolvedState = resolveAppStateConflicts(
-      syncConflicts.state,
-      syncConflicts.conflicts,
-      choices,
-    );
-    const resolved = normalize({ ...data, ...resolvedState });
-    repository.setRemoteBaseline(syncConflicts.remoteState, syncConflicts.revision);
-    setSyncConflicts(null);
-    setData(resolved);
-    setPendingPush(true);
-    await pushNow(resolved, true);
-  }, [data, normalize, pushNow, syncConflicts]);
 
   const sendDebtReminderBatch = useCallback(async (creditIds, requestId) => {
     if (!user?.id) {
@@ -792,148 +391,6 @@ useEffect(() => {
     }
     return mailService.sendReminderBatch(creditIds, requestId);
   }, [data, pushNow, user?.id]);
-
-  const pullNow = useCallback(async () => {
-    if (!repository.hasRemote) return;
-    setSyncState("pulling");
-    try {
-      const start = dataRef.current;
-      const known = repository.lastRemoteData;
-      const remote = await repository.pull();
-      needsPull.current = false;
-      if (!remote) {
-        notify("Account vuoto: nessun dato remoto");
-        setSyncState("ok");
-        return;
-      }
-      const saved = await repository.loadSyncBase();
-      const current = dataRef.current;
-      const base = known || saved?.state || null;
-      const { state, conflicts } = mergeAppStates(base, syncableState(base ? current : start), remote);
-      const mergedState = rebaseEdits(start, current, state);
-      repository.setRemoteBaseline(remote, repository.remoteRevision);
-      const merged = normalize({ ...current, ...mergedState });
-      const differs = !conflicts.length && !equalAppStates(syncableState(merged), remote);
-      if (differs) needsInitialPush.current = true;
-      skipPush.current = true;
-      setData(merged);
-      await repository.saveLocal(merged);
-      if (conflicts.length) {
-        setSyncConflicts({
-          state: mergedState,
-          conflicts,
-          remoteState: remote,
-          revision: repository.remoteRevision,
-        });
-        setSyncState("error");
-        setSyncError({
-          message: "Alcuni dati sono stati modificati su più dispositivi.",
-          hint: "Risolvi i conflitti per completare la sincronizzazione.",
-          retriable: false,
-        });
-      } else {
-        setSyncState("ok");
-        setSyncError(null);
-        if (!differs) await repository.saveSyncBase(remote);
-      }
-      setPendingPush(false);
-      notify("Dati aggiornati dall’account");
-    } catch (e) {
-      setSyncState("error");
-      setSyncError({
-        message: e.message,
-        hint: e.hint || "",
-        retriable: e.retriable !== false,
-      });
-      notify("Lettura account non riuscita");
-    }
-  }, [notify, normalize, setSyncError]);
-
-  /* ---------- Autosave + backup rotativi ---------- */
-  const saveCount = useRef(null);
-  const writeBackup = useCallback(async (snapshot) => {
-    let slot = 0;
-    let oldest = null;
-    for (let i = 0; i < 5; i++) {
-      let ts = "";
-      try {
-        ts = JSON.parse((await storage.get(BACKUP_PREFIX + i)).value).ts || "";
-      } catch {
-        // posto libero o illeggibile: si riusa
-      }
-      if (oldest === null || ts < oldest) {
-        oldest = ts;
-        slot = i;
-      }
-    }
-    await storage.set(BACKUP_PREFIX + slot, JSON.stringify({ ts: new Date().toISOString(), data: snapshot }));
-  }, []);
-
-  useEffect(() => {
-    if (!data) return;
-    if (skipSave.current) {
-      skipSave.current = false;
-      return;
-    }
-    setSaveState("saving");
-    clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(async () => {
-      try {
-        // il contatore vive in un ref: non torna mai nello stato
-        saveCount.current = (saveCount.current ?? data.saveCount ?? 0) + 1;
-        const next = {
-          ...data,
-          saveCount: saveCount.current,
-          savedAt: new Date().toISOString(),
-        };
-        await storage?.set(STORAGE_KEY, JSON.stringify(next));
-        if (next.saveCount % 8 === 0) await writeBackup(next);
-        setSaveState("saved");
-      } catch {
-        setSaveState("error");
-      }
-    }, 600);
-    return () => clearTimeout(saveTimer.current);
-  }, [data, writeBackup]);
-
-  /* ---------- Invio automatico ---------- */
-  useEffect(() => {
-    if (!data || !loaded || syncConflicts) return;
-  if (skipPush.current) {
-    skipPush.current = false;
-    return;
-  }
-  if (!repository.hasRemote) return;
-  const setupTimer = setTimeout(() => {
-    setPendingPush(true);
-    clearTimeout(pushTimer.current);
-    pushTimer.current = setTimeout(() => pushNow(data, true), 2500);
-  }, 0);
-  return () => {
-    clearTimeout(setupTimer);
-    clearTimeout(pushTimer.current);
-  };
-}, [data, loaded, pushNow, syncConflicts]);
-
-  /* ---------- Ritorno online ---------- */
-  useEffect(() => {
-    const onOnline = () => {
-      if (syncConflicts || !repository.hasRemote) return;
-      if (needsPull.current) pullNow();
-      else if (pendingPush) pushNow(data, true);
-    };
-    window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
-  }, [pendingPush, data, pushNow, pullNow, syncConflicts]);
-
-  const update = (fn) =>
-    setData((d) => {
-      if (!d) return d;
-      const copy = typeof structuredClone === "function" 
-        ? structuredClone(d) 
-        : JSON.parse(JSON.stringify(d));
-      return fn(copy);
-    });
 
   /* ---------- Derivati ---------- */
   const txs = useMemo(
@@ -984,7 +441,7 @@ useEffect(() => {
     }, 0);
     return () => clearTimeout(timer);
   }
-}, [selMonth, loaded, data]);
+}, [selMonth, loaded, data, update]);
 
   const monthStats = useCallback(
     (mk) => {
@@ -1282,435 +739,13 @@ useEffect(() => {
     }
   };
 
-  /* ---------- Backup / Export / Import ---------- */
-  const [backups, setBackups] = useState([]);
-  const loadBackups = useCallback(async () => {
-    const out = [];
-    for (let i = 0; i < 5; i++) {
-      try {
-        const r = await storage?.get(BACKUP_PREFIX + i);
-        if (r?.value) {
-          const b = JSON.parse(r.value);
-          out.push({
-            slot: i,
-            ts: b.ts,
-            n: b.data.transactions.length,
-          });
-        }
-      } catch {
-        //ignore the exceptions
-      }
-    }
-    setBackups(out.sort((a, b) => b.ts.localeCompare(a.ts)));
-  }, []);
-
-  useEffect(() => {
-  if (page === "impostazioni") {
-    const timer = setTimeout(() => {
-      loadBackups();
-    }, 0);
-
-    return () => clearTimeout(timer);
-  }
-}, [page, loadBackups]);
-
-  const manualBackup = async () => {
-    try {
-      await writeBackup(data);
-      notify("Backup creato");
-      loadBackups();
-      return true;
-    } catch {
-      notify("Errore durante il backup");
-      return false;
-    }
-  };
-
-  /* ---------- Backup vecchi: completa i campi e converte le spese di viaggio ---------- */
-  const fromBackup = (raw) =>
-    normalize(convertTripExpenses({ ...freshData(false), ...raw, version: DATA_VERSION }));
-
-  const restoreBackup = (slot) =>
-    setConfirmDlg({
-      msg: "Ripristinare questo backup? I dati attuali verranno sostituiti.",
-      onOk: async () => {
-        try {
-          const r = await storage?.get(BACKUP_PREFIX + slot);
-          const restored = fromBackup(JSON.parse(r.value).data);
-          // prima si legge e poi si salva: la copia nuova può finire proprio in quel posto
-          if (!(await manualBackup())) return;
-          setData(restored);
-          notify("Backup ripristinato");
-        } catch {
-          notify("Impossibile leggere il backup");
-        }
-      },
-    });
-
-  const download = (name, content, type) => {
-    const blob =
-      content instanceof Blob ? content : new Blob([content], { type });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
-
-  const exportJSON = () =>
-    download(
-      `C.A.R.O.L.-backup-${todayISO()}.json`,
-      JSON.stringify(data, null, 2),
-      "application/json"
-    );
-
-  const exportCSV = () => {
-    const rows = [
-      [
-        "Data",
-        "Tipo",
-        "Categoria",
-        "Conto",
-        "Importo",
-        "Metodo",
-        "Note",
-        "Tag",
-        "Conto destinazione",
-      ],
-    ];
-    txs.forEach((t) =>
-      rows.push([
-        t.data,
-        t.tipo,
-        catById[t.categoria]?.nome || "",
-        accById[t.conto]?.nome || "",
-        String(t.importo).replace(".", ","),
-        t.metodo || "",
-        t.note || "",
-        (t.tags || []).join("|"),
-        accById[t.contoDest]?.nome || "",
-      ])
-    );
-    download(
-      `C.A.R.O.L.-movimenti-${todayISO()}.csv`,
-      "\uFEFF" + toCsv(rows),
-      "text/csv"
-    );
-  };
-
-  const importJSON = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(reader.result);
-        if (!Array.isArray(parsed.transactions)) throw new Error();
-        setConfirmDlg({
-          msg: `Importare ${parsed.transactions.length} movimenti? I dati attuali verranno sostituiti (viene creato un backup automatico prima).`,
-          onOk: async () => {
-            if (!(await manualBackup())) return;
-            setData(fromBackup(parsed));
-            notify("Dati importati");
-          },
-        });
-      } catch {
-        notify("File non valido: atteso un backup JSON di C.A.R.O.L.");
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = "";
-  };
-
-  /* ---------- Esc chiude il menu ---------- */
-  useEffect(() => {
-    const h = (e) => {
-      if (e.key === "Escape") {
-        setMenuOpen(false);
-      }
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, []);
-
-  const NAV = useMemo(() => [
-    { id: "dashboard", label: "Riepilogo", icon: <LayoutDashboard className="w-4 h-4"/> },
-    { id: "movimenti", label: "Movimenti", icon: <HandCoins className="w-4 h-4"/> },
-    { id: "ricorrenti", label: "Ricorrenti", icon: <CalendarClock className="w-4 h-4"/> },
-    { id: "crediti", label: "Crediti", icon: <HandCoins className="w-4 h-4" style={{ transform: "scaleX(-1)" }} /> },
-    { id: "rubrica", label: "Rubrica", icon: <UserRound className="w-4 h-4"/> },
-    { id: "budget", label: "Budget", icon: <Target className="w-4 h-4"/> },
-    { id: "categorie", label: "Categorie", icon: <Tags className="w-4 h-4"/> },
-    { id: "conti", label: "Conti", icon: <WalletCards className="w-4 h-4"/> },
-    { id: "viaggi", label: "Viaggi", icon: <Plane className="w-4 h-4"/> },
-    { id: "investimenti", label: "Investimenti", icon: <ChartNoAxesCombined className="w-4 h-4"/> },
-    { id: "carriera", label: "Lavoro", icon: <BriefcaseBusiness className="w-4 h-4"/> },
-    { id: "report", label: "Report", icon: <ChartColumnBig className="w-4 h-4"/> },
-    { id: "obiettivi", label: "Obiettivi", icon: <Trophy className="w-4 h-4"/> },
-    { id: "impostazioni", label: "Impostazioni", icon: <Settings className="w-4 h-4"/> },
-  ], []);
-
-  const orderedNav = useMemo(() => {
-    const saved = (data?.settings?.navOrder || []).filter((id) =>
-      NAV.some((n) => n.id === id)
-    );
-    const missing = NAV.filter((n) => !saved.includes(n.id)).map((n) => n.id);
-    return [...saved, ...missing]
-      .map((id) => NAV.find((n) => n.id === id))
-      .filter(Boolean);
-  }, [data, NAV]);
-
-  const saveNavOrder = (next) => {
-    update((d) => {
-      if (!d.settings) d.settings = {};
-      d.settings.navOrder = next;
-      return d;
-    });
-  };
-
-  const swapNavItems = (sourceId, targetId) => {
-    if (!sourceId || !targetId || sourceId === targetId) return;
-    const ids = orderedNav.map((n) => n.id);
-    const sourceIndex = ids.indexOf(sourceId);
-    const targetIndex = ids.indexOf(targetId);
-    if (sourceIndex < 0 || targetIndex < 0) return;
-
-    const next = [...ids];
-    [next[sourceIndex], next[targetIndex]] = [next[targetIndex], next[sourceIndex]];
-
-    saveNavOrder(next);
-    setDraggedNavId(null);
-    setDesktopNavDropTarget(null);
-    setMobileDropTarget(null);
-  };
-
-  const startDesktopNavDrag = (event, sourceId) => {
-    if (!event.isPrimary || event.pointerType === "touch" || event.button !== 0) return;
-
-    const drag = {
-      sourceId,
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      active: false,
-      targetId: null,
-      timer: null,
-    };
-    desktopNavDragRef.current = drag;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag.timer = window.setTimeout(() => {
-      if (desktopNavDragRef.current !== drag) return;
-      drag.active = true;
-      setDraggedNavId(sourceId);
-    }, 300);
-  };
-
-  const handleDesktopNavPointerMove = (event) => {
-    const drag = desktopNavDragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-
-    if (!drag.active) {
-      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 10) {
-        window.clearTimeout(drag.timer);
-        desktopNavDragRef.current = null;
-      }
-      return;
-    }
-
-    const target = document
-      .elementFromPoint(event.clientX, event.clientY)
-      ?.closest?.("[data-desktop-nav-id]");
-    const targetId = target?.dataset.desktopNavId;
-    drag.targetId = targetId && targetId !== drag.sourceId ? targetId : null;
-    setDesktopNavDropTarget((current) => current === drag.targetId ? current : drag.targetId);
-  };
-
-  const finishDesktopNavDrag = (event, cancelled = false) => {
-    const drag = desktopNavDragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-
-    window.clearTimeout(drag.timer);
-    desktopNavDragRef.current = null;
-    if (!drag.active) return;
-
-    if (!cancelled && drag.targetId) swapNavItems(drag.sourceId, drag.targetId);
-    setDraggedNavId(null);
-    setDesktopNavDropTarget(null);
-    suppressDesktopNavClickRef.current = true;
-    window.clearTimeout(desktopNavClickResetRef.current);
-    desktopNavClickResetRef.current = window.setTimeout(() => {
-      suppressDesktopNavClickRef.current = false;
-    }, 250);
-  };
-
-  useEffect(() => {
-    mobileNavReorderRef.current = swapNavItems;
+  const { backups, manualBackup, restoreBackup, exportJSON, exportCSV, importJSON } = useBackups({
+    data, setData, page, txs, catById, accById, notify, setConfirmDlg, writeBackup,
   });
 
-  useEffect(() => {
-    if (!menuOpen) return undefined;
-    const grid = mobileNavGridRef.current;
-    if (!grid) return undefined;
-
-    const resetClickSuppression = () => {
-      suppressMobileNavClickRef.current = true;
-      window.clearTimeout(mobileNavClickResetRef.current);
-      mobileNavClickResetRef.current = window.setTimeout(() => {
-        suppressMobileNavClickRef.current = false;
-      }, 250);
-    };
-
-    const cancelTouchDrag = () => {
-      const drag = mobileTouchDragRef.current;
-      if (drag?.timer) window.clearTimeout(drag.timer);
-      mobileTouchDragRef.current = null;
-      if (drag?.active) {
-        resetClickSuppression();
-        setDraggedNavId(null);
-        setMobileDropTarget(null);
-      }
-    };
-
-    const handleTouchStart = (event) => {
-      if (event.touches.length !== 1) {
-        cancelTouchDrag();
-        return;
-      }
-
-      const item = event.target.closest?.("[data-mobile-nav-id]");
-      if (!item || !grid.contains(item)) return;
-
-      const touch = event.touches[0];
-      const drag = {
-        sourceId: item.dataset.mobileNavId,
-        startX: touch.clientX,
-        startY: touch.clientY,
-        active: false,
-        targetId: null,
-        timer: null,
-      };
-      mobileTouchDragRef.current = drag;
-      drag.timer = window.setTimeout(() => {
-        if (mobileTouchDragRef.current !== drag) return;
-        drag.active = true;
-        suppressMobileNavClickRef.current = true;
-        setDraggedNavId(drag.sourceId);
-      }, 300);
-    };
-
-    const handleTouchMove = (event) => {
-      const drag = mobileTouchDragRef.current;
-      if (!drag || event.touches.length !== 1) {
-        cancelTouchDrag();
-        return;
-      }
-
-      const touch = event.touches[0];
-      if (!drag.active) {
-        if (Math.hypot(touch.clientX - drag.startX, touch.clientY - drag.startY) > 10) {
-          window.clearTimeout(drag.timer);
-          mobileTouchDragRef.current = null;
-          resetClickSuppression();
-        }
-        return;
-      }
-
-      event.preventDefault();
-      const gridRect = grid.getBoundingClientRect();
-      if (
-        touch.clientX < gridRect.left
-        || touch.clientX > gridRect.right
-        || touch.clientY < gridRect.top
-        || touch.clientY > gridRect.bottom
-      ) {
-        drag.targetId = null;
-        setMobileDropTarget(null);
-        return;
-      }
-
-      const element = document.elementFromPoint(touch.clientX, touch.clientY);
-      let target = element?.closest?.("[data-mobile-nav-id]");
-      if (target?.dataset.mobileNavId === drag.sourceId) {
-        drag.targetId = null;
-        setMobileDropTarget(null);
-        return;
-      }
-
-      if (!target || !grid.contains(target)) {
-        let nearestDistance = Infinity;
-        for (const candidate of grid.querySelectorAll("[data-mobile-nav-id]")) {
-          if (candidate.dataset.mobileNavId === drag.sourceId) continue;
-          const rect = candidate.getBoundingClientRect();
-          const distanceX = Math.max(rect.left - touch.clientX, 0, touch.clientX - rect.right);
-          const distanceY = Math.max(rect.top - touch.clientY, 0, touch.clientY - rect.bottom);
-          const distance = distanceX ** 2 + distanceY ** 2;
-          if (distance < nearestDistance) {
-            nearestDistance = distance;
-            target = candidate;
-          }
-        }
-      }
-
-      if (!target) return;
-      const targetId = target.dataset.mobileNavId;
-      drag.targetId = targetId;
-      setMobileDropTarget((current) => (
-        current?.navId === targetId && current.position === "swap"
-          ? current
-          : { navId: targetId, position: "swap" }
-      ));
-    };
-
-    const handleTouchEnd = (event) => {
-      const drag = mobileTouchDragRef.current;
-      if (!drag) return;
-      window.clearTimeout(drag.timer);
-      mobileTouchDragRef.current = null;
-      if (!drag.active) return;
-
-      event.preventDefault();
-      if (drag.targetId) {
-        mobileNavReorderRef.current?.(drag.sourceId, drag.targetId);
-      }
-      setDraggedNavId(null);
-      setMobileDropTarget(null);
-      resetClickSuppression();
-    };
-
-    grid.addEventListener("touchstart", handleTouchStart, { passive: true });
-    grid.addEventListener("touchmove", handleTouchMove, { passive: false });
-    grid.addEventListener("touchend", handleTouchEnd, { passive: false });
-    grid.addEventListener("touchcancel", cancelTouchDrag, { passive: true });
-
-    return () => {
-      grid.removeEventListener("touchstart", handleTouchStart);
-      grid.removeEventListener("touchmove", handleTouchMove);
-      grid.removeEventListener("touchend", handleTouchEnd);
-      grid.removeEventListener("touchcancel", cancelTouchDrag);
-      cancelTouchDrag();
-    };
-  }, [menuOpen]);
-
-  useEffect(() => () => {
-    window.clearTimeout(mobileNavClickResetRef.current);
-    window.clearTimeout(desktopNavClickResetRef.current);
-  }, []);
+  const { orderedNav, draggedNavId, desktop, mobile, mobileGridRef } = useNavOrder({ data, update, menuOpen });
 
   const mainRef = useRef(null);
-
-  useLayoutEffect(() => {
-    if (!menuOpen) return undefined;
-
-    const previousOverflow = document.body.style.overflow;
-    const trigger = menuTriggerRef.current;
-    document.body.style.overflow = "hidden";
-    menuCloseRef.current?.focus();
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      trigger?.focus({ preventScroll: true });
-    };
-  }, [menuOpen]);
 
   useLayoutEffect(() => {
     mainRef.current?.scrollTo({
@@ -1745,81 +780,33 @@ useEffect(() => {
     );
   }
 
+  const navProps = {
+    page,
+    setPage,
+    orderedNav,
+    draggedNavId,
+    user,
+    onSignOut,
+    signOutError,
+    status: {
+      saveState,
+      syncState,
+      pendingPush,
+      lastSync: syncCfg.lastSync,
+      hasRemote: repository.hasRemote,
+      onRefresh: pullNow,
+    },
+  };
+  const addProps = {
+    trip: currentTrip,
+    onAdd: () => setTxModal({}),
+    onTripExpense: () => setQuickTripExpense({ trip: currentTrip }),
+  };
+
   return (
     <div className="app-height bg-page text-ink font-body overflow-hidden">
       <div className="relative flex h-full overflow-hidden">
-        {/* Sidebar Desktop */}
-        <aside className="hidden md:flex flex-col w-[calc(14rem+env(safe-area-inset-left,0px))] shrink-0 p-5 pl-[max(1.25rem,env(safe-area-inset-left,0px))] pt-[max(1.25rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] gap-1 border-r border-line bg-card h-full overflow-y-auto overflow-x-hidden">
-          <div className="flex items-center gap-2.5 mb-4 px-1">
-            <Logo size={32} />
-            <span className="font-display text-xl text-ink leading-none">Carol</span>
-          </div>
-          {orderedNav.map((n) => (
-            <button
-              key={n.id}
-              data-desktop-nav-id={n.id}
-              onClick={(event) => {
-                if (suppressDesktopNavClickRef.current) {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  suppressDesktopNavClickRef.current = false;
-                  window.clearTimeout(desktopNavClickResetRef.current);
-                  return;
-                }
-                setPage(n.id);
-              }}
-              onPointerDown={(event) => startDesktopNavDrag(event, n.id)}
-              onPointerMove={handleDesktopNavPointerMove}
-              onPointerUp={finishDesktopNavDrag}
-              onPointerCancel={(event) => finishDesktopNavDrag(event, true)}
-              aria-description="Tieni premuto e trascina sopra un'altra voce per invertirle; fai clic per aprire la sezione."
-              aria-current={page === n.id ? "page" : undefined}
-              className={`flex min-h-10 shrink-0 items-center gap-3 rounded-full px-3 text-[15px] transition-colors ${
-                page === n.id
-                  ? "bg-accent-soft font-semibold text-accent-ink"
-                  : "text-muted hover:bg-field-muted hover:text-ink"
-              } ${draggedNavId === n.id ? "cursor-grabbing opacity-50" : "cursor-grab"} ${
-                desktopNavDropTarget === n.id ? "ring-1 ring-accent" : ""
-              } select-none`}
-            >
-              {n.icon}
-              {n.label}
-            </button>
-          ))}
-          <div className="mt-auto px-2">
-            {user && onSignOut && (
-              <div className="border-t border-line pt-3">
-                <div className="flex items-center gap-2">
-                  <AccountIdentity user={user} />
-                  <button
-                    type="button"
-                    onClick={onSignOut}
-                    aria-label="Esci dall’account"
-                    title="Esci dall’account"
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-field-muted hover:text-down"
-                  >
-                    <LogOut className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-                {signOutError && (
-                  <p role="alert" className="mt-2 text-xs text-down">
-                    {signOutError}
-                  </p>
-                )}
-              </div>
-            )}
-            <div className="mt-3">
-              <PersistenceStatus
-                saveState={saveState}
-                syncState={syncState}
-                pendingPush={pendingPush}
-                lastSync={syncCfg.lastSync}
-                hasRemote={repository.hasRemote}
-                onRefresh={pullNow}
-              />
-            </div>
-          </div>
-        </aside>
+        <Sidebar {...navProps} desktop={desktop} />
         {/* Notch / Dynamic Island Blur Overlay */}
         <div className="status-scrim fixed top-0 inset-x-0 h-[env(safe-area-inset-top,0px)] bg-page z-50 pointer-events-none" />
         {/* Main Content Area */}
@@ -2011,167 +998,11 @@ useEffect(() => {
         </main>
       </div>
 
-      {/* Menu mobile in formato bottom sheet */}
       {menuOpen && (
-        <div className="md:hidden fixed inset-0 z-[85] flex items-end justify-center">
-          <button
-            type="button"
-            aria-label="Chiudi menu"
-            className="absolute inset-0 w-full border-0 bg-black/60 p-0"
-            style={{ animation: "fadeIn .2s both" }}
-            onClick={() => setMenuOpen(false)}
-          />
-          <section
-            ref={menuSheetRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="mobile-menu-title"
-            className="relative z-10 flex max-h-[88svh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-line bg-card "
-            style={{
-              animation: "sheetIn .3s cubic-bezier(.22,1,.36,1) both",
-              paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)",
-            }}
-          >
-            <div className="shrink-0 px-4 pb-3 pt-3">
-              <button
-                type="button"
-                className="modal-drag-handle mx-auto mb-4 flex w-full shrink-0 items-center justify-center border-0 bg-transparent p-0"
-                style={{ height: 24 }}
-                aria-label="Trascina verso il basso per chiudere il menu"
-                {...menuDragHandleProps}
-              >
-                <span className="h-1 w-10 rounded-full bg-edge" aria-hidden="true" />
-              </button>
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <Logo size={28} />
-                  <h2 id="mobile-menu-title" className="font-display text-xl text-ink">
-                    Sezioni
-                  </h2>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    ref={menuCloseRef}
-                    type="button"
-                    onClick={() => setMenuOpen(false)}
-                    aria-label="Chiudi menu"
-                    className="grid min-h-11 min-w-11 place-items-center rounded-full border border-edge text-ink hover:bg-field-muted"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <nav
-              aria-label="Sezioni dell'app"
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4"
-            >
-              <div ref={mobileNavGridRef} className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-                {orderedNav.map((n) => (
-                  <div key={n.id} className="min-w-0">
-                    <button
-                      type="button"
-                      data-mobile-nav-id={n.id}
-                      data-dragging={draggedNavId === n.id ? "true" : undefined}
-                      data-drop-position={mobileDropTarget?.navId === n.id ? mobileDropTarget.position : undefined}
-                      onClick={(event) => {
-                        if (suppressMobileNavClickRef.current) {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          suppressMobileNavClickRef.current = false;
-                          window.clearTimeout(mobileNavClickResetRef.current);
-                          return;
-                        }
-                        setPage(n.id);
-                        setMenuOpen(false);
-                      }}
-                      aria-current={page === n.id ? "page" : undefined}
-                      aria-description="Tieni premuto e trascina per riordinare; tocca per aprire la sezione."
-                      className={`mobile-nav-sort-item flex min-h-14 w-full items-center gap-3 rounded-full border px-4 text-left transition-colors active:scale-[0.98] ${
-                        page === n.id
-                          ? "border-transparent bg-accent-soft font-semibold text-accent-ink"
-                          : "border-line text-ink active:bg-field-muted"
-                      }`}
-                    >
-                      <span className="shrink-0">{n.icon}</span>
-                      <span className="min-w-0 flex-1 truncate text-[15px]">{n.label}</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </nav>
-
-            <div className="shrink-0 border-t border-line px-4 pt-3">
-              {user && onSignOut && (
-                <div className="mb-2 border-b border-line pb-3">
-                  <div className="flex items-center gap-3">
-                    <AccountIdentity user={user} />
-                    <button
-                      type="button"
-                      onClick={onSignOut}
-                      className="flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-edge px-4 text-sm text-ink active:text-down"
-                    >
-                      <LogOut className="h-4 w-4" aria-hidden="true" />
-                      Esci
-                    </button>
-                  </div>
-                  {signOutError && (
-                    <p role="alert" className="mt-2 text-xs text-down">
-                      {signOutError}
-                    </p>
-                  )}
-                </div>
-              )}
-              <PersistenceStatus
-                saveState={saveState}
-                syncState={syncState}
-                pendingPush={pendingPush}
-                lastSync={syncCfg.lastSync}
-                hasRemote={repository.hasRemote}
-                onRefresh={pullNow}
-              />
-            </div>
-          </section>
-        </div>
+        <MobileMenu {...navProps} mobile={mobile} gridRef={mobileGridRef} onClose={closeMobileMenu} triggerRef={menuTriggerRef} />
       )}
 
-      {/* Barra in basso (telefono) */}
-      <div
-        className="md:hidden fixed left-0 right-0 w-full px-5 z-40 flex gap-2.5 items-stretch"
-        style={{ bottom: "max(1rem, env(safe-area-inset-bottom))" }}
-      >
-        <nav className="mobile-nav flex h-14 flex-1 items-center justify-around gap-1 rounded-full border border-edge bg-card px-2 ">
-          {orderedNav.slice(0, 4).map((n) => (
-            <button
-              key={n.id}
-              onClick={() => setPage(n.id)}
-              aria-label={n.label}
-              aria-current={page === n.id ? "page" : undefined}
-              className={`grid h-10 flex-1 place-items-center rounded-full transition-colors [&_svg]:h-5 [&_svg]:w-5 ${
-                page === n.id ? "bg-accent-soft text-accent-ink" : "text-muted active:bg-field-muted"
-              }`}
-            >
-              {n.icon}
-            </button>
-          ))}
-          <button
-            onClick={() => setMenuOpen(true)}
-            ref={menuTriggerRef}
-            aria-label="Apri menu"
-            className="grid h-10 flex-1 place-items-center rounded-full text-muted active:bg-field-muted"
-          >
-            <MenuIcon className="h-5 w-5" />
-          </button>
-        </nav>
-
-        <AddButton trip={currentTrip} onAdd={() => setTxModal({})} onTripExpense={() => setQuickTripExpense({ trip: currentTrip })} />
-      </div>
-
-      {/* Tasto + su computer */}
-      <div className="hidden md:block fixed right-[max(2rem,env(safe-area-inset-right,0px))] bottom-[max(2rem,env(safe-area-inset-bottom,0px))] z-40">
-        <AddButton trip={currentTrip} onAdd={() => setTxModal({})} onTripExpense={() => setQuickTripExpense({ trip: currentTrip })} />
-      </div>
+      <BottomBar {...{ page, setPage, orderedNav, menuTriggerRef }} onOpenMenu={() => setMenuOpen(true)} add={addProps} />
 
       {/* Toast Notifiche */}
       {toast && (

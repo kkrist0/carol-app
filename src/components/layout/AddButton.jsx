@@ -1,0 +1,18 @@
+import { Plane, Plus } from "lucide-react";
+
+/** Nuovo movimento, o spesa di viaggio se c'è un viaggio in corso. */
+export function AddButton({ trip, onAdd, onTripExpense }) {
+  const label = trip ? `Aggiungi spesa a ${trip.nome}` : "Nuovo movimento";
+  const Icon = trip ? Plane : Plus;
+  return (
+    <button
+      type="button"
+      onClick={trip ? onTripExpense : onAdd}
+      title={label}
+      aria-label={label}
+      className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-accent text-on-accent transition active:scale-95 hover:brightness-110"
+    >
+      <Icon className="h-6 w-6 stroke-[2.4]" aria-hidden="true" />
+    </button>
+  );
+}
