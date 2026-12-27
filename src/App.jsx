@@ -72,7 +72,7 @@ const Conti = lazy(() =>
   import("./pages/Conti").then((module) => ({ default: module.Conti }))
 );
 const TripExpenseModal = lazy(() =>
-  import("./pages/Viaggi").then((module) => ({ default: module.TripExpenseModal }))
+  import("./pages/viaggi/TripExpenseModal").then((module) => ({ default: module.TripExpenseModal }))
 );
 const ViaggiPage = lazy(() =>
   import("./pages/Viaggi").then((module) => ({ default: module.ViaggiPage }))
