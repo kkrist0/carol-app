@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BACKUP_PREFIX, DEFAULT_SYNC_CFG, freshData, STORAGE_KEY, SYNC_CFG_KEY } from "../config/constants";
-import { repository, syncableState } from "../services/repository";
+import { repository, SYNC_BASE_KEY, syncableState } from "../services/repository";
 import { equalAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts } from "../services/stateSync";
 import { storage } from "../services/storage";
 import { normalize } from "../utils/normalize";
 
 /** Lo stato dell'app: caricamento, salvataggio locale con backup, sincronizzazione e conflitti. */
-export function useSyncedData({ notify, setSelMonth }) {
+export function useSyncedData({ notify }) {
+  const [loadError, setLoadError] = useState("");
   const [data, setData] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [saveState, setSaveState] = useState("saved");
@@ -28,6 +29,9 @@ export function useSyncedData({ notify, setSelMonth }) {
     dataRef.current = data;
   }, [data]);
   const needsPull = useRef(false);
+  // il contenuto che questa scheda sa essere salvato nel browser
+  const savedRef = useRef(null);
+  const flushSave = useRef(null);
 
   /* ---------- Caricamento: locale subito, poi sincronizzazione remota ---------- */
   useEffect(() => {
@@ -42,16 +46,22 @@ export function useSyncedData({ notify, setSelMonth }) {
       setSyncCfg(cfg);
       repository.resetRemote();
 
-      let d = await repository.loadLocal();
+      let d;
+      try {
+        d = await repository.loadLocal();
+      } catch (e) {
+        // senza i dati locali non si scrive nulla: un archivio vuoto li sostituirebbe
+        setLoadError(e.message || "Lettura non riuscita");
+        return;
+      }
       const hasLocalData = Boolean(d);
       if (!d) {
         d = freshData();
         await repository.saveLocal(d);
       }
       d = normalize(d);
+      savedRef.current = d;
       setData(d);
-      if (d.settings?.lastDashboardMonth)
-        setSelMonth(d.settings.lastDashboardMonth);
       setTimeout(() => setLoaded(true), 150);
 
       if (repository.hasRemote) {
@@ -78,11 +88,12 @@ export function useSyncedData({ notify, setSelMonth }) {
                 remoteState: remote,
                 revision: repository.remoteRevision,
               });
-            } else if (!equalAppStates(syncableState(mergedState), remote)) {
+            } else if (!equalAppStates(syncableState(merged), remote)) {
               needsInitialPush.current = true;
             }
             setData(merged);
             await repository.saveLocal(merged);
+            savedRef.current = merged;
             if (!conflicts.length) await repository.saveSyncBase(remote);
             setSyncState("ok");
             setSyncError(null);
@@ -115,7 +126,7 @@ export function useSyncedData({ notify, setSelMonth }) {
         }
       }
     })();
-  }, [notify, setSelMonth]);
+  }, [notify]);
 
   /* ---------- Push / Pull manuali ---------- */
   const pushNow = useCallback(
@@ -150,6 +161,7 @@ export function useSyncedData({ notify, setSelMonth }) {
           if (!merge.conflicts.length) needsInitialPush.current = true;
           setData(merged);
           await repository.saveLocal(merged);
+          savedRef.current = merged;
           setSyncState(merge.conflicts.length ? "error" : "ok");
           setSyncError(merge.conflicts.length ? {
             message: "Alcuni dati sono stati modificati su più dispositivi.",
@@ -227,6 +239,7 @@ export function useSyncedData({ notify, setSelMonth }) {
       skipPush.current = true;
       setData(merged);
       await repository.saveLocal(merged);
+      savedRef.current = merged;
       if (conflicts.length) {
         setSyncConflicts({
           state: mergedState,
@@ -286,7 +299,9 @@ export function useSyncedData({ notify, setSelMonth }) {
     }
     setSaveState("saving");
     clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(async () => {
+    const save = async () => {
+      clearTimeout(saveTimer.current);
+      flushSave.current = null;
       try {
         // il contatore vive in un ref: non torna mai nello stato
         saveCount.current = (saveCount.current ?? data.saveCount ?? 0) + 1;
@@ -296,14 +311,57 @@ export function useSyncedData({ notify, setSelMonth }) {
           savedAt: new Date().toISOString(),
         };
         await storage?.set(STORAGE_KEY, JSON.stringify(next));
+        savedRef.current = data;
         if (next.saveCount % 8 === 0) await writeBackup(next);
         setSaveState("saved");
       } catch {
         setSaveState("error");
       }
-    }, 600);
-    return () => clearTimeout(saveTimer.current);
+    };
+    flushSave.current = save;
+    saveTimer.current = setTimeout(save, 600);
+    return () => {
+      clearTimeout(saveTimer.current);
+      flushSave.current = null;
+    };
   }, [data, writeBackup]);
+
+  // chiudendo o ricaricando entro i 600 ms la modifica si perderebbe
+  useEffect(() => {
+    const flush = () => flushSave.current?.();
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, []);
+
+  /* ---------- Altre schede dello stesso browser ---------- */
+  useEffect(() => {
+    // shortcut: con i dati in IndexedDB (quota piena) non arriva nessun evento; servirebbe un BroadcastChannel
+    const onStorage = (event) => {
+      if (!event.newValue) return;
+      if (event.key === storage.fullKey(SYNC_BASE_KEY)) {
+        repository.adoptBase(event.newValue, storage.peek(STORAGE_KEY));
+        return;
+      }
+      const current = dataRef.current;
+      if (event.key !== storage.fullKey(STORAGE_KEY) || !current || syncConflicts) return;
+      let incoming;
+      try {
+        incoming = normalize(JSON.parse(event.newValue));
+      } catch {
+        return;
+      }
+      const saved = savedRef.current || current;
+      savedRef.current = incoming;
+      if (equalAppStates(syncableState(current), syncableState(incoming))) return;
+      // le modifiche non ancora salvate di questa scheda restano; senza, non c'è nulla da riscrivere
+      if (equalAppStates(syncableState(current), syncableState(saved))) skipSave.current = true;
+      const next = normalize({ ...current, ...rebaseEdits(saved, current, incoming) });
+      dataRef.current = next;
+      setData(next);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [syncConflicts]);
 
   /* ---------- Invio automatico ---------- */
   useEffect(() => {
@@ -345,7 +403,7 @@ export function useSyncedData({ notify, setSelMonth }) {
     }), []);
 
   return {
-    data, setData, update, loaded, saveState, syncCfg, syncState, syncError, setSyncError,
+    loadError, data, setData, update, saveState, syncCfg, syncState, syncError, setSyncError,
     pendingPush, syncConflicts, pushNow, pullNow, resolveSyncConflicts, writeBackup,
   };
 }

@@ -2,7 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, laz
 
 import { eur, todayISO, monthKey, addMonthsMk, endOfMonthIso, getTxGroup, uid, applyTheme, setGlobalCurrency, ensureTravelCategory } from "./utils/helpers";
 
-import { DEFAULT_EXCHANGE_RATES } from "./config/constants";
+import { DEFAULT_EXCHANGE_RATES, VIEW_MONTH_KEY } from "./config/constants";
 
 // --- SERVIZI ---
 import { balancesAt, countsFrom, keptContaDal, netDelta, netWorthAt, purgeableIds } from "./utils/finance";
@@ -331,7 +331,7 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
   }, []);
 
   const nowMk = monthKey(new Date());
-  const [selMonth, setSelMonth] = useState(nowMk);
+  const [selMonth, setSelMonth] = useState(() => storage.peek(VIEW_MONTH_KEY) || nowMk);
   const isCurrentMonth = selMonth === nowMk;
 
   const [ rates, setRates] = useState(DEFAULT_EXCHANGE_RATES);
@@ -343,9 +343,9 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
   }, []);
 
   const {
-    data, setData, update, loaded, saveState, syncCfg, syncState, syncError, setSyncError,
+    loadError, data, setData, update, saveState, syncCfg, syncState, syncError, setSyncError,
     pendingPush, syncConflicts, pushNow, pullNow, resolveSyncConflicts, writeBackup,
-  } = useSyncedData({ notify, setSelMonth });
+  } = useSyncedData({ notify });
 
   /* ---------- Gestione Tema Chiaro / Scuro ---------- */
   useEffect(() => {
@@ -430,18 +430,8 @@ useEffect(() => {
   );
 
   useEffect(() => {
-  if (!loaded || !data) return;
-  if (data.settings?.lastDashboardMonth !== selMonth) {
-    const timer = setTimeout(() => {
-      update((d) => {
-        if (!d.settings) d.settings = {};
-        d.settings.lastDashboardMonth = selMonth;
-        return d;
-      });
-    }, 0);
-    return () => clearTimeout(timer);
-  }
-}, [selMonth, loaded, data, update]);
+    storage.set(VIEW_MONTH_KEY, selMonth).catch(() => {});
+  }, [selMonth]);
 
   const monthStats = useCallback(
     (mk) => {
@@ -754,6 +744,16 @@ useEffect(() => {
     });
   }, [page]);
 
+  if (loadError) {
+    return (
+      <div role="alert" className="min-h-screen bg-page p-8 text-down">
+        <p>Impossibile leggere i dati salvati in questo browser: {loadError}</p>
+        <p className="mt-2 text-sm text-muted">Non è stato modificato nulla.</p>
+        <BtnGhost className="mt-4" onClick={() => window.location.reload()}>Riprova</BtnGhost>
+      </div>
+    );
+  }
+
   /* ---------- Skeleton loading ---------- */
   if (!data) {
     return (
@@ -961,7 +961,7 @@ useEffect(() => {
             )}
             {page === "report" && (
               <Report
-                {...{ txs, catById, monthStats, patrimonio, data, update }}
+                {...{ txs, catById, monthStats, patrimonio, data }}
               />
             )}
             {page === "obiettivi" && (
@@ -1085,6 +1085,7 @@ useEffect(() => {
       {syncConflicts && (
         <SyncConflictDialog
           conflicts={syncConflicts.conflicts}
+          data={data}
           onResolve={resolveSyncConflicts}
         />
       )}

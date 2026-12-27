@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { eur, fmtDate, labelMk } from "../../utils/helpers";
 import Modal from "../ui/Modal";
 import { BtnGhost, BtnPrimary } from "../ui/Buttons";
 
@@ -6,14 +7,79 @@ const LABELS = {
   transactions: "Movimento",
   accounts: "Conto",
   categories: "Categoria",
+  budgets: "Budget",
+  goals: "Obiettivo",
+  recurringPayments: "Pagamento ricorrente",
   credits: "Credito",
-  contacts: "Contatto",
+  groups: "Gruppo",
   trips: "Viaggio",
+  wishlist: "Desiderio",
+  jobs: "Contratto",
+  salaryEvents: "Evento di carriera",
+  payslips: "Busta paga",
+  tfrEntries: "Voce TFR",
+  assets: "Strumento",
+  trades: "Operazione",
+  portfolioSnapshots: "Andamento del portafoglio",
+  quotes: "Quotazione",
+  contacts: "Contatto",
+  trash: "Cestino",
   settings: "Impostazione",
 };
 
-export function SyncConflictDialog({ conflicts, onResolve }) {
+const AMOUNTS = ["importo", "netto", "lordo", "prezzo", "target", "saldoIniziale", "valore", "ral", "budget"];
+
+/** Nomi leggibili degli id citati dai record. */
+function namesOf(data) {
+  const lists = [data?.categories, data?.accounts, data?.trips, data?.assets, data?.contacts, data?.jobs];
+  return new Map(lists.flatMap((list) => list || []).map((r) => [r.id, r.nome || r.azienda]));
+}
+
+function show(value, names, field) {
+  if (value == null || value === "") return "vuoto";
+  if (Array.isArray(value)) return value.map((v) => show(v, names)).join(", ");
+  if (typeof value === "object") return "modificato";
+  if (typeof value === "boolean") return value ? "sì" : "no";
+  if (AMOUNTS.includes(field)) return eur(value);
+  return names.get(value) || String(value);
+}
+
+function describe(value, names, collection) {
+  if (value === undefined) return "eliminato";
+  if (collection === "budgets") return eur(value);
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return show(value, names);
+  const day = value.data || value.partenza;
+  const amount = AMOUNTS.find((field) => typeof value[field] === "number");
+  return [
+    day && fmtDate(day),
+    value.mese && labelMk(value.mese),
+    [value.nome, value.cognome].filter(Boolean).join(" ") || value.persona || value.azienda || value.note || value.descrizione,
+    value.quantita && `${value.quantita} quote`,
+    amount && eur(value[amount]),
+  ].filter(Boolean).join(" · ") || "senza descrizione";
+}
+
+/** I campi per cui le due copie non coincidono: la descrizione da sola può essere uguale. */
+function differences(mine, other, names) {
+  if (typeof mine !== "object" || typeof other !== "object" || !mine || !other) return "";
+  return Object.keys(mine)
+    .filter((key) => key !== "id" && JSON.stringify(mine[key] ?? null) !== JSON.stringify(other[key] ?? null))
+    .map((key) => `${key}: ${show(mine[key], names, key)}`)
+    .join(" · ");
+}
+
+function title(conflict, names) {
+  const label = LABELS[conflict.collection] || conflict.collection;
+  if (conflict.collection === "settings") return `${label}: ${conflict.id}`;
+  const [id, sub] = String(conflict.id).split("::");
+  const record = conflict.local ?? conflict.remote;
+  const name = names.get(id) || record?.nome || record?.persona || record?.azienda;
+  return name ? `${label}: ${[name, sub].filter(Boolean).join(" › ")}` : label;
+}
+
+export function SyncConflictDialog({ conflicts, data, onResolve }) {
   const [choices, setChoices] = useState({});
+  const names = namesOf(data);
   const allResolved = conflicts.every((conflict) => (
     choices[`${conflict.collection}:${conflict.id}`]
   ));
@@ -30,14 +96,18 @@ export function SyncConflictDialog({ conflicts, onResolve }) {
           const choice = choices[key];
           return (
             <section key={key} className="rounded-[10px] border border-line bg-raised p-3">
-              <h2 className="text-sm font-semibold text-ink">
-                {LABELS[conflict.collection] || conflict.collection}: {conflict.id}
-              </h2>
-              <p className="mt-1 text-xs text-muted">
-                {conflict.local === undefined ? "La copia locale è stata eliminata." : "La copia locale è stata modificata."}
-                {" "}
-                {conflict.remote === undefined ? "La copia cloud è stata eliminata." : "La copia cloud è stata modificata."}
-              </p>
+              <h2 className="text-sm font-semibold text-ink">{title(conflict, names)}</h2>
+              <dl className="mt-1 space-y-1 text-xs text-muted">
+                {[["Locale", conflict.local, conflict.remote], ["Cloud", conflict.remote, conflict.local]].map(([side, mine, other]) => (
+                  <div key={side}>
+                    <dt className="inline font-semibold text-ink">{side}: </dt>
+                    <dd className="inline">
+                      {describe(mine, names, conflict.collection)}
+                      {differences(mine, other, names) && <span className="block">{differences(mine, other, names)}</span>}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
               <div className="mt-3 flex gap-2">
                 <BtnGhost
                   type="button"

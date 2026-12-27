@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { diffAppStates, mergeAppStates } from "../services/stateSync.js";
+import { normalize } from "./normalize.js";
+
+const state = (extra) => ({ transactions: [], trips: [], assets: [], contacts: [], ...extra });
+
+test("un viaggio eliminato altrove non lascia la spesa orfana, e la correzione viene inviata", () => {
+  const base = state({ trips: [{ id: "t" }] });
+  const local = state({ trips: [{ id: "t" }], transactions: [{ id: "x", data: "2026-01-01", tripId: "t" }] });
+  const remote = state({ settings: { theme: "dark" } });
+
+  const merged = normalize({ ...mergeAppStates(base, local, remote).state });
+
+  assert.equal(merged.transactions[0].tripId, undefined);
+  assert.equal(local.transactions[0].tripId, "t", "il record di partenza non va toccato");
+  assert.deepEqual(diffAppStates(remote, merged).upserts.transactions.map((t) => t.id), ["x"]);
+});
+
+test("riferimenti a titoli e contatti mancanti", () => {
+  const credits = [{ id: "c", contattoId: "via" }];
+  const out = normalize(state({ trades: [{ id: "o", assetId: "via" }], quotes: { via: { prezzo: 1 } }, credits }));
+  assert.deepEqual(out.trades, []);
+  assert.deepEqual(out.quotes, {});
+  assert.equal(out.credits[0].contattoId, null);
+  assert.equal(credits[0].contattoId, "via");
+});
+
+test("i movimenti tornano in ordine di data, dal più recente", () => {
+  const out = normalize(state({ transactions: [{ id: "a", data: "2026-01-01" }, { id: "b", data: "2026-12-27" }] }));
+  assert.deepEqual(out.transactions.map((t) => t.id), ["b", "a"]);
+});
+
+test("le buste generate senza trattenute le ricavano dal netto", () => {
+  const rec = { id: "1", auto: true, lordo: 2500, netto: 1800.5, trattenute: 0 };
+  const manuale = { id: "2", auto: false, lordo: 2500, netto: 1800, trattenute: 0 };
+  const out = normalize(state({ payslips: [rec, manuale] }));
+  assert.equal(out.payslips[0].trattenute, 699.5);
+  assert.equal(out.payslips[1].trattenute, 0);
+  assert.equal(rec.trattenute, 0);
+});
+
+test("impostazioni ritirate e portfolioSnapshots", () => {
+  const settings = { theme: "dark", lastDashboardMonth: "2026-01", lastReportPeriod: { mode: "mese" } };
+  const out = normalize(state({ settings }));
+  assert.deepEqual(out.settings, { theme: "dark" });
+  assert.deepEqual(out.portfolioSnapshots, []);
+  assert.equal(settings.lastDashboardMonth, "2026-01");
+});

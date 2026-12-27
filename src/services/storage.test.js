@@ -109,9 +109,25 @@ test("stores quota-exceeding values in IndexedDB and keeps them scoped", async (
 
   assert.equal(localStorage.getItem("C.A.R.O.L._user:pilot_large-record"), null);
   assert.deepEqual(await storage.get("large-record"), { key: "large-record", value: "new" });
-  assert.deepEqual((await storage.list()).keys, ["large-record"]);
   assert.equal(indexed.values.get("C.A.R.O.L._user:pilot_large-record"), "new");
 
   storage.setScope("another-user");
   await assert.rejects(storage.get("large-record"), /not found/);
+});
+
+test("un errore di lettura non passa per un archivio vuoto", async (t) => {
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const localStorage = new MemoryStorage();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: localStorage });
+  t.after(() => {
+    if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
+    else delete globalThis.localStorage;
+  });
+
+  const { storage } = await import("./storage.js?read-test");
+  assert.equal(await storage.getJson("data"), null);
+  localStorage.values.set(storage.fullKey("data"), "{ rovinato");
+  await assert.rejects(storage.getJson("data"), SyntaxError);
+  localStorage.getItem = () => { throw new Error("accesso negato"); };
+  await assert.rejects(storage.getJson("data"), /accesso negato/);
 });

@@ -1,7 +1,13 @@
 import { ACCOUNT_ICON_BY_TYPE } from "../config/constants.js";
+import { cents } from "./finance.js";
 import { getCategoryGroups } from "./helpers.js";
 
-/** Completa le collezioni mancanti e toglie i campi ritirati. Passa da qui ogni caricamento, lettura e unione. */
+/**
+ * Completa le collezioni mancanti, toglie i campi ritirati e ripara i riferimenti.
+ * Passa da qui ogni caricamento, lettura e unione.
+ * Le riparazioni creano oggetti nuovi: lo stato unito condivide i record con la copia del server,
+ * e modificarli sul posto nasconderebbe la differenza da inviare.
+ */
 export function normalize(d) {
   if (!d.trash) d.trash = [];
   if (!d.settings) d.settings = { theme: "dark", onboarded: false };
@@ -40,7 +46,40 @@ export function normalize(d) {
   if (!d.assets) d.assets = [];
   if (!d.trades) d.trades = [];
   if (!d.quotes) d.quotes = {};
+  if (!d.portfolioSnapshots) d.portfolioSnapshots = [];
+
+  // oggi restano sul dispositivo (mese e periodo visti) o non esistono più
+  d.settings = { ...d.settings };
   delete d.settings.drive;
   delete d.settings.market;
+  delete d.settings.lastDashboardMonth;
+  delete d.settings.lastReportPeriod;
+
+  // buste generate senza trattenute: il netto scritto allora è giusto, le trattenute si ricavano
+  d.payslips = d.payslips.map((p) => (
+    p.auto && !p.trattenute && p.netto > 0 && p.lordo > p.netto
+      ? { ...p, trattenute: cents(p.lordo - p.netto) }
+      : p
+  ));
+
+  // riferimenti a record eliminati altrove: il database rifiuterebbe l'intero invio
+  const trips = new Set(d.trips.map((trip) => trip.id));
+  const assets = new Set(d.assets.map((asset) => asset.id));
+  const contacts = new Set(d.contacts.map((contact) => contact.id));
+  d.trades = d.trades.filter((trade) => assets.has(trade.assetId));
+  d.quotes = Object.fromEntries(Object.entries(d.quotes).filter(([id]) => assets.has(id)));
+  d.credits = d.credits.map((credit) => (
+    credit.contattoId && !contacts.has(credit.contattoId) ? { ...credit, contattoId: null } : credit
+  ));
+  if (d.transactions) {
+    d.transactions = d.transactions.map((t) => {
+      if (!t.tripId || trips.has(t.tripId)) return t;
+      const copy = { ...t };
+      delete copy.tripId;
+      return copy;
+    });
+    // l'unione accoda i record arrivati dall'altra parte: l'ordine è per data, dal più recente
+    d.transactions.sort((a, b) => String(b.data || "").localeCompare(String(a.data || "")));
+  }
   return d;
 }

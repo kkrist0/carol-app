@@ -55,6 +55,19 @@ export const storage = {
   setScope(userId = "") {
     userScope = userId ? `user:${userId}` : "";
   },
+  /** La chiave com'è scritta nel browser, per riconoscerla negli eventi delle altre schede. */
+  fullKey: storageKey,
+  /** Lettura immediata, per i valori piccoli: non guarda in IndexedDB. */
+  peek: (key) => localStorage.getItem(storageKey(key)),
+  /** `null` solo se non c'è nulla: un errore di lettura non deve sembrare un archivio vuoto. */
+  async getJson(key) {
+    try {
+      return JSON.parse((await this.get(key)).value);
+    } catch (error) {
+      if (error.message === "not found") return null;
+      throw error;
+    }
+  },
   async get(key) {
     const fullKey = storageKey(key);
     const localValue = localStorage.getItem(fullKey);
@@ -88,23 +101,5 @@ export const storage = {
     await idbRequest("readwrite", (store) => store.delete(fullKey));
     localStorage.removeItem(fullKey);
     return { key, deleted: true };
-  },
-  async list(prefix = "") {
-    const keys = [];
-    const fullPrefix = `C.A.R.O.L._${userScope ? `${userScope}_` : ""}`;
-    const includeKey = (key) => (
-      typeof key === "string"
-      && key.startsWith(fullPrefix)
-      && (userScope || !key.startsWith("C.A.R.O.L._user:"))
-    );
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (includeKey(k)) keys.push(k.slice(fullPrefix.length));
-    }
-    const indexedKeys = await idbRequest("readonly", (store) => store.getAllKeys());
-    for (const key of indexedKeys || []) {
-      if (includeKey(key)) keys.push(key.slice(fullPrefix.length));
-    }
-    return { keys: [...new Set(keys)].filter((key) => key.startsWith(prefix)) };
   },
 };

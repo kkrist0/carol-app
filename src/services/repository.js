@@ -3,7 +3,7 @@ import { storage } from './storage';
 import { supabase } from './supabase';
 import { diffAppStates, onceWithin, syncableState } from './stateSync';
 
-const SYNC_BASE_KEY = "__app_sync_base";
+export const SYNC_BASE_KEY = "__app_sync_base";
 
 export class SyncError extends Error {
   constructor(message, { retriable = true, hint = "" } = {}) { super(message); this.name = "SyncError"; this.retriable = retriable; this.hint = hint; }
@@ -17,14 +17,7 @@ class DataProvider {
 
 class LocalProvider extends DataProvider {
   get id() { return "local"; }
-  async read() { 
-    try { 
-      const r = await storage.get(STORAGE_KEY); // <-- window rimosso
-      return r?.value ? JSON.parse(r.value) : null; 
-    } catch { 
-      return null; 
-    } 
-  }
+  read() { return storage.getJson(STORAGE_KEY); }
   async write(state) { 
     await storage.set(STORAGE_KEY, JSON.stringify(state)); // <-- window rimosso
     return true; 
@@ -134,6 +127,17 @@ class FinanceRepository {
     if (!this.remote?.userId) return;
     this.remote.lastData = state;
     this.remote.revision = Number(revision) || 0;
+  }
+  /** Un'altra scheda ha inviato: la sua base vale qui solo se i dati sul disco la contengono tutta. */
+  adoptBase(baseValue, dataValue) {
+    try {
+      const saved = JSON.parse(baseValue);
+      if (saved.revision <= this.remoteRevision) return;
+      if (Object.keys(diffAppStates(saved.state, JSON.parse(dataValue)).deletes).length) return;
+      this.setRemoteBaseline(saved.state, saved.revision);
+    } catch {
+      // base illeggibile: resta quella di prima, al massimo ne esce un conflitto da unire
+    }
   }
   get remoteRevision() { return this.remote?.revision || 0; }
   get lastRemoteData() { return this.remote?.lastData || null; }

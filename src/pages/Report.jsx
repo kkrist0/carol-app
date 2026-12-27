@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, Flame, TrendingDown, TrendingUp, Trophy } from "lucide-react";
 import { addMonthsMk, endOfMonthIso, eur, labelMk, labelMkShort, mkOf, monthKey, parseMk, todayISO } from "../utils/helpers";
 import { netWorthAt } from "../utils/finance";
-import { MESI, YEAR_MAX, YEAR_MIN } from "../config/constants";
+import { MESI, YEAR_MAX, YEAR_MIN, VIEW_PERIOD_KEY } from "../config/constants";
+import { storage } from "../services/storage";
 import { Card } from "../components/ui/Card";
 import { BtnGhost } from "../components/ui/Buttons";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -15,13 +16,19 @@ import { MonthYearSelect } from "../components/shared/MonthYearSelect";
 import { ChartTip } from "../components/charts/ChartTip";
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-export function Report({ txs, catById, monthStats, data, update }) {
+export function Report({ txs, catById, monthStats, data }) {
   const [showTr, setShowTr] = useState(false);
   const nowMk = monthKey(new Date());
   const curYear = new Date().getFullYear();
 
   /* ---- filtro periodo: mese / anno / intervallo ---- */
-  const saved = data.settings?.lastReportPeriod || {};
+  const [saved] = useState(() => {
+    try {
+      return JSON.parse(storage.peek(VIEW_PERIOD_KEY)) || {};
+    } catch {
+      return {};
+    }
+  });
   const [mode, setMode] = useState(saved.mode || "mese");
   const [pMk, setPMk] = useState(saved.pMk || nowMk);
   const [pYear, setPYear] = useState(saved.pYear || curYear);
@@ -30,17 +37,10 @@ export function Report({ txs, catById, monthStats, data, update }) {
   const [year, setYear] = useState(saved.pYear || curYear); // sezione annuale
   const [compare, setCompare] = useState(false);
 
-  /* memorizza l'ultimo periodo del report */
+  /* memorizza l'ultimo periodo del report, su questo dispositivo */
   useEffect(() => {
-    const p = { mode, pMk, pYear, pFrom, pTo };
-    const old = data.settings?.lastReportPeriod;
-    if (JSON.stringify(old) !== JSON.stringify(p)) {
-      const timer = setTimeout(() => {
-        update((d) => { d.settings.lastReportPeriod = p; return d; });
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-  }, [mode, pMk, pYear, pFrom, pTo, data.settings, update]);
+    storage.set(VIEW_PERIOD_KEY, JSON.stringify({ mode, pMk, pYear, pFrom, pTo })).catch(() => {});
+  }, [mode, pMk, pYear, pFrom, pTo]);
   useEffect(() => { 
     if (mode === "anno") {
       const timer = setTimeout(() => setYear(pYear), 0);

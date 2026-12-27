@@ -54,6 +54,9 @@ export function freshData() {
 export const CEDOLINO_PREFIX = "C.A.R.O.L.:cedolino:";
 
 export const SYNC_CFG_KEY = "C.A.R.O.L.:sync";
+// ciò che si sta guardando resta sul dispositivo: non è un dato da sincronizzare
+export const VIEW_MONTH_KEY = "C.A.R.O.L.:view:mese";
+export const VIEW_PERIOD_KEY = "C.A.R.O.L.:view:report";
 export const DEFAULT_SYNC_CFG = { lastSync: null };
 
 export const TFR_DIVISORE = 13.5;      // quota annua di TFR = retribuzione / 13,5
