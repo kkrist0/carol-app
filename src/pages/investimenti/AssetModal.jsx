@@ -27,11 +27,7 @@ export function AssetModal({ open, asset, onClose, onSave }) {
         broker: a.broker || "",
         area: a.area || "Globale",
         settore: a.settore || "Diversificato",
-        note: a.note || "",
-        emittente: a.emittente || "",
-        categoria: a.categoria || "",
-        sym_y: a.sym_y || "",
-        sym_s: a.sym_s || ""
+        note: a.note || ""
       });
     }, 0);
 
@@ -58,11 +54,7 @@ export function AssetModal({ open, asset, onClose, onSave }) {
       valuta: e.val,
       area: areeList.includes(e.area) ? e.area : "Globale",
       settore: settoriList.includes(e.settore) ? e.settore : "Diversificato",
-      tipo: e.tipo || "ETF",
-      emittente: e.em,
-      categoria: e.cat,
-      sym_y: e.y || "",
-      sym_s: e.s || ""
+      tipo: e.tipo || "ETF"
     }));
     setRicerca("");
   };
@@ -107,7 +99,6 @@ export function AssetModal({ open, asset, onClose, onSave }) {
           <div><Label>Settore</Label><Select value={f.settore} onChange={(e) => set("settore", e.target.value)}>{settoriList.map((s2) => <option key={s2}>{s2}</option>)}</Select></div>
         </div>
         <div><Label>Note</Label><Input value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="TER, politica dividendi, strategia…" /></div>
-        {(f.emittente || f.categoria) && <p className="text-xs text-muted">{[f.emittente, f.categoria].filter(Boolean).join(", ")}</p>}
         <p className="text-xs text-muted">Scegliendo dall'elenco, i simboli per le quotazioni vengono impostati da soli.</p>
       </div>
       <div className="modal-actions flex justify-end gap-3 mt-5">

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { balancesAt, cents, countsFrom, investedCost, keptContaDal, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
+import { applyQuotes, balancesAt, cents, countsFrom, investedCost, keptContaDal, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
 import { dropCategory, escapeHtml, toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
@@ -114,4 +114,11 @@ test("il rimborso si scala solo da una spesa viva o azzerata dai rimborsi", () =
   assert.equal(usableExpense({ tipo: "spesa", importo: 10, deletedAt: "x" }), false);
   assert.equal(usableExpense({ tipo: "entrata", importo: 10 }), false);
   assert.equal(usableExpense(undefined), false);
+});
+
+test("la quotazione di oggi sostituisce quella già salvata oggi nello storico", () => {
+  const d = { quotes: { a: { prezzo: 1, storico: [{ data: "2026-01-01", prezzo: 1 }, { data: "2026-01-02", prezzo: 2 }] } } };
+  applyQuotes(d, { a: { prezzo: 3 }, b: { prezzo: 9 } }, "2026-01-02");
+  assert.deepEqual(d.quotes.a, { prezzo: 3, storico: [{ data: "2026-01-01", prezzo: 1 }, { data: "2026-01-02", prezzo: 3 }] });
+  assert.deepEqual(d.quotes.b.storico, [{ data: "2026-01-02", prezzo: 9 }]);
 });

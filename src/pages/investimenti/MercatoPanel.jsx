@@ -47,7 +47,7 @@ export function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
       if (stop.current) break;
       const e = lista[i];
       setProgresso({ fatti: i, totale: lista.length, corrente: e.t });
-      const asset = { nome: e.nome, ticker: e.t, isin: e.isin, tipo: e.tipo || "ETF", valuta: e.val, mercato: e.borsa, sym_y: e.y, sym_s: e.s, cg: e.cg };
+      const asset = { nome: e.nome, ticker: e.t, isin: e.isin, tipo: e.tipo || "ETF", valuta: e.val, mercato: e.borsa };
       
       try {
         if (typeof marketData !== "undefined" && marketData.quote) {

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { applyQuotes } from "../utils/finance";
 import { eur, monthKey, labelMk, labelMkShort, todayISO, uid, getCategoryGroups } from "../utils/helpers";
 import { PALETTE } from "../config/constants";
 import { Info, Plus, RefreshCw } from "lucide-react";
@@ -223,15 +224,8 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
     for (const a of pf.aperte) {
       try {
         const q = await marketData.quote(a, { forza: true });
-        setPrezzo(a.id, { prezzo: q.prezzo, varGiorno: q.variazione, valuta: q.valuta || a.valuta, fonte: q.fonte, ts: new Date().toISOString() });
-        update((d) => {
-          if (!d.quotes) d.quotes = {};
-          const st = d.quotes[a.id]?.storico || [];
-          const oggi = todayISO();
-          const senzaOggi = st.filter((p) => p.data !== oggi);
-          d.quotes[a.id] = { ...(d.quotes[a.id] || {}), storico: [...senzaOggi, { data: oggi, prezzo: q.prezzo }].slice(-400) };
-          return d;
-        });
+        const quotazione = { prezzo: q.prezzo, varGiorno: q.variazione, valuta: q.valuta || a.valuta, fonte: q.fonte, ts: new Date().toISOString() };
+        update((d) => applyQuotes(d, { [a.id]: quotazione }, todayISO()));
         ok++;
       } catch (e) { 
         falliti.push({ nome: a.nome, motivo: e.message, suggerimento: e.suggerimento }); 
@@ -275,7 +269,6 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
             setAssetModal({ 
               nome: e.nome, ticker: e.t, isin: e.isin, tipo: e.tipo || "ETF", mercato: e.borsa, valuta: e.val,
               area: AREE?.includes(e.area) ? e.area : "Globale", settore: SETTORI?.includes(e.settore) ? e.settore : "Diversificato",
-              emittente: e.em, categoria: e.cat, sym_y: e.y || "", sym_s: e.s || "" 
             });
           }} 
         />
@@ -303,7 +296,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                 {(ETF_CATALOG || []).slice(0, 6).map((e) => (
                   <button 
                     key={e.t} 
-                    onClick={() => setAssetModal({ nome: e.nome, ticker: e.t, isin: e.isin, tipo: "ETF", mercato: e.borsa, valuta: e.val, area: AREE?.includes(e.area) ? e.area : "Globale", settore: SETTORI?.includes(e.settore) ? e.settore : "Diversificato", emittente: e.em, categoria: e.cat, sym_y: e.y || "", sym_s: e.s || "" })}
+                    onClick={() => setAssetModal({ nome: e.nome, ticker: e.t, isin: e.isin, tipo: "ETF", mercato: e.borsa, valuta: e.val, area: AREE?.includes(e.area) ? e.area : "Globale", settore: SETTORI?.includes(e.settore) ? e.settore : "Diversificato" })}
                     className="px-2.5 py-1.5 rounded-full bg-raised border border-line text-xs text-ink hover:bg-field-muted hover:text-ink transition-all"
                   >
                     + {e.t}

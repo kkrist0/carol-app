@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 import { eur, fmtDate, monthKey, todayISO, addMonthsMk, labelMk, labelMkShort, parseBudgetKey } from "../utils/helpers";
-import { countsFrom } from "../utils/finance";
+import { countsFrom, applyQuotes } from "../utils/finance";
 import { Card } from "../components/ui/Card";
 import { ChartTip } from "../components/charts/ChartTip";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
@@ -103,18 +103,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
     }
 
     if (ciSonoAggiornamenti) {
-      update((d) => {
-        if (!d.quotes) d.quotes = {};
-        const oggi = todayISO();
-        
-        for (const [id, qData] of Object.entries(nuoviDati)) {
-          d.quotes[id] = { ...(d.quotes[id] || {}), ...qData };
-          const st = d.quotes[id].storico || [];
-          const senzaOggi = st.filter((p) => p.data !== oggi);
-          d.quotes[id].storico = [...senzaOggi, { data: oggi, prezzo: qData.prezzo }].slice(-400);
-        }
-        return d;
-      });
+      update((d) => applyQuotes(d, nuoviDati, todayISO()));
     }
     
     setIsUpdatingQuotes(false);

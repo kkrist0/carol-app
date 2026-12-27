@@ -50,23 +50,15 @@ export function usePortfolio(assets, trades, quotes, snapshots) {
       while (mk <= fine && timeline.length < 180) {
         while (i < tutte.length && monthKey(tutte[i].data) <= mk) {
           const t = tutte[i];
-          if (!holdings[t.assetId]) holdings[t.assetId] = { qta: 0, costo: 0 };
-          const assetState = holdings[t.assetId];
-          if (t.tipo === "acquisto") {
-            assetState.qta += t.quantita;
-            assetState.costo += t.quantita * t.prezzo + (t.commissioni || 0);
-          } else if (t.tipo === "vendita") {
-            const medio = assetState.qta ? assetState.costo / assetState.qta : 0;
-            assetState.qta -= t.quantita;
-            assetState.costo -= medio * t.quantita;
-          }
+          const segno = t.tipo === "acquisto" ? 1 : t.tipo === "vendita" ? -1 : 0;
+          holdings[t.assetId] = (holdings[t.assetId] || 0) + segno * t.quantita;
           i++;
         }
         let valoreMk = 0;
-        Object.entries(holdings).forEach(([assetId, state]) => {
-          if (state.qta <= 0) return;
+        Object.entries(holdings).forEach(([assetId, qta]) => {
+          if (qta <= 0) return;
           const prezzoMk = priceHistoryByAsset[assetId]?.[mk];
-          if (prezzoMk != null) valoreMk += state.qta * prezzoMk;
+          if (prezzoMk != null) valoreMk += qta * prezzoMk;
         });
         const snapshot = snapshotByMonth[mk];
         if (snapshot?.valore != null) {

@@ -2,22 +2,22 @@ import { DEFAULT_EXCHANGE_RATES } from "../config/constants";
 import { supabase, supabaseConfigured } from "./supabase";
 
 const ETF_CATALOG = [
-  { t: "VWCE", isin: "IE00BK5BQT80", nome: "Vanguard FTSE All-World UCITS ETF (USD) Acc", borsa: "Borsa italiana", val: "EUR", em: "Vanguard", cat: "Azionario globale", area: "Globale", settore: "Diversificato", y: "VWCE.MI", s: "vwce.uk" },
-  { t: "VFEA", isin: "IE00BK5BR733", nome: "Vanguard FTSE Emerging Markets UCITS ETF (USD) Acc", borsa: "Borsa italiana", val: "EUR", em: "Vanguard", cat: "Azionario emergenti", area: "Globale", settore: "Diversificato", y: "VFEA.MI", s: "vfea.uk" },
-  { t: "VHVE", isin: "IE00BK5BQV03", nome: "Vanguard FTSE Developed World UCITS ETF (USD) Acc", borsa: "Borsa italiana", val: "EUR", em: "Vanguard", cat: "Azionario paesi sviluppati", area: "Globale", settore: "Diversificato", y: "VHVE.MI", s: "vhve.uk" },
-  { t: "VWRL", isin: "IE00B3RBWM25", nome: "Vanguard FTSE All-World UCITS ETF Dist", borsa: "Borsa Italiana", val: "EUR", em: "Vanguard", cat: "Azionario globale", area: "Globale", settore: "Diversificato", y: "VWRL.MI", s: "vwrl.uk" },
-  { t: "SWDA", isin: "IE00B4L5Y983", nome: "iShares Core MSCI World UCITS ETF USD (Acc)", borsa: "Borsa Italiana", val: "EUR", em: "iShares", cat: "Azionario paesi sviluppati", area: "Globale", settore: "Diversificato", y: "SWDA.MI", s: "swda.uk" },
-  { t: "VUSA", isin: "IE00B3XXRP09", nome: "Vanguard S&P 500 UCITS ETF Dist", borsa: "Borsa Italiana", val: "EUR", em: "Vanguard", cat: "Azionario USA", area: "USA", settore: "Diversificato", y: "VUSA.MI", s: "vusa.uk" },
-  { t: "EIMI", isin: "IE00BKM4GZ66", nome: "iShares Core MSCI EM IMI UCITS ETF Acc", borsa: "Borsa Italiana", val: "EUR", em: "iShares", cat: "Azionario emergenti", area: "Emergenti", settore: "Diversificato", y: "EIMI.MI", s: "eimi.uk" },
-  { t: "VALL", isin: "IE000VAHT5T0", nome: "Vanguard FTSE Global All-Cap UCITS ETF (USD) Acc", borsa: "Borsa italiana", val: "EUR", em: "Vanguard", cat: "Azionario globale", area: "Globale", settore: "Diversificato", y: "VALL-ETFP.MI", s: "vall.uk" },
-  { t: "XEON", isin: "LU0290358497", nome: "Xtrackers II EUR Overnight Rate Swap UCITS ETF 1C", borsa: "Borsa Italiana", val: "EUR", em: "Xtrackers", cat: "Monetario euro", area: "Europa", settore: "Monetario", y: "XEON.MI", s: "xeon.uk" },
-  { t: "VHYL", isin: "IE00B8GKDB10", nome: "Vanguard FTSE All-World High Dividend Yield UCITS ETF", borsa: "Borsa Italiana", val: "EUR", em: "Vanguard", cat: "Azionario dividendi", area: "Globale", settore: "Diversificato", y: "VHYL.MI", s: "vhyl.uk" },
+  { t: "VWCE", isin: "IE00BK5BQT80", nome: "Vanguard FTSE All-World UCITS ETF (USD) Acc", borsa: "Borsa italiana", val: "EUR", em: "Vanguard", cat: "Azionario globale", area: "Globale", settore: "Diversificato", y: "VWCE.MI" },
+  { t: "VFEA", isin: "IE00BK5BR733", nome: "Vanguard FTSE Emerging Markets UCITS ETF (USD) Acc", borsa: "Borsa italiana", val: "EUR", em: "Vanguard", cat: "Azionario emergenti", area: "Globale", settore: "Diversificato", y: "VFEA.MI" },
+  { t: "VHVE", isin: "IE00BK5BQV03", nome: "Vanguard FTSE Developed World UCITS ETF (USD) Acc", borsa: "Borsa italiana", val: "EUR", em: "Vanguard", cat: "Azionario paesi sviluppati", area: "Globale", settore: "Diversificato", y: "VHVE.MI" },
+  { t: "VWRL", isin: "IE00B3RBWM25", nome: "Vanguard FTSE All-World UCITS ETF Dist", borsa: "Borsa Italiana", val: "EUR", em: "Vanguard", cat: "Azionario globale", area: "Globale", settore: "Diversificato", y: "VWRL.MI" },
+  { t: "SWDA", isin: "IE00B4L5Y983", nome: "iShares Core MSCI World UCITS ETF USD (Acc)", borsa: "Borsa Italiana", val: "EUR", em: "iShares", cat: "Azionario paesi sviluppati", area: "Globale", settore: "Diversificato", y: "SWDA.MI" },
+  { t: "VUSA", isin: "IE00B3XXRP09", nome: "Vanguard S&P 500 UCITS ETF Dist", borsa: "Borsa Italiana", val: "EUR", em: "Vanguard", cat: "Azionario USA", area: "USA", settore: "Diversificato", y: "VUSA.MI" },
+  { t: "EIMI", isin: "IE00BKM4GZ66", nome: "iShares Core MSCI EM IMI UCITS ETF Acc", borsa: "Borsa Italiana", val: "EUR", em: "iShares", cat: "Azionario emergenti", area: "Emergenti", settore: "Diversificato", y: "EIMI.MI" },
+  { t: "VALL", isin: "IE000VAHT5T0", nome: "Vanguard FTSE Global All-Cap UCITS ETF (USD) Acc", borsa: "Borsa italiana", val: "EUR", em: "Vanguard", cat: "Azionario globale", area: "Globale", settore: "Diversificato", y: "VALL-ETFP.MI" },
+  { t: "XEON", isin: "LU0290358497", nome: "Xtrackers II EUR Overnight Rate Swap UCITS ETF 1C", borsa: "Borsa Italiana", val: "EUR", em: "Xtrackers", cat: "Monetario euro", area: "Europa", settore: "Monetario", y: "XEON.MI" },
+  { t: "VHYL", isin: "IE00B8GKDB10", nome: "Vanguard FTSE All-World High Dividend Yield UCITS ETF", borsa: "Borsa Italiana", val: "EUR", em: "Vanguard", cat: "Azionario dividendi", area: "Globale", settore: "Diversificato", y: "VHYL.MI" },
   { t: "BTC", isin: "", nome: "Bitcoin", borsa: "Crypto", val: "EUR", em: "—", cat: "Criptovaluta", area: "Globale", settore: "Crypto", cg: "bitcoin", tipo: "Crypto" },
   { t: "ETH", isin: "", nome: "Ethereum", borsa: "Crypto", val: "EUR", em: "—", cat: "Criptovaluta", area: "Globale", settore: "Crypto", cg: "ethereum", tipo: "Crypto" },
 ];
 
 const catalogoDi = (a) => ETF_CATALOG.find((e) => e.isin && a.isin && e.isin === a.isin && (!a.mercato || e.borsa === a.mercato)) || ETF_CATALOG.find((e) => e.t === (a.ticker || "").toUpperCase());
-const simboloPer = (a, campo) => a[`sym_${campo}`] || catalogoDi(a)?.[campo] || null;
+const simboloYahoo = (a) => catalogoDi(a)?.y || a.ticker;
 const ASSET_TYPES = ["ETF", "Azione", "Obbligazione", "Fondo", "Crypto", "Altro"];
 const AREE = ["Globale", "USA", "Europa", "Emergenti", "Asia", "Italia", "Altro"];
 const SETTORI = ["Diversificato", "Tecnologia", "Finanza", "Salute", "Energia", "Industriale", "Consumi", "Immobiliare", "Altro"];
@@ -81,11 +81,11 @@ class YahooProvider extends MarketDataProvider {
   get id() { return "yahoo"; } get nome() { return "Yahoo Finance"; }
   supporta(a) { return supabaseConfigured && a.tipo !== "Crypto"; }
   async quote(a) {
-    const sym = simboloPer(a, "y") || a.ticker;
+    const sym = simboloYahoo(a);
     return sharedMarketRequest({ provider: "yahoo", action: "quote", symbol: sym });
   }
   async history(a, giorni = 180) {
-    const sym = simboloPer(a, "y") || a.ticker;
+    const sym = simboloYahoo(a);
     const result = await sharedMarketRequest({ provider: "yahoo", action: "history", symbol: sym, days: giorni });
     // gli importi sono in euro: uno storico in altra valuta non si usa
     return (result.valuta || "EUR") === "EUR" ? result.storico || [] : [];
@@ -102,9 +102,6 @@ class MarketDataService {
     this.sospesi.set(id, Date.now() + durata);
   }
   _attivo(p) { const fino = this.sospesi.get(p.id); return !fino || Date.now() > fino; }
-  get statoProvider() {
-    return this.providers.map((p) => ({ id: p.id, nome: p.nome, sospesoFino: this.sospesi.get(p.id) || null }));
-  }
   get providers() {
     return [
       new CoinGeckoProvider(),

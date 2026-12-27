@@ -90,6 +90,16 @@ export function trashTrip(data, tripId, now = new Date().toISOString()) {
 /** Spesa su cui si può scalare un rimborso: nel cestino resta valida solo se azzerata dai rimborsi stessi. */
 export const usableExpense = (t) => t?.tipo === "spesa" && (!t.deletedAt || !t.importo);
 
+/** Scrive le quotazioni appena scaricate (`{ assetId: quotazione }`) e il punto di oggi nello storico. */
+export function applyQuotes(d, nuove, oggi) {
+  if (!d.quotes) d.quotes = {};
+  for (const [id, quote] of Object.entries(nuove)) {
+    const storico = (d.quotes[id]?.storico || []).filter((p) => p.data !== oggi);
+    d.quotes[id] = { ...d.quotes[id], ...quote, storico: [...storico, { data: oggi, prezzo: quote.prezzo }].slice(-400) };
+  }
+  return d;
+}
+
 /** Capitale ancora investito: il costo delle quote rimaste, non quanto incassato dalle vendite. */
 export function investedCost(trades) {
   // niente Object.groupBy: manca su Node 20 e sugli iPhone non aggiornati
