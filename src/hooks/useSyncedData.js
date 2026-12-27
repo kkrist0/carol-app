@@ -71,8 +71,8 @@ export function useSyncedData({ notify }) {
           const remote = repository.takeFirstPull() ?? await repository.pull();
           if (remote) {
             const saved = hasLocalData ? await repository.loadSyncBase() : null;
+            const base = await repository.confirmedBase(saved?.state || null, remote);
             const current = dataRef.current || d;
-            const base = saved?.state || null;
             const { state, conflicts } = mergeAppStates(
               base,
               hasLocalData ? syncableState(base ? current : d) : {},
@@ -91,6 +91,7 @@ export function useSyncedData({ notify }) {
             } else if (!equalAppStates(syncableState(merged), remote)) {
               needsInitialPush.current = true;
             }
+            skipPush.current = true;
             setData(merged);
             await repository.saveLocal(merged);
             savedRef.current = merged;
@@ -121,8 +122,6 @@ export function useSyncedData({ notify }) {
           const saved = await repository.loadSyncBase();
           if (saved) repository.setRemoteBaseline(saved.state, saved.revision);
           needsPull.current = e.retriable !== false;
-        } finally {
-          skipPush.current = true;
         }
       }
     })();
@@ -148,7 +147,10 @@ export function useSyncedData({ notify }) {
       } catch (e) {
         if (e.code === "SYNC_CONFLICT" && e.remoteState) {
           // la base di questa scheda: quella salvata nel browser è condivisa e può essere più nuova
-          const baseState = repository.lastRemoteData ?? (await repository.loadSyncBase())?.state;
+          const baseState = await repository.confirmedBase(
+            repository.lastRemoteData ?? (await repository.loadSyncBase())?.state,
+            e.remoteState,
+          );
           const current = dataRef.current || state;
           const merge = mergeAppStates(
             baseState,
@@ -228,8 +230,8 @@ export function useSyncedData({ notify }) {
         return;
       }
       const saved = await repository.loadSyncBase();
+      const base = await repository.confirmedBase(known || saved?.state || null, remote);
       const current = dataRef.current;
-      const base = known || saved?.state || null;
       const { state, conflicts } = mergeAppStates(base, syncableState(base ? current : start), remote);
       const mergedState = rebaseEdits(start, current, state);
       repository.setRemoteBaseline(remote, repository.remoteRevision);

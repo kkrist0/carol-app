@@ -1,9 +1,11 @@
 import { STORAGE_KEY } from '../config/constants';
 import { storage } from './storage';
 import { supabase } from './supabase';
-import { diffAppStates, onceWithin, syncableState } from './stateSync';
+import { confirmSent, diffAppStates, onceWithin, recordSent, syncableState } from './stateSync';
 
 export const SYNC_BASE_KEY = "__app_sync_base";
+// invii di cui non si è ancora avuta conferma
+const SYNC_SENT_KEY = "__app_sync_sent";
 
 export class SyncError extends Error {
   constructor(message, { retriable = true, hint = "" } = {}) { super(message); this.name = "SyncError"; this.retriable = retriable; this.hint = hint; }
@@ -116,12 +118,28 @@ class FinanceRepository {
       return null;
     }
   }
-  async saveSyncBase(state) {
+  /** `confirmed`: il server ha appena risposto, quindi le annotazioni degli invii non servono più. */
+  async saveSyncBase(state, confirmed = true) {
     if (!this.userId || !this.remote?.userId) return;
     await storage.set(SYNC_BASE_KEY, JSON.stringify({
       state: syncableState(state),
       revision: this.remote.revision,
     }));
+    if (confirmed) await storage.delete(SYNC_SENT_KEY).catch(() => {});
+  }
+  async markSent(state) {
+    if (!this.remote.lastData) return;
+    try {
+      const sent = await storage.getJson(SYNC_SENT_KEY).catch(() => null);
+      await storage.set(SYNC_SENT_KEY, JSON.stringify(recordSent(sent, this.remote.lastData, state)));
+    } catch {
+      // l'invio si fa lo stesso: si perde solo la protezione se la risposta non arriva
+    }
+  }
+  /** La base da usare in un'unione: comprende gli invii arrivati di cui si è persa la risposta. */
+  async confirmedBase(base, remote) {
+    const sent = await storage.getJson(SYNC_SENT_KEY).catch(() => null);
+    return confirmSent(base, sent, remote);
   }
   setRemoteBaseline(state, revision) {
     if (!this.remote?.userId) return;
@@ -167,8 +185,11 @@ class FinanceRepository {
   }
   async push(state) {
     if (!this.remote) throw new SyncError("Sincronizzazione non configurata.", { retriable: false });
+    if (this.remote.userId) await this.markSent(state);
+    const revision = this.remote.revision;
     const result = await this.remote.write(state);
-    if (this.remote.userId) await this.saveSyncBase(state);
+    // un invio senza differenze non parla con il server: non conferma quelli rimasti senza risposta
+    if (this.remote.userId) await this.saveSyncBase(state, this.remote.revision !== revision);
     return result;
   }
 };

@@ -204,6 +204,43 @@ export function diffAppStates(base, next) {
   return { upserts, deletes };
 }
 
+/**
+ * Annota ciò che sta per essere spedito: per ogni record le versioni provate (`null` = eliminato).
+ * Serve se la risposta si perde: senza, la base resta indietro e le eliminazioni successive tornano.
+ */
+export function recordSent(sent, base, next) {
+  const { upserts, deletes } = diffAppStates(base, next);
+  const result = { ...sent };
+  for (const collection of APP_DATA_KEYS) {
+    const versions = [
+      ...entriesFor(collection, upserts[collection]).map(([key, value]) => [key, stableStringify(value)]),
+      ...(deletes[collection] || []).map((key) => [key, null]),
+    ];
+    if (!versions.length) continue;
+    const records = { ...result[collection] };
+    for (const [key, version] of versions) records[key] = [...new Set([...(records[key] || []), version])];
+    result[collection] = records;
+  }
+  return result;
+}
+
+/** La base più ciò che il cloud ha identico a una versione spedita: era un invio nostro, arrivato. */
+export function confirmSent(base, sent, remote) {
+  if (!base || !sent) return base;
+  const result = { ...base };
+  for (const [collection, records] of Object.entries(sent)) {
+    const entries = new Map(entriesFor(collection, base[collection]));
+    const there = new Map(entriesFor(collection, remote?.[collection]));
+    for (const [key, versions] of Object.entries(records)) {
+      if (!versions.includes(there.has(key) ? stableStringify(there.get(key)) : null)) continue;
+      if (there.has(key)) entries.set(key, there.get(key));
+      else entries.delete(key);
+    }
+    result[collection] = MAP_KEYS.has(collection) ? Object.fromEntries(entries) : [...entries.values()];
+  }
+  return result;
+}
+
 /** Un valore che si riprende una volta sola e solo entro `maxAge` millisecondi. */
 export function onceWithin(maxAge, now = Date.now) {
   let held = null;

@@ -1,5 +1,6 @@
 import { DEFAULT_EXCHANGE_RATES } from "../config/constants";
 import { supabase, supabaseConfigured } from "./supabase";
+import { errorBody } from "./functionError";
 
 const ETF_CATALOG = [
   { t: "VWCE", isin: "IE00BK5BQT80", nome: "Vanguard FTSE All-World UCITS ETF (USD) Acc", borsa: "Borsa italiana", val: "EUR", em: "Vanguard", cat: "Azionario globale", area: "Globale", settore: "Diversificato", y: "VWCE.MI" },
@@ -29,7 +30,13 @@ class MarketError extends Error {
 };
 const sharedMarketRequest = async (body) => {
   const { data, error } = await supabase.functions.invoke("market-data", { body });
-  if (error) throw new MarketError("rete", error.message || "Servizio quotazioni non disponibile.");
+  if (error) {
+    const body = await errorBody(error);
+    const messaggio = error.context?.status === 401
+      ? "Sessione non valida: esci e accedi di nuovo."
+      : body?.error || error.message || "Servizio quotazioni non disponibile.";
+    throw new MarketError(body?.tipo || "rete", messaggio);
+  }
   if (data?.error) throw new MarketError(data.tipo || "rete", data.error, { suggerimento: data.suggerimento || "" });
   return data;
 };

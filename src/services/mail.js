@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { errorBody } from "./functionError";
 
 export class MailServiceError extends Error {
   constructor(code, message) {
@@ -15,14 +16,7 @@ async function invoke(functionName, body) {
 
   const { data, error } = await supabase.functions.invoke(functionName, { body });
   if (error) {
-    let payload = null;
-    if (error.context instanceof Response) {
-      try {
-        payload = await error.context.clone().json();
-      } catch {
-        payload = null;
-      }
-    }
+    const payload = await errorBody(error);
     throw new MailServiceError(
       payload?.code || payload?.errorCode,
       payload?.message || payload?.error || error.message

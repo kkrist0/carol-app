@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { onceWithin, diffAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts, syncableState } from "./stateSync.js";
+import { confirmSent, recordSent, onceWithin, diffAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts, syncableState } from "./stateSync.js";
 
 test("uses populated cloud state on first sync without a baseline", () => {
   const local = {
@@ -155,4 +155,30 @@ test("hands a stored value out once, only while fresh", () => {
   box.put("c");
   box.clear();
   assert.equal(box.take(), null);
+});
+
+test("a delivered push whose reply was lost does not bring deleted records back", () => {
+  const base = { goals: [{ id: "a", nome: "A" }], settings: { theme: "dark" } };
+  const pushed = { goals: [{ id: "a", nome: "A2" }, { id: "b", nome: "B" }], settings: { theme: "light" } };
+  const sent = recordSent(null, base, pushed);
+  const local = { goals: [], settings: { theme: "dark" } };
+  const merged = mergeAppStates(confirmSent(base, sent, pushed), local, pushed);
+  assert.deepEqual(merged.conflicts, []);
+  assert.deepEqual(merged.state.goals, []);
+  assert.equal(merged.state.settings.theme, "dark");
+});
+
+test("a push that never arrived leaves the base as it was", () => {
+  const base = { goals: [{ id: "a", nome: "A" }] };
+  const sent = recordSent(null, base, { goals: [{ id: "b", nome: "B" }] });
+  assert.deepEqual(confirmSent(base, sent, base), base);
+});
+
+test("remembers every version tried, so an older delivered one is still recognised", () => {
+  const base = { goals: [] };
+  const first = { goals: [{ id: "a", nome: "A" }] };
+  const sent = recordSent(recordSent(null, base, first), base, { goals: [{ id: "a", nome: "A2" }] });
+  assert.deepEqual(confirmSent(base, sent, first), first);
+  // un record che nel cloud è diverso da tutto ciò che si è spedito resta un conflitto da vedere
+  assert.deepEqual(confirmSent(base, sent, { goals: [{ id: "a", nome: "altro" }] }), base);
 });
