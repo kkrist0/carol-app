@@ -1,2 +1,6 @@
-export const BtnPrimary = ({ children, ...p }) => <button {...p} className={`btn-shine relative overflow-hidden px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-400 via-violet-400 to-indigo-400 bg-[length:200%_100%] text-slate-950 text-sm font-semibold hover:bg-[position:100%_0] active:scale-[.97] transition-all duration-300 shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 ${p.className || ""}`}>{children}</button>;
-export const BtnGhost = ({ children, ...p }) => <button {...p} className={`px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-slate-200 text-sm hover:bg-white/10 hover:border-white/20 active:scale-[.97] transition-all ${p.className || ""}`}>{children}</button>;
+const BASE = "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm transition active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50";
+
+// data-modal-submit: Modal controlla i campi obbligatori prima di lasciar passare il tocco
+export const BtnPrimary = ({ children, className = "", ...p }) => <button data-modal-submit {...p} className={`${BASE} bg-accent font-semibold text-on-accent hover:brightness-110 ${className}`}>{children}</button>;
+export const BtnGhost = ({ children, className = "", ...p }) => <button {...p} className={`${BASE} border border-edge text-ink hover:bg-field-muted ${className}`}>{children}</button>;
+export const BtnDanger = ({ children, className = "", ...p }) => <button {...p} className={`${BASE} border border-down text-down hover:bg-down/10 ${className}`}>{children}</button>;

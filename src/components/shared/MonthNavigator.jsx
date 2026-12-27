@@ -2,6 +2,8 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { addMonthsMk, monthKey, parseMk, labelMk, mkOf } from "../../utils/helpers";
 import { YEAR_MAX, YEAR_MIN, MESI } from "../../config/constants";
 import { createPortal } from "react-dom";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { PeriodStepper } from "../ui/PeriodStepper";
 
 export function MonthNavigator({ value, onChange, max }) {
   const [open, setOpen] = useState(false);
@@ -37,23 +39,26 @@ export function MonthNavigator({ value, onChange, max }) {
 
   return (
     <>
-      <div className="flex items-center gap-1 bg-white/5 border border-white/10 rounded-xl p-1 w-full sm:w-auto" ref={btnRef}>
-        <button onClick={() => onChange(addMonthsMk(value, -1))} className="w-9 h-9 shrink-0 rounded-lg grid place-items-center text-slate-400 hover:text-white hover:bg-white/10 active:scale-90 transition-all" title="Mese precedente">◀</button>
-        <button onClick={toggle} className={`flex-1 px-3 py-2 rounded-lg text-sm transition-all min-w-[9.5rem] text-center ${open ? "bg-white/15 text-white" : "text-white hover:bg-white/10"}`} title="Apri il calendario">
-          {labelMk(value)} <span className="text-slate-500 text-xs ml-1">▾</span>
-        </button>
-        <button onClick={() => onChange(addMonthsMk(value, 1))} disabled={max && value >= max} className="w-9 h-9 shrink-0 rounded-lg grid place-items-center text-slate-400 hover:text-white hover:bg-white/10 disabled:opacity-20 disabled:hover:bg-transparent disabled:cursor-not-allowed active:scale-90 transition-all" title="Mese successivo">▶</button>
-      </div>
+      <PeriodStepper
+        ref={btnRef}
+        className="w-full sm:w-auto"
+        label={labelMk(value)}
+        onPrev={() => onChange(addMonthsMk(value, -1))}
+        onNext={() => onChange(addMonthsMk(value, 1))}
+        nextDisabled={Boolean(max && value >= max)}
+        onPick={toggle}
+        open={open}
+      />
       {open && createPortal(
-        <div ref={panelRef} className="theme-popover fixed z-[95] w-72 rounded-2xl p-3 shadow-2xl border border-white/15" style={{ top: pos.top, left: pos.left, background: "rgba(14,17,26,0.97)", backdropFilter: "blur(24px)", animation: "popIn .2s cubic-bezier(.22,1,.36,1) both" }}>
-          <div className="flex items-center justify-between mb-3">
-            <button onClick={() => setViewY((y) => Math.max(YEAR_MIN, y - 1))} disabled={viewY <= YEAR_MIN} className="w-9 h-9 rounded-lg grid place-items-center text-slate-400 hover:text-white hover:bg-white/10 disabled:opacity-30 transition-all">◀</button>
+        <div ref={panelRef} className="fixed z-[95] w-72 rounded-2xl border border-edge bg-card p-3 " style={{ top: pos.top, left: pos.left, animation: "popIn .2s cubic-bezier(.22,1,.36,1) both" }}>
+          <div className="mb-3 flex items-center justify-between">
+            <button onClick={() => setViewY((y) => Math.max(YEAR_MIN, y - 1))} disabled={viewY <= YEAR_MIN} aria-label="Anno precedente" className="grid h-9 w-9 place-items-center rounded-full text-muted transition-colors hover:bg-field-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
             <div className="flex gap-1">
               {[viewY - 1, viewY, viewY + 1].filter((y) => y >= YEAR_MIN && y <= YEAR_MAX).map((y) => (
-                <button key={y} onClick={() => setViewY(y)} className={`px-2.5 py-1 rounded-lg text-sm transition-all ${y === viewY ? "font-display text-white bg-white/10" : "text-slate-500 hover:text-white"}`}>{y}</button>
+                <button key={y} onClick={() => setViewY(y)} className={`rounded-full px-3 py-1 text-sm ${y === viewY ? "bg-field-muted font-semibold text-ink" : "text-muted hover:text-ink"}`}>{y}</button>
               ))}
             </div>
-            <button onClick={() => setViewY((y) => Math.min(YEAR_MAX, y + 1))} disabled={viewY >= YEAR_MAX || (max && viewY >= maxY)} className="w-9 h-9 rounded-lg grid place-items-center text-slate-400 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-all">▶</button>
+            <button onClick={() => setViewY((y) => Math.min(YEAR_MAX, y + 1))} disabled={viewY >= YEAR_MAX || (max && viewY >= maxY)} aria-label="Anno successivo" className="grid h-9 w-9 place-items-center rounded-full text-muted transition-colors hover:bg-field-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
           </div>
           <div className="grid grid-cols-3 gap-2">
             {MESI.map((label, m) => {
@@ -62,11 +67,11 @@ export function MonthNavigator({ value, onChange, max }) {
               const isNow = mk === nowMk;
               const isDisabled = max && mk > max;
               return (
-                <button key={m} onClick={() => { onChange(mk); setOpen(false); }} disabled={isDisabled} className={`py-2.5 rounded-xl text-sm transition-all active:scale-95 ${active ? "bg-gradient-to-r from-indigo-400 to-violet-400 text-slate-950 font-semibold shadow-lg shadow-indigo-500/30" : isNow ? "text-indigo-300 bg-indigo-400/10 border border-indigo-400/30 hover:bg-indigo-400/20" : "text-slate-300 bg-white/5 hover:bg-white/10 hover:text-white disabled:opacity-10 disabled:hover:bg-white/5 disabled:hover:text-slate-300 disabled:cursor-not-allowed"}`}>{label}</button>
+                <button key={m} onClick={() => { onChange(mk); setOpen(false); }} disabled={isDisabled} className={`rounded-full py-2.5 text-sm transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-25 ${active ? "bg-accent font-semibold text-on-accent" : isNow ? "border border-accent text-accent-ink" : "text-ink hover:bg-field-muted"}`}>{label}</button>
               );
             })}
           </div>
-          <button onClick={() => { onChange(nowMk); setOpen(false); }} className="w-full mt-3 py-2 rounded-xl text-xs text-slate-400 bg-white/5 hover:bg-white/10 hover:text-white transition-all">Torna a oggi</button>
+          <button onClick={() => { onChange(nowMk); setOpen(false); }} className="mt-3 w-full rounded-full border border-edge py-2 text-sm text-ink hover:bg-field-muted">Torna a oggi</button>
         </div>,
         document.body
       )}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { X } from "lucide-react";
 import { useBottomSheetDrag } from "../hooks/useBottomSheetDrag";
 
 const CONTROL_SELECTOR = "input, select, textarea";
@@ -154,8 +155,7 @@ export default function Modal({
     if (!button) return;
     if (button.disabled) return;
 
-    const isPrimaryAction = button.classList.contains("btn-shine")
-      || button.hasAttribute("data-modal-submit")
+    const isPrimaryAction = button.hasAttribute("data-modal-submit")
       || Boolean(button.form && button.type === "submit");
     if (!isPrimaryAction) {
       refreshValidationAfterInteraction();
@@ -312,7 +312,7 @@ export default function Modal({
   return createPortal(
     <>
       <div
-        className="modal-backdrop fixed inset-0 z-100 bg-black/65 backdrop-blur-sm"
+        className="modal-backdrop fixed inset-0 z-100 bg-black/60"
         style={{ animation: "fadeIn .2s both" }}
         aria-hidden="true"
       />
@@ -344,17 +344,17 @@ export default function Modal({
             aria-label="Trascina verso il basso per chiudere"
             {...dragHandleProps}
           >
-            <span className="w-10 h-1 rounded-full bg-white/25" aria-hidden="true" />
+            <span className="w-10 h-1 rounded-full bg-edge" aria-hidden="true" />
           </button>
-          <div className="flex items-center justify-between gap-3 px-5 sm:px-6 pt-3 sm:pt-5 pb-3 shrink-0 border-b-0 sm:border-b border-white/6">
-            <h3 id={titleId} className="font-display text-base sm:text-lg text-white truncate">{title}</h3>
+          <div className="flex items-center justify-between gap-3 px-5 sm:px-6 pt-3 sm:pt-5 pb-3 shrink-0 border-b-0 sm:border-b border-line">
+            <h3 id={titleId} className="font-display text-lg text-ink truncate">{title}</h3>
             <button
               type="button"
               onClick={closeModal}
               aria-label="Chiudi"
-              className="modal-close-button w-11 h-11 shrink-0 rounded-full bg-white/5 hover:bg-white/10 text-slate-300 transition-all hover:rotate-90"
+              className="modal-close-button grid w-11 h-11 shrink-0 place-items-center rounded-full text-muted hover:bg-field-muted hover:text-ink"
             >
-              ✕
+              <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
           <div
@@ -363,7 +363,7 @@ export default function Modal({
             style={{ WebkitOverflowScrolling: "touch" }}
           >
             {validationMessage && (
-              <p className="modal-validation-message mb-4 rounded-xl border border-rose-200 px-3 py-2.5 text-sm text-rose-200" role="alert" aria-live="assertive">
+              <p className="modal-validation-message mb-4 rounded-[10px] border px-3 py-2.5 text-sm" role="alert" aria-live="assertive">
                 {validationMessage}
               </p>
             )}

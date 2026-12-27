@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
+import { Check, ChevronDown, FileText, Link2, Pencil, Plus, Trash2, X, Zap } from "lucide-react";
 import { ResponsiveContainer, ComposedChart, Area, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip } from "recharts";
 import { eur, fmtDate, todayISO, monthKey, labelMk, parseMk, mkOf, uid } from "../utils/helpers";
 import { cedoliniStore } from "../services/cedoliniStore";
@@ -12,6 +13,12 @@ import { MESI } from "../config/constants";
 import { ChartTip } from "../components/charts/ChartTip";
 import { Spinner } from "../components/Spinner";
 import { nettoTotale, quotaTfrAnnua, useCarrieraStats } from "../hooks/useCarriera";
+import { PageHeader } from "../components/ui/PageHeader";
+import { Segmented } from "../components/ui/Segmented";
+import { PeriodStepper } from "../components/ui/PeriodStepper";
+import { StatGroup } from "../components/ui/StatGroup";
+import { Meter } from "../components/ui/Meter";
+import { AXIS, CURSOR, GRID } from "../components/ui/chartTheme";
 
 export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
   const [tab, setTab] = useState("stipendio");
@@ -119,78 +126,11 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
   };
 
   return (
-    <div className="w-full max-w-[2400px] mx-auto">
-      <header
-        className="mb-5 flex items-end justify-between gap-3 flex-wrap"
-        style={{ animation: "fadeUp .5s both" }}
-      >
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">
-            Carriera
-          </p>
-          <h1 className="font-display text-xl sm:text-2xl text-white mt-1">
-            Stipendio e TFR
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Sezione informativa: non modifica in alcun modo conti e patrimonio.
-          </p>
-        </div>
-        <div className="flex gap-2 items-center flex-wrap">
-          <div className="flex gap-1 bg-white/5 rounded-xl p-1">
-            {[
-              { v: "stipendio", l: "Stipendio" },
-              { v: "tfr", l: "TFR" },
-              { v: "contratti", l: "Contratti" },
-            ].map((t) => (
-              <button
-                key={t.v}
-                onClick={() => setTab(t.v)}
-                className={`px-3 py-1.5 rounded-lg text-xs transition-all ${
-                  tab === t.v
-                    ? "bg-white/15 text-white"
-                    : "text-slate-400 hover:text-white"
-                }`}
-              >
-                {t.l}
-              </button>
-            ))}
-          </div>
-        </div>
-      </header>
-
-      <div
-        className="flex items-center gap-1 bg-white/5 border border-white/10 rounded-xl p-1 mb-4 w-fit flex-wrap"
-        style={{ animation: "fadeUp .5s both", animationDelay: "40ms" }}
-      >
-        <button
-          onClick={() => setAnno((y) => y - 1)}
-          className="w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-all"
-        >
-          ◀
-        </button>
-        {st.anniDisponibili
-          .slice(0, 5)
-          .sort((a, b) => a - b)
-          .map((y) => (
-            <button
-              key={y}
-              onClick={() => setAnno(y)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs transition-all ${
-                anno === y
-                  ? "bg-white/15 text-white"
-                  : "text-slate-500 hover:text-white"
-              }`}
-            >
-              {y}
-            </button>
-          ))}
-        <button
-          onClick={() => setAnno((y) => y + 1)}
-          className="w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-all"
-        >
-          ▶
-        </button>
-      </div>
+    <div className="mx-auto w-full max-w-[2400px]">
+      <PageHeader title="Lavoro" wide aside={<PeriodStepper label={anno} onPrev={() => setAnno((y) => y - 1)} onNext={() => setAnno((y) => y + 1)} />}>
+        <Segmented label="Sezione" value={tab} onChange={setTab} options={[{ value: "stipendio", label: "Stipendio" }, { value: "tfr", label: "TFR" }, { value: "contratti", label: "Contratti" }]} />
+      </PageHeader>
+      <p className="mb-4 text-sm text-muted">Sezione informativa: non modifica conti e patrimonio.</p>
 
       {tab === "stipendio" && (
         <SezioneStipendio
@@ -358,142 +298,45 @@ function SezioneStipendio({
   }, [st.payslips]);
 
   return (
-    <div style={{ animation: "fadeUp .4s both" }}>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
-        {[
-          {
-            l: `Totale percepito ${anno}`,
-            v: eur(st.totNetto),
-            sub: `${st.conDati.length} mesi registrati`,
-            tone: "text-teal-300",
-          },
-          {
-            l: `Lordo ${anno}`,
-            v: eur(st.totLordo),
-            sub: st.cur ? `media ${eur(st.mediaLordo)}/mese` : "—",
-            tone: "text-sky-300",
-          },
-          {
-            l: "Netto medio",
-            v: eur(st.mediaNetto),
-            sub: "per mese registrato",
-            tone: "text-white",
-          },
-          {
-            l: "Rispetto all'anno prima",
-            v:
-              st.crescita != null
-                ? `${st.crescita >= 0 ? "+" : ""}${st.crescita.toFixed(1)}%`
-                : "—",
-            sub: st.prec
-              ? `${anno - 1}: ${eur(st.prec.Netto)}`
-              : "nessun confronto",
-            tone: st.crescita >= 0 ? "text-emerald-300" : "text-rose-300",
-          },
-          {
-            l: "Bonus e premi",
-            v: eur(st.totBonus),
-            sub:
-              st.mediaBonus > 0
-                ? `media ${eur(st.mediaBonus)} quando c'è`
-                : "nessuno quest'anno",
-            tone: "text-amber-300",
-          },
-          {
-            l: "Straordinari",
-            v: eur(st.totStraordinari),
-            sub:
-              st.totRimborsi > 0
-                ? `+ ${eur(st.totRimborsi)} di rimborsi`
-                : "nessun rimborso",
-            tone: "text-violet-300",
-          },
-          {
-            l: "Tasse e contributi stimati",
-            v: eur(st.tasseStimate),
-            sub: `circa il ${st.aliquota.toFixed(0)}% del lordo`,
-            tone: "text-rose-300",
-          },
-          {
-            l: "TFR maturato nell'anno",
-            v: eur(st.tfrMaturatoAnno),
-            sub: `totale ${eur(st.tfrTotale)}`,
-            tone: "text-emerald-300",
-          },
-        ].map((s, i) => (
-          <Card key={s.l} className="p-4" delay={i * 45}>
-            <p className="text-xs text-slate-400">{s.l}</p>
-            <p
-              className={`font-display text-lg sm:text-xl mt-1 tabular-nums ${s.tone}`}
-            >
-              {s.v}
-            </p>
-            <p className="text-[11px] text-slate-500 mt-0.5 truncate">{s.sub}</p>
-          </Card>
-        ))}
+    <div>
+      <div className="mb-5">
+        <StatGroup
+          items={[
+            { label: `Totale percepito ${anno}`, value: eur(st.totNetto), hint: `${st.conDati.length} mesi registrati`, tone: "text-up" },
+            { label: `Lordo ${anno}`, value: eur(st.totLordo), hint: st.cur ? `media ${eur(st.mediaLordo)} al mese` : null },
+            { label: "Netto medio", value: eur(st.mediaNetto), hint: "per mese registrato" },
+            { label: "Rispetto all’anno prima", value: st.crescita != null ? `${st.crescita >= 0 ? "+" : ""}${st.crescita.toFixed(1)}%` : "—", hint: st.prec ? `${anno - 1}: ${eur(st.prec.Netto)}` : "nessun confronto", tone: st.crescita >= 0 ? "text-up" : "text-down" },
+            { label: "Bonus e premi", value: eur(st.totBonus), hint: st.mediaBonus > 0 ? `media ${eur(st.mediaBonus)} quando c’è` : "nessuno quest’anno" },
+            { label: "Straordinari", value: eur(st.totStraordinari), hint: st.totRimborsi > 0 ? `+ ${eur(st.totRimborsi)} di rimborsi` : "nessun rimborso" },
+            { label: "Tasse e contributi stimati", value: eur(st.tasseStimate), hint: `circa il ${st.aliquota.toFixed(0)}% del lordo`, tone: "text-down" },
+            { label: "TFR maturato nell’anno", value: eur(st.tfrMaturatoAnno), hint: `totale ${eur(st.tfrTotale)}` },
+          ]}
+        />
       </div>
 
-      <Card className="p-4 sm:p-5 mb-4" hover={false} delay={120}>
+      <Card className="p-4 sm:p-5 mb-4">
         <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
-          <h2 className="font-display text-white">
+          <h2 className="font-display text-lg text-ink">
             {vista === "mensile" ? `Andamento ${anno}` : "Confronto tra anni"}
           </h2>
-          <div className="flex gap-1 bg-white/5 rounded-xl p-1">
-            {[
-              { v: "mensile", l: "Mese per mese" },
-              { v: "anni", l: "Per anno" },
-            ].map((t) => (
-              <button
-                key={t.v}
-                onClick={() => setVista(t.v)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] transition-all ${
-                  vista === t.v ? "bg-white/15 text-white" : "text-slate-400"
-                }`}
-              >
-                {t.l}
-              </button>
-            ))}
-          </div>
+          <Segmented label="Vista del grafico" value={vista} onChange={setVista} options={[{ value: "mensile", label: "Mese per mese" }, { value: "anni", label: "Per anno" }]} />
         </div>
         <div className="h-56 sm:h-64">
           <ResponsiveContainer width="100%" height="100%">
             {vista === "mensile" ? (
               <ComposedChart data={chartDataMesi}>
-                <defs>
-                  <linearGradient id="gNettoBase" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#38BDF8" stopOpacity={0.4} />
-                    <stop offset="100%" stopColor="#38BDF8" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="gNettoExtra" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#5EEAD4" stopOpacity={0.4} />
-                    <stop offset="100%" stopColor="#5EEAD4" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="gTrattExtra" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#FDA4AF" stopOpacity={0.4} />
-                    <stop offset="100%" stopColor="#FDA4AF" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="gTrattBase" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#FB7185" stopOpacity={0.4} />
-                    <stop offset="100%" stopColor="#FB7185" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-
-                <CartesianGrid vertical={false} stroke="rgba(255,255,255,.05)" />
+                <CartesianGrid vertical={false} stroke={GRID} />
                 <XAxis
                   dataKey="mese"
-                  tick={{ fill: "#64748B", fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
+                  {...AXIS}
                 />
                 <YAxis
-                  tick={{ fill: "#64748B", fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
+                  {...AXIS}
                   width={44}
                 />
                 <Tooltip
                   content={<ChartTip />}
-                  cursor={{ fill: "rgba(255,255,255,.04)" }}
+                  cursor={CURSOR}
                 />
 
                 <Area
@@ -501,9 +344,11 @@ function SezioneStipendio({
                   dataKey="nettoBase"
                   name="Netto base"
                   stackId="1"
-                  stroke="#38BDF8"
+                  stroke="var(--up)"
                   strokeWidth={2}
-                  fill="url(#gNettoBase)"
+                  fill="var(--up)"
+                  fillOpacity={0.22}
+                  
                   animationDuration={800}
                 />
                 <Area
@@ -511,9 +356,11 @@ function SezioneStipendio({
                   dataKey="nettoExtra"
                   name="Extra netti"
                   stackId="1"
-                  stroke="#5EEAD4"
+                  stroke="var(--warn)"
                   strokeWidth={2}
-                  fill="url(#gNettoExtra)"
+                  fill="var(--warn)"
+                  fillOpacity={0.22}
+                  
                   animationDuration={800}
                 />
                 <Area
@@ -521,9 +368,11 @@ function SezioneStipendio({
                   dataKey="trattExtra"
                   name="Tratt. su extra"
                   stackId="1"
-                  stroke="#FDA4AF"
+                  stroke="var(--muted)"
                   strokeWidth={2}
-                  fill="url(#gTrattExtra)"
+                  fill="var(--muted)"
+                  fillOpacity={0.22}
+                  
                   animationDuration={800}
                 />
                 <Area
@@ -531,37 +380,34 @@ function SezioneStipendio({
                   dataKey="trattBase"
                   name="Tratt. base"
                   stackId="1"
-                  stroke="#FB7185"
+                  stroke="var(--down)"
                   strokeWidth={2}
-                  fill="url(#gTrattBase)"
+                  fill="var(--down)"
+                  fillOpacity={0.22}
+                  
                   animationDuration={800}
                 />
               </ComposedChart>
             ) : (
               <ComposedChart data={chartDataAnni}>
-                <CartesianGrid vertical={false} stroke="rgba(255,255,255,.05)" />
+                <CartesianGrid vertical={false} stroke={GRID} />
                 <XAxis
                   dataKey="anno"
-                  tick={{ fill: "#64748B", fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
+                  {...AXIS}
                 />
                 <YAxis
-                  tick={{ fill: "#64748B", fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
+                  {...AXIS}
                   width={48}
                 />
                 <Tooltip
                   content={<ChartTip />}
-                  cursor={{ fill: "rgba(255,255,255,.04)" }}
+                  cursor={CURSOR}
                 />
 
                 <Bar
                   dataKey="nettoBase"
                   name="Netto base"
-                  fill="#38BDF8"
-                  fillOpacity={0.9}
+                  fill="var(--up)"
                   maxBarSize={32}
                   radius={[4, 4, 0, 0]}
                   animationDuration={900}
@@ -569,8 +415,7 @@ function SezioneStipendio({
                 <Bar
                   dataKey="nettoExtra"
                   name="Extra netti"
-                  fill="#5EEAD4"
-                  fillOpacity={0.9}
+                  fill="var(--warn)"
                   maxBarSize={32}
                   radius={[4, 4, 0, 0]}
                   animationDuration={900}
@@ -578,8 +423,7 @@ function SezioneStipendio({
                 <Bar
                   dataKey="trattExtra"
                   name="Tratt. su extra"
-                  fill="#FDA4AF"
-                  fillOpacity={0.9}
+                  fill="var(--muted)"
                   maxBarSize={32}
                   radius={[4, 4, 0, 0]}
                   animationDuration={900}
@@ -587,8 +431,7 @@ function SezioneStipendio({
                 <Bar
                   dataKey="trattBase"
                   name="Tratt. base"
-                  fill="#FB7185"
-                  fillOpacity={0.9}
+                  fill="var(--down)"
                   maxBarSize={32}
                   radius={[4, 4, 0, 0]}
                   animationDuration={900}
@@ -599,8 +442,8 @@ function SezioneStipendio({
         </div>
       </Card>
 
-      <Card className="p-4 sm:p-5 mb-4" hover={false} delay={150}>
-        <h2 className="font-display text-white mb-3">
+      <Card className="p-4 sm:p-5 mb-4">
+        <h2 className="mb-3 font-display text-lg text-ink">
           Da cosa è composto il {anno}
         </h2>
         <div className="space-y-2">
@@ -612,30 +455,23 @@ function SezioneStipendio({
                 st.totBonus -
                 st.totStraordinari -
                 st.totRimborsi,
-              c: "#5EEAD4",
+              c: "var(--up)",
             },
-            { l: "Bonus e premi", v: st.totBonus, c: "#FBBF24" },
-            { l: "Straordinari", v: st.totStraordinari, c: "#A78BFA" },
-            { l: "Rimborsi spese", v: st.totRimborsi, c: "#38BDF8" },
-            { l: "Tasse e contributi", v: st.tasseStimate, c: "#FB7185" },
+            { l: "Bonus e premi", v: st.totBonus, c: "var(--warn)" },
+            { l: "Straordinari", v: st.totStraordinari, c: "var(--accent)" },
+            { l: "Rimborsi spese", v: st.totRimborsi, c: "var(--muted)" },
+            { l: "Tasse e contributi", v: st.tasseStimate, c: "var(--down)" },
           ]
             .filter((x) => x.v > 0)
             .map((x) => {
               const max = Math.max(1, st.totLordo);
               return (
-                <div key={x.l} className="flex items-center gap-2.5">
-                  <span className="text-xs text-slate-300 w-32 sm:w-40 truncate shrink-0">
-                    {x.l}
-                  </span>
-                  <div className="flex-1 h-2 rounded-full bg-white/5 overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-700"
-                      style={{ width: `${(x.v / max) * 100}%`, background: x.c }}
-                    />
+                <div key={x.l}>
+                  <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
+                    <span className="min-w-0 truncate text-ink">{x.l}</span>
+                    <span className="shrink-0 tabular-nums text-muted">{eur(x.v)}</span>
                   </div>
-                  <span className="text-xs text-slate-400 tabular-nums w-20 text-right shrink-0">
-                    {eur(x.v)}
-                  </span>
+                  <Meter label={`${x.l}: ${eur(x.v)}`} max={max} segments={[{ key: x.l, value: x.v, color: x.c }]} />
                 </div>
               );
             })}
@@ -653,12 +489,12 @@ function SezioneStipendio({
         />
       )}
 
-      <Card className="p-4 sm:p-5" hover={false} delay={180}>
+      <Card className="p-4 sm:p-5">
         <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
-          <h2 className="font-display text-white">Buste paga {anno}</h2>
+          <h2 className="font-display text-lg text-ink">Buste paga {anno}</h2>
           <div className="flex gap-2">
-            <BtnGhost onClick={() => setGenOpen(true)} className="py-1.5! text-xs!">
-              ⚡ Genera anno
+            <BtnGhost onClick={() => setGenOpen(true)}>
+              <Zap className="h-4 w-4" aria-hidden="true" />Genera anno
             </BtnGhost>
             <BtnPrimary
               onClick={() =>
@@ -667,96 +503,94 @@ function SezioneStipendio({
                   jobId: jobAttivo?.id || "",
                 })
               }
-              className="py-1.5! text-xs!"
             >
-              + Mese
+              <Plus className="h-4 w-4" aria-hidden="true" />Mese
             </BtnPrimary>
           </div>
         </div>
         <div className="space-y-1.5">
-          {st.mesiAnno.map((m, i) => {
+          {st.mesiAnno.map((m) => {
             const b = m.busta;
             return (
               <div
                 key={m.mk}
-                className={`group flex items-center gap-3 p-3 rounded-xl border transition-all ${
+                className={`group flex items-center gap-3 p-3 rounded-[10px] border transition-all ${
                   b
-                    ? "bg-white/4 border-white/[0.07] hover:bg-white/[0.07] cursor-pointer"
+                    ? "bg-raised border-line hover:bg-field-muted cursor-pointer"
                     : m.futuro
                     ? "border-transparent opacity-40"
-                    : "border-dashed border-white/10 hover:border-indigo-400/40 cursor-pointer"
+                    : "border-dashed border-line hover:border-accent cursor-pointer"
                 }`}
                 onClick={() =>
                   !m.futuro &&
                   setBustaEdit(b || { mese: m.mk, jobId: st.jobs[0]?.id || "" })
                 }
-                style={{
-                  animation: "fadeUp .35s both",
-                  animationDelay: `${Math.min(i, 12) * 25}ms`,
-                }}
               >
-                <span className="w-16 sm:w-24 text-sm text-slate-300 shrink-0">
+                <span className="w-16 sm:w-24 text-sm text-ink shrink-0">
                   {labelMk(m.mk).split(" ")[0]}
                 </span>
                 {b ? (
                   <>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm text-white">
-                        <span className="text-slate-500 text-[11px] mr-1.5">
-                          Netto:
+                      <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-ink">
+                        <span className="whitespace-nowrap">
+                          <span className="text-muted text-xs mr-1.5">
+                            Netto:
+                          </span>
+                          <b className="tabular-nums font-display text-base">
+                            {eur(nettoTotale(b))}
+                          </b>
                         </span>
-                        <b className="tabular-nums font-display text-base">
-                          {eur(nettoTotale(b))}
-                        </b>
                         {b.lordo > 0 && (
-                          <span className="text-[11px] text-slate-500 ml-2">
+                          <span className="whitespace-nowrap text-xs text-muted">
                             lordo {eur(b.lordo)}
                           </span>
                         )}
                       </p>
-                      <p className="text-[11px] mt-0.5 flex items-center gap-1.5 flex-wrap">
+                      <p className="text-xs mt-0.5 flex items-center gap-1.5 flex-wrap">
                         {b.cedolino ? (
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
                               apriCedolino(b);
                             }}
-                            className="text-emerald-300/90 hover:text-emerald-200 transition-colors"
+                            className="text-up hover:text-up transition-colors"
                           >
-                            Cedolino disponibile ✅
+                            <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />Cedolino allegato
                           </button>
                         ) : (
-                          <span className="text-slate-600">Nessun cedolino</span>
+                          <span className="text-muted">Nessun cedolino</span>
                         )}
                         {(b.bonus > 0 || b.premio > 0) && (
-                          <span className="text-amber-300/80">
-                            · bonus {eur(b.bonus + b.premio)}
+                          <span className="text-warn">
+                            bonus {eur(b.bonus + b.premio)}
                           </span>
                         )}
                         {b.tredicesima > 0 && (
-                          <span className="text-emerald-300/70">· 13ª</span>
+                          <span>13ª</span>
                         )}
                         {b.quattordicesima > 0 && (
-                          <span className="text-emerald-300/70">· 14ª</span>
+                          <span>14ª</span>
                         )}
                         {b.straordinari > 0 && (
-                          <span className="text-violet-300/70">
-                            · straord. {eur(b.straordinari)}
+                          <span className="text-accent-ink">
+                            straordinari {eur(b.straordinari)}
                           </span>
                         )}
-                        {b.auto && <span className="text-slate-600">· generata</span>}
+                        {b.auto && <span className="text-muted">generata</span>}
                       </p>
                     </div>
-                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                    <div className="flex shrink-0">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
                           setBustaEdit(b);
                         }}
                         title="Modifica"
-                        className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 text-xs transition-all"
+                        aria-label="Modifica"
+                        className="hidden sm:grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-field-muted hover:text-ink"
                       >
-                        ✎
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
                       </button>
                       <button
                         onClick={(e) => {
@@ -764,14 +598,15 @@ function SezioneStipendio({
                           eliminaBusta(b);
                         }}
                         title="Elimina"
-                        className="w-7 h-7 rounded-lg bg-white/5 hover:bg-rose-500/20 text-xs hover:text-rose-300 transition-all"
+                        aria-label="Elimina"
+                        className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down"
                       >
-                        🗑
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
                   </>
                 ) : (
-                  <span className="text-xs text-slate-600">
+                  <span className="text-xs text-muted">
                     {m.futuro ? "—" : "tocca per inserire"}
                   </span>
                 )}
@@ -787,73 +622,35 @@ function SezioneStipendio({
 function SezioneTfr({ st, anno, setTfrEdit }) {
   const serieAnno = st.tfrSerie.filter((t) => t.mk.startsWith(String(anno)));
   return (
-    <div style={{ animation: "fadeUp .4s both" }}>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
-        {[
-          {
-            l: "TFR accantonato",
-            v: eur(st.tfrTotale),
-            sub: "al netto di anticipi",
-            tone: "text-teal-300",
-          },
-          {
-            l: `Maturato nel ${anno}`,
-            v: eur(st.tfrMaturatoAnno),
-            sub: `${serieAnno.length} mesi`,
-            tone: "text-sky-300",
-          },
-          {
-            l: "Media mensile",
-            v: eur(st.mediaTfrMese),
-            sub: "ultimi 12 mesi",
-            tone: "text-white",
-          },
-          {
-            l: "Anticipi e liquidazioni",
-            v: eur(st.tfrAnticipi),
-            sub: st.tfrAnticipi > 0 ? "già percepiti" : "nessuno",
-            tone: "text-amber-300",
-          },
-        ].map((s, i) => (
-          <Card key={s.l} className="p-4" delay={i * 45}>
-            <p className="text-xs text-slate-400">{s.l}</p>
-            <p
-              className={`font-display text-lg sm:text-xl mt-1 tabular-nums ${s.tone}`}
-            >
-              {s.v}
-            </p>
-            <p className="text-[11px] text-slate-500 mt-0.5">{s.sub}</p>
-          </Card>
-        ))}
+    <div>
+      <div className="mb-5">
+        <StatGroup
+          items={[
+            { label: "TFR accantonato", value: eur(st.tfrTotale), hint: "al netto di anticipi", tone: "text-up" },
+            { label: `Maturato nel ${anno}`, value: eur(st.tfrMaturatoAnno), hint: `${serieAnno.length} mesi` },
+            { label: "Media mensile", value: eur(st.mediaTfrMese), hint: "ultimi 12 mesi" },
+            { label: "Anticipi e liquidazioni", value: eur(st.tfrAnticipi), hint: st.tfrAnticipi > 0 ? "già percepiti" : "nessuno" },
+          ]}
+        />
       </div>
 
-      <Card className="p-4 sm:p-5 mb-4" hover={false} delay={120}>
-        <h2 className="font-display text-white mb-1">Crescita del TFR</h2>
-        <p className="text-[11px] text-slate-500 mb-3">
+      <Card className="p-4 sm:p-5 mb-4">
+        <h2 className="mb-1 font-display text-lg text-ink">Crescita del TFR</h2>
+        <p className="text-xs text-muted mb-3">
           Quota annua = retribuzione ÷ 13,5, meno lo 0,5% per l'INPS, con
           rivalutazione dell'1,5%. Ogni mese resta modificabile a mano.
         </p>
         <div className="h-52 sm:h-60">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={st.tfrSerie.slice(-36)}>
-              <defs>
-                <linearGradient id="gTfr" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#5EEAD4" stopOpacity={0.4} />
-                  <stop offset="100%" stopColor="#5EEAD4" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid vertical={false} stroke="rgba(255,255,255,.05)" />
+              <CartesianGrid vertical={false} stroke={GRID} />
               <XAxis
                 dataKey="mese"
-                tick={{ fill: "#64748B", fontSize: 10 }}
-                axisLine={false}
-                tickLine={false}
+                {...AXIS}
                 minTickGap={20}
               />
               <YAxis
-                tick={{ fill: "#64748B", fontSize: 11 }}
-                axisLine={false}
-                tickLine={false}
+                {...AXIS}
                 width={48}
               />
               <Tooltip content={<ChartTip />} />
@@ -861,16 +658,16 @@ function SezioneTfr({ st, anno, setTfrEdit }) {
                 type="monotone"
                 dataKey="totale"
                 name="TFR accumulato"
-                stroke="#5EEAD4"
+                stroke="var(--accent)"
                 strokeWidth={2.5}
-                fill="url(#gTfr)"
+                fill="var(--accent)"
+                fillOpacity={0.12}
                 animationDuration={1000}
               />
               <Bar
                 dataKey="maturato"
                 name="Maturato nel mese"
-                fill="#A78BFA"
-                fillOpacity={0.75}
+                fill="var(--muted)"
                 maxBarSize={16}
                 radius={[4, 4, 0, 0]}
                 animationDuration={800}
@@ -881,32 +678,27 @@ function SezioneTfr({ st, anno, setTfrEdit }) {
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="p-4 sm:p-5" hover={false} delay={160}>
-          <h2 className="font-display text-white mb-3">Proiezione</h2>
+        <Card className="p-4 sm:p-5">
+          <h2 className="mb-3 font-display text-lg text-ink">Proiezione</h2>
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={st.proiezione}>
-                <CartesianGrid vertical={false} stroke="rgba(255,255,255,.05)" />
+                <CartesianGrid vertical={false} stroke={GRID} />
                 <XAxis
                   dataKey="anno"
-                  tick={{ fill: "#64748B", fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
+                  {...AXIS}
                 />
                 <YAxis
-                  tick={{ fill: "#64748B", fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
+                  {...AXIS}
                   width={48}
                 />
                 <Tooltip
                   content={<ChartTip />}
-                  cursor={{ fill: "rgba(255,255,255,.04)" }}
+                  cursor={CURSOR}
                 />
                 <Bar
                   dataKey="Stimato"
-                  fill="#8B9DF9"
-                  fillOpacity={0.85}
+                  fill="var(--muted)"
                   maxBarSize={40}
                   radius={[6, 6, 0, 0]}
                   animationDuration={900}
@@ -914,29 +706,28 @@ function SezioneTfr({ st, anno, setTfrEdit }) {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="text-[11px] text-slate-500 mt-2">
+          <p className="text-xs text-muted mt-2">
             Stima basata sulla media degli ultimi 12 mesi: indicativa, non una
             previsione contrattuale.
           </p>
         </Card>
 
-        <Card className="p-4 sm:p-5" hover={false} delay={200}>
+        <Card className="p-4 sm:p-5">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-display text-white">Mese per mese · {anno}</h2>
+            <h2 className="font-display text-lg text-ink">Mese per mese · {anno}</h2>
             <BtnGhost
               onClick={() =>
                 setTfrEdit({ mese: mkOf(anno, new Date().getMonth()) })
               }
-              className="py-1.5! text-xs!"
             >
-              + Correggi mese
+              Correggi mese
             </BtnGhost>
           </div>
           <div className="space-y-1 max-h-64 overflow-y-auto pr-1">
             {serieAnno.map((t) => (
               <div
                 key={t.mk}
-                className="flex items-center gap-2 p-2 rounded-lg hover:bg-white/5 cursor-pointer transition-colors"
+                className="flex items-center gap-2 p-2 rounded-lg hover:bg-field-muted cursor-pointer transition-colors"
                 onClick={() =>
                   setTfrEdit({
                     mese: t.mk,
@@ -947,17 +738,17 @@ function SezioneTfr({ st, anno, setTfrEdit }) {
                   })
                 }
               >
-                <span className="w-16 text-xs text-slate-400 shrink-0">
+                <span className="w-16 text-xs text-muted shrink-0">
                   {t.mese}
                 </span>
-                <span className="text-xs text-slate-300 tabular-nums flex-1">
+                <span className="text-xs text-ink tabular-nums flex-1">
                   +{eur(t.maturato)}
                 </span>
                 {t.anticipo > 0 && <Chip tone="down">−{eur(t.anticipo)}</Chip>}
                 {t.manuale && (
-                  <span className="text-[10px] text-indigo-300">manuale</span>
+                  <span className="text-xs text-muted">manuale</span>
                 )}
-                <span className="text-xs text-white tabular-nums">
+                <span className="text-xs text-ink tabular-nums">
                   {eur(t.totale)}
                 </span>
               </div>
@@ -974,39 +765,39 @@ function SezioneTfr({ st, anno, setTfrEdit }) {
 
 function SezioneContratti({ st, setJobEdit, setConfirmDlg, update, notify }) {
   return (
-    <div style={{ animation: "fadeUp .4s both" }}>
+    <div>
       <div className="flex justify-between items-center mb-4">
-        <p className="text-sm text-slate-400">
-          {st.jobs.length} contratti registrati
+        <p className="text-sm text-muted">
+          {st.jobs.length} {st.jobs.length === 1 ? "contratto registrato" : "contratti registrati"}
         </p>
-        <BtnPrimary onClick={() => setJobEdit({})}>+ Contratto</BtnPrimary>
+        <BtnPrimary onClick={() => setJobEdit({})}><Plus className="h-4 w-4" aria-hidden="true" />Contratto</BtnPrimary>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {st.jobs.map((j, i) => (
-          <Card key={j.id} className="p-4" delay={i * 50}>
+        {st.jobs.map((j) => (
+          <Card key={j.id} className="p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-white truncate">{j.azienda}</p>
-                <p className="text-[11px] text-slate-500 truncate">
+                <h2 className="truncate text-[15px] font-semibold text-ink">{j.azienda}</h2>
+                <p className="text-xs text-muted truncate">
                   {j.ruolo}
-                  {j.livello ? ` · ${j.livello}` : ""}
-                  {j.ccnl ? ` · ${j.ccnl}` : ""}
+                  {j.livello ? `, ${j.livello}` : ""}
+                  {j.ccnl ? `, ${j.ccnl}` : ""}
                 </p>
               </div>
               {!j.fine && <Chip tone="up">in corso</Chip>}
             </div>
             <div className="grid grid-cols-3 gap-2 mt-3 text-xs">
               <div>
-                <p className="text-slate-500">RAL</p>
-                <p className="text-white tabular-nums">{eur(j.ral)}</p>
+                <p className="text-muted">RAL</p>
+                <p className="text-ink tabular-nums">{eur(j.ral)}</p>
               </div>
               <div>
-                <p className="text-slate-500">Mensilità</p>
-                <p className="text-white">{j.mensilita}</p>
+                <p className="text-muted">Mensilità</p>
+                <p className="text-ink">{j.mensilita}</p>
               </div>
               <div>
-                <p className="text-slate-500">Dal</p>
-                <p className="text-white">
+                <p className="text-muted">Dal</p>
+                <p className="text-ink">
                   {j.assunzione ? fmtDate(j.assunzione) : "—"}
                 </p>
               </div>
@@ -1014,7 +805,7 @@ function SezioneContratti({ st, setJobEdit, setConfirmDlg, update, notify }) {
             <div className="flex gap-2 mt-3">
               <button
                 onClick={() => setJobEdit(j)}
-                className="text-xs text-slate-400 hover:text-white transition-colors"
+                className="min-h-11 pr-2 text-sm text-muted hover:text-ink"
               >
                 Modifica
               </button>
@@ -1031,7 +822,7 @@ function SezioneContratti({ st, setJobEdit, setConfirmDlg, update, notify }) {
                     },
                   })
                 }
-                className="text-xs text-slate-600 hover:text-rose-300 transition-colors"
+                className="min-h-11 px-2 text-sm text-muted hover:text-down"
               >
                 Elimina
               </button>
@@ -1039,7 +830,7 @@ function SezioneContratti({ st, setJobEdit, setConfirmDlg, update, notify }) {
           </Card>
         ))}
         {!st.jobs.length && (
-          <Card className="p-6 sm:col-span-2" hover={false}>
+          <Card className="p-6 sm:col-span-2">
             <EmptyState text="Nessun contratto. Aggiungine uno per usare la generazione automatica dei mesi." />
           </Card>
         )}
@@ -1103,14 +894,14 @@ function CedolinoBox({ payslipId, valore, onChange, notify }) {
   return (
     <div>
       <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
-        <label className="text-xs uppercase tracking-wider text-slate-400">
+        <label className="text-xs text-muted">
           Cedolino
         </label>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setModoLink((v) => !v)}
-            className="text-[11px] text-indigo-300 hover:text-indigo-200 transition-colors"
+            className="text-xs text-accent-ink hover:text-accent-ink transition-colors"
           >
             {modoLink ? "carica un file" : "usa un link"}
           </button>
@@ -1149,29 +940,29 @@ function CedolinoBox({ payslipId, valore, onChange, notify }) {
             gestisciFile(e.dataTransfer.files?.[0]);
           }}
           onClick={() => inputRef.current?.click()}
-          className={`rounded-xl border border-dashed p-4 text-center cursor-pointer transition-all ${
+          className={`rounded-[10px] border border-dashed p-4 text-center cursor-pointer transition-all ${
             drag
-              ? "border-indigo-400/70 bg-indigo-400/10"
-              : "border-white/15 hover:border-white/30 hover:bg-white/3"
+              ? "border-accent bg-accent-soft"
+              : "border-edge hover:border-edge hover:bg-field-muted"
           }`}
         >
           {caricando ? (
-            <span className="flex items-center justify-center gap-2 text-xs text-slate-400">
+            <span className="flex items-center justify-center gap-2 text-xs text-muted">
               <Spinner size={14} />
               Carico il file…
             </span>
           ) : (
             <>
-              <p className="text-sm text-slate-300">Trascina qui il cedolino</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                PDF o immagine · oppure tocca per sceglierlo
+              <p className="text-sm text-ink">Trascina qui il cedolino</p>
+              <p className="text-xs text-muted mt-0.5">
+                PDF o immagine, oppure tocca per sceglierlo
               </p>
             </>
           )}
         </div>
       ) : (
-        <div className="rounded-xl bg-white/4 border border-white/8 p-3 flex items-center gap-3">
-          <span className="w-11 h-11 rounded-lg grid place-items-center text-lg shrink-0 overflow-hidden bg-white/5 border border-white/10">
+        <div className="rounded-[10px] bg-raised border border-line p-3 flex items-center gap-3">
+          <span className="w-11 h-11 rounded-lg grid place-items-center text-lg shrink-0 overflow-hidden bg-raised border border-line">
             {anteprima?.mime?.startsWith("image/") ? (
               <img
                 src={cedoliniStore.dataUrl(anteprima)}
@@ -1179,22 +970,22 @@ function CedolinoBox({ payslipId, valore, onChange, notify }) {
                 className="w-full h-full object-cover"
               />
             ) : valore.tipo === "link" ? (
-              "🔗"
+              <Link2 className="h-5 w-5 text-muted" aria-hidden="true" />
             ) : (
-              "📄"
+              <FileText className="h-5 w-5 text-muted" aria-hidden="true" />
             )}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm text-white truncate">
+            <p className="text-sm text-ink truncate">
               {valore.nome || "Cedolino"}
             </p>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs text-muted">
               {valore.tipo === "link"
                 ? "collegamento esterno"
                 : anteprima
                 ? `${(anteprima.dimensione / 1024).toFixed(
                     0
-                  )} KB · solo su questo dispositivo`
+                  )} KB, solo su questo dispositivo`
                 : "in caricamento…"}
             </p>
           </div>
@@ -1202,23 +993,24 @@ function CedolinoBox({ payslipId, valore, onChange, notify }) {
             <button
               type="button"
               onClick={() => setVisore(true)}
-              className="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-slate-200 hover:bg-white/10 transition-all"
+              className="px-2.5 py-1.5 rounded-full bg-raised border border-line text-xs text-ink hover:bg-field-muted transition-all"
             >
               Apri
             </button>
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-slate-300 hover:bg-white/10 transition-all"
+              className="px-2.5 py-1.5 rounded-full bg-raised border border-line text-xs text-ink hover:bg-field-muted transition-all"
             >
               Sostituisci
             </button>
             <button
               type="button"
               onClick={rimuovi}
-              className="px-2 py-1.5 rounded-lg text-[11px] text-slate-500 hover:text-rose-300 transition-all"
+              aria-label="Togli il cedolino"
+              className="grid h-9 w-9 place-items-center rounded-full text-muted hover:text-down"
             >
-              ✕
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -1233,9 +1025,9 @@ function CedolinoBox({ payslipId, valore, onChange, notify }) {
           e.target.value = "";
         }}
       />
-      {errore && <p className="text-[11px] text-amber-300 mt-1.5">{errore}</p>}
+      {errore && <p className="text-xs text-warn mt-1.5">{errore}</p>}
       {!modoLink && vuoto && (
-        <p className="text-[11px] text-slate-500 mt-1.5">
+        <p className="text-xs text-muted mt-1.5">
           Il file resta in locale su questo dispositivo; in alternativa puoi collegare un URL esterno.
         </p>
       )}
@@ -1318,13 +1110,13 @@ export function VisoreCedolino({ valore, dati, onClose }) {
   return createPortal(
     <div
       className="theme-dark-surface fixed inset-0 z-118 flex flex-col"
-      style={{ background: "rgba(6,8,13,.97)", animation: "fadeIn .2s both" }}
+      style={{ background: "rgba(20,20,23,.98)", animation: "fadeIn .2s both" }}
     >
       <div
-        className="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10 shrink-0"
+        className="flex items-center justify-between gap-3 px-4 py-3 border-b border-line shrink-0"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}
       >
-        <p className="text-sm text-white truncate min-w-0">
+        <p className="text-sm text-ink truncate min-w-0">
           {valore?.nome || "Cedolino"}
         </p>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -1332,16 +1124,16 @@ export function VisoreCedolino({ valore, dati, onClose }) {
             <div className="hidden sm:flex items-center gap-1.5">
               <button
                 onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
-                className="w-9 h-9 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 transition-all"
+                className="w-9 h-9 rounded-full bg-raised border border-line text-ink hover:bg-field-muted transition-all"
               >
                 −
               </button>
-              <span className="text-[11px] text-slate-400 w-12 text-center tabular-nums">
+              <span className="text-xs text-muted w-12 text-center tabular-nums">
                 {Math.round(zoom * 100)}%
               </span>
               <button
                 onClick={() => setZoom((z) => Math.min(5, z + 0.25))}
-                className="w-9 h-9 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 transition-all"
+                className="w-9 h-9 rounded-full bg-raised border border-line text-ink hover:bg-field-muted transition-all"
               >
                 +
               </button>
@@ -1350,7 +1142,7 @@ export function VisoreCedolino({ valore, dati, onClose }) {
                   setZoom(1);
                   setPos({ x: 0, y: 0 });
                 }}
-                className="px-2.5 h-9 rounded-lg bg-white/5 border border-white/10 text-[11px] text-slate-300 hover:bg-white/10 transition-all"
+                className="px-2.5 h-9 rounded-full bg-raised border border-line text-xs text-ink hover:bg-field-muted transition-all"
               >
                 Adatta
               </button>
@@ -1358,16 +1150,16 @@ export function VisoreCedolino({ valore, dati, onClose }) {
           )}
           <button
             onClick={scarica}
-            className="hidden sm:block px-3 h-9 rounded-lg bg-white/5 border border-white/10 text-[11px] text-slate-200 hover:bg-white/10 transition-all"
+            className="hidden sm:block px-3 h-9 rounded-full bg-raised border border-line text-xs text-ink hover:bg-field-muted transition-all"
           >
             Scarica
           </button>
           <button
             onClick={onClose}
             aria-label="Chiudi"
-            className="w-11 h-11 sm:w-9 sm:h-9 rounded-full bg-white/10 border border-white/15 text-slate-200 hover:bg-white/20 active:scale-95 transition-all text-lg"
+            className="grid h-11 w-11 place-items-center rounded-full border border-edge bg-field-muted text-ink sm:h-9 sm:w-9"
           >
-            ✕
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -1405,7 +1197,7 @@ export function VisoreCedolino({ valore, dati, onClose }) {
         )}
       </div>
       <div
-        className="sm:hidden shrink-0 border-t border-white/10 px-3 pt-2.5 flex items-center gap-2"
+        className="sm:hidden shrink-0 border-t border-line px-3 pt-2.5 flex items-center gap-2"
         style={{
           paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.625rem)",
         }}
@@ -1414,16 +1206,16 @@ export function VisoreCedolino({ valore, dati, onClose }) {
           <>
             <button
               onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
-              className="w-12 h-11 rounded-xl bg-white/5 border border-white/10 text-slate-200 text-lg active:scale-95 transition-all"
+              className="w-12 h-11 rounded-full bg-raised border border-line text-ink text-lg active:scale-95 transition-all"
             >
               −
             </button>
-            <span className="text-[11px] text-slate-400 w-12 text-center tabular-nums">
+            <span className="text-xs text-muted w-12 text-center tabular-nums">
               {Math.round(zoom * 100)}%
             </span>
             <button
               onClick={() => setZoom((z) => Math.min(5, z + 0.25))}
-              className="w-12 h-11 rounded-xl bg-white/5 border border-white/10 text-slate-200 text-lg active:scale-95 transition-all"
+              className="w-12 h-11 rounded-full bg-raised border border-line text-ink text-lg active:scale-95 transition-all"
             >
               +
             </button>
@@ -1431,18 +1223,18 @@ export function VisoreCedolino({ valore, dati, onClose }) {
         )}
         <button
           onClick={scarica}
-          className="flex-1 h-11 rounded-xl bg-white/5 border border-white/10 text-sm text-slate-200 active:scale-95 transition-all"
+          className="flex-1 h-11 rounded-full bg-raised border border-line text-sm text-ink active:scale-95 transition-all"
         >
           Scarica
         </button>
         <button
           onClick={onClose}
-          className="flex-1 h-11 rounded-xl bg-linear-to-r from-indigo-400 to-violet-400 text-slate-950 text-sm font-semibold active:scale-95 transition-all"
+          className="h-11 flex-1 rounded-full bg-accent text-sm font-semibold text-on-accent"
         >
           Chiudi
         </button>
       </div>
-      <p className="hidden sm:block text-[11px] text-slate-600 text-center py-2 shrink-0">
+      <p className="hidden sm:block text-xs text-muted text-center py-2 shrink-0">
         {isImg
           ? "Rotella per zoomare, trascina per spostare"
           : "Se il PDF non compare, usa Scarica per aprirlo"}
@@ -1606,7 +1398,7 @@ function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify }) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             {campo("tfr", "TFR maturato nel mese")}
-            <p className="text-[10px] text-slate-500 mt-1 leading-tight">
+            <p className="text-xs text-muted mt-1 leading-tight">
               Se vuoto, calcolato in automatico.
             </p>
           </div>
@@ -1624,16 +1416,9 @@ function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify }) {
           <button
             type="button"
             onClick={() => setShowExtra(!showExtra)}
-            className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-slate-500 hover:text-slate-300 transition-colors w-full text-left outline-none"
+            className="flex items-center gap-2 text-xs text-muted hover:text-ink transition-colors w-full text-left outline-none"
           >
-            <span
-              className="transition-transform duration-300"
-              style={{
-                transform: showExtra ? "rotate(0deg)" : "rotate(-90deg)",
-              }}
-            >
-              ▼
-            </span>
+            <ChevronDown className={`h-4 w-4 transition-transform ${showExtra ? "" : "-rotate-90"}`} aria-hidden="true" />
             Voci aggiuntive
           </button>
 
@@ -1663,11 +1448,11 @@ function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify }) {
           notify={notify}
         />
 
-        <div className="rounded-xl bg-white/4 border border-white/[0.07] p-3 flex items-center justify-between">
-          <span className="text-xs text-slate-400">
+        <div className="rounded-[10px] bg-raised border border-line p-3 flex items-center justify-between">
+          <span className="text-xs text-muted">
             Totale percepito nel mese
           </span>
-          <span className="font-display text-lg text-teal-300 tabular-nums">
+          <span className="font-display text-lg text-up tabular-nums">
             {eur(totale)}
           </span>
         </div>
@@ -1727,7 +1512,7 @@ function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera }) {
   const lordoMese = (Number(f.ral) || 0) / (Number(f.mensilita) || 1);
   return (
     <Modal open={open} onClose={onClose} title={`Genera i mesi del ${anno}`}>
-      <p className="text-xs text-slate-400 mb-4">
+      <p className="text-xs text-muted mb-4">
         Crea in un colpo solo le buste paga dell'anno. Restano tutte modificabili:
         quelle che hai già inserito a mano non vengono toccate.
       </p>
@@ -1785,15 +1570,15 @@ function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera }) {
             onChange={(e) => set("netto", e.target.value)}
           />
         </div>
-        <div className="rounded-xl bg-white/4 border border-white/[0.07] p-3 text-xs text-slate-400 space-y-1">
+        <div className="rounded-[10px] bg-raised border border-line p-3 text-xs text-muted space-y-1">
           <div className="flex justify-between">
             <span>Lordo per mensilità</span>
-            <b className="text-white tabular-nums">{eur(lordoMese)}</b>
+            <b className="text-ink tabular-nums">{eur(lordoMese)}</b>
           </div>
           {Number(f.mensilita) >= 13 && (
             <div className="flex justify-between">
               <span>Tredicesima a dicembre</span>
-              <b className="text-white tabular-nums">
+              <b className="text-ink tabular-nums">
                 {eur(Number(f.netto) || 0)}
               </b>
             </div>
@@ -1801,7 +1586,7 @@ function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera }) {
           {Number(f.mensilita) >= 14 && (
             <div className="flex justify-between">
               <span>Quattordicesima a giugno</span>
-              <b className="text-white tabular-nums">
+              <b className="text-ink tabular-nums">
                 {eur(Number(f.netto) || 0)}
               </b>
             </div>
@@ -1809,15 +1594,15 @@ function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera }) {
         </div>
         <button
           onClick={() => set("sovrascrivi", !f.sovrascrivi)}
-          className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all ${
+          className={`w-full flex items-center gap-3 p-3 rounded-[10px] border transition-all ${
             f.sovrascrivi
-              ? "bg-rose-400/10 border-rose-400/40"
-              : "bg-white/5 border-white/10"
+              ? "bg-down/10 border-down/40"
+              : "bg-raised border-line"
           }`}
         >
           <span
             className={`w-10 rounded-full transition-all relative shrink-0 ${
-              f.sovrascrivi ? "bg-rose-400" : "bg-white/10"
+              f.sovrascrivi ? "bg-down" : "bg-field-muted"
             }`}
             style={{ height: 22 }}
           >
@@ -1827,7 +1612,7 @@ function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera }) {
               }`}
             />
           </span>
-          <span className="text-xs text-slate-300 text-left">
+          <span className="text-xs text-ink text-left">
             Sovrascrivi anche i mesi che ho modificato a mano
           </span>
         </button>
@@ -1874,7 +1659,7 @@ function TfrModal({ open, voce, onClose, onSave }) {
   const { y, m } = parseMk(f.mese);
   return (
     <Modal open={open} onClose={onClose} title="TFR del mese">
-      <p className="text-xs text-slate-400 mb-4">
+      <p className="text-xs text-muted mb-4">
         Quello che scrivi qui sostituisce il calcolo automatico per questo mese.
       </p>
       <div className="space-y-3">
@@ -2121,25 +1906,25 @@ function JobModal({ open, job, onClose, onSave }) {
           </div>
         </div>
         {ralNum > 0 && (
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-muted">
             Accantonamento TFR stimato:{" "}
-            <b className="text-teal-300">{eur(quotaTfrAnnua(ralNum))}</b>{" "}
+            <b className="text-up">{eur(quotaTfrAnnua(ralNum))}</b>{" "}
             l'anno, circa {eur(quotaTfrAnnua(ralNum) / 12)} al mese.
           </p>
         )}
         <button
           onClick={() => set("tfrInAzienda", !f.tfrInAzienda)}
-          className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all ${
+          className={`w-full flex items-center gap-3 p-3 rounded-[10px] border transition-all ${
             f.tfrInAzienda
-              ? "bg-indigo-400/10 border-indigo-400/40"
-              : "bg-white/5 border-white/10"
+              ? "bg-accent-soft border-accent"
+              : "bg-raised border-line"
           }`}
         >
           <span
             className={`w-10 rounded-full transition-all relative shrink-0 ${
               f.tfrInAzienda
-                ? "bg-linear-to-r from-indigo-400 to-violet-400"
-                : "bg-white/10"
+                ? "bg-accent"
+                : "bg-field-muted"
             }`}
             style={{ height: 22 }}
           >
@@ -2149,7 +1934,7 @@ function JobModal({ open, job, onClose, onSave }) {
               }`}
             />
           </span>
-          <span className="text-sm text-slate-300 text-left">
+          <span className="text-sm text-ink text-left">
             TFR lasciato in azienda (se destinato a un fondo pensione,
             disattiva)
           </span>

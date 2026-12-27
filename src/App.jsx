@@ -45,7 +45,6 @@ import { Logo } from "./components/Logo";
 import { BtnPrimary, BtnGhost } from "./components/Buttons";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import Modal from "./components/Modal";
-import { CommandPalette } from "./components/CommandPalette";
 import { useBottomSheetDrag } from "./hooks/useBottomSheetDrag";
 
 // --- MODALI ---
@@ -105,7 +104,7 @@ const Rubrica = lazy(() =>
 import { storage } from "./services/storage";
 import { Spinner } from "./components/Spinner";
 import { marketData } from "./services/markets";
-import { BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, LayoutDashboard, LogOut, Menu as MenuIcon, Plane, Plus, Search, Settings, Tags, Target, Trophy, UserRound, WalletCards, X } from "lucide-react";
+import { BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, LayoutDashboard, LogOut, Menu as MenuIcon, Plane, Plus, RefreshCw, Settings, Tags, Target, Trophy, TriangleAlert, UserRound, WalletCards, X } from "lucide-react";
 import { supabase, supabaseConfigured } from "./services/supabase";
 import { AuthScreen } from "./components/AuthScreen";
 import { AccountSetup } from "./components/AccountSetup";
@@ -133,7 +132,7 @@ function AccountIdentity({ user }) {
         className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold ${
           isGoogleUser
             ? "bg-white"
-            : "border border-indigo-300/20 bg-indigo-400/10 text-indigo-200"
+            : "bg-field-muted text-ink"
         }`}
       >
         {isGoogleUser ? (
@@ -143,10 +142,8 @@ function AccountIdentity({ user }) {
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-          Account
-        </span>
-        <span className="block truncate text-xs text-slate-200" title={email}>
+        <span className="block text-xs text-muted">Account</span>
+        <span className="block truncate text-sm text-ink" title={email}>
           {email}
         </span>
       </span>
@@ -168,18 +165,8 @@ function PersistenceStatus({
       : saveState === "error"
         ? "Errore di salvataggio"
         : "Salvato in locale";
-  const localTone =
-    saveState === "saving"
-      ? "border-amber-400/20 bg-amber-400/5 text-amber-200"
-      : saveState === "error"
-        ? "border-rose-400/20 bg-rose-400/5 text-rose-200"
-        : "border-emerald-400/20 bg-emerald-400/5 text-emerald-200";
   const localDot =
-    saveState === "saving"
-      ? "animate-pulse bg-amber-400"
-      : saveState === "error"
-        ? "bg-rose-400"
-        : "bg-emerald-400";
+    saveState === "saving" ? "animate-pulse bg-warn" : saveState === "error" ? "bg-down" : "bg-up";
   const syncBusy = syncState === "pulling" || syncState === "pushing";
   const cloudLabel =
     syncState === "pulling"
@@ -193,40 +180,29 @@ function PersistenceStatus({
             : syncState === "ok" || lastSync
               ? "Sincronizzato"
               : "Non ancora sincronizzato";
-  const cloudTone =
-    syncState === "error"
-      ? "border-rose-400/20 bg-rose-400/5 text-rose-200"
-      : syncBusy || pendingPush
-        ? "border-amber-400/20 bg-amber-400/5 text-amber-200"
-        : syncState === "ok" || lastSync
-          ? "border-emerald-400/20 bg-emerald-400/5 text-emerald-200"
-          : "border-white/10 bg-white/5 text-slate-400";
   const cloudDot =
     syncState === "error"
-      ? "bg-rose-400"
+      ? "bg-down"
       : syncBusy || pendingPush
-        ? "animate-pulse bg-amber-400"
+        ? "animate-pulse bg-warn"
         : syncState === "ok" || lastSync
-          ? "bg-emerald-400"
-          : "bg-slate-500";
-  const rowClass =
-    "flex min-h-9 w-full items-center gap-2 rounded-xl border px-2.5 py-1.5 text-[10px] transition-colors";
+          ? "bg-up"
+          : "bg-muted";
+  const rowClass = "flex min-h-9 w-full items-center gap-2 rounded-[10px] px-2 text-xs text-muted";
 
   return (
     <div
       role="group"
       aria-label="Stato dei salvataggi"
-      className="space-y-1.5"
+      className="space-y-0.5"
     >
       <div
         role="status"
         aria-live="polite"
-        className={`${rowClass} ${localTone}`}
+        className={rowClass}
       >
         <span className={`h-2 w-2 shrink-0 rounded-full ${localDot}`} />
-        <span className="shrink-0 font-semibold uppercase tracking-wide text-slate-400">
-          Locale
-        </span>
+        <span className="shrink-0 text-ink">Locale</span>
         <span className="min-w-0 flex-1 truncate">{localLabel}</span>
       </div>
       {hasRemote && (
@@ -236,27 +212,40 @@ function PersistenceStatus({
           disabled={syncBusy}
           title="Rileggi i dati dal cloud"
           aria-label={`Stato cloud: ${cloudLabel}. Attiva per rileggere i dati dal cloud.`}
-          className={`${rowClass} ${cloudTone} text-left hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-wait disabled:opacity-70`}
+          className={`${rowClass} text-left hover:bg-field-muted disabled:cursor-wait disabled:opacity-70`}
         >
           {syncBusy ? (
             <Spinner />
           ) : (
             <span className={`h-2 w-2 shrink-0 rounded-full ${cloudDot}`} />
           )}
-          <span className="shrink-0 font-semibold uppercase tracking-wide text-slate-400">
-            Cloud
-          </span>
+          <span className="shrink-0 text-ink">Cloud</span>
           <span aria-live="polite" className="min-w-0 flex-1 truncate">
             {cloudLabel}
           </span>
           {!syncBusy && (
-            <span className="shrink-0 text-slate-400" aria-hidden="true">
-              ↻
-            </span>
+            <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           )}
         </button>
       )}
     </div>
+  );
+}
+
+/** Nuovo movimento, o spesa di viaggio se c'è un viaggio in corso. */
+function AddButton({ trip, onAdd, onTripExpense }) {
+  const label = trip ? `Aggiungi spesa a ${trip.nome}` : "Nuovo movimento";
+  const Icon = trip ? Plane : Plus;
+  return (
+    <button
+      type="button"
+      onClick={trip ? onTripExpense : onAdd}
+      title={label}
+      aria-label={label}
+      className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-accent text-on-accent transition active:scale-95 hover:brightness-110"
+    >
+      <Icon className="h-6 w-6 stroke-[2.4]" aria-hidden="true" />
+    </button>
   );
 }
 
@@ -375,21 +364,21 @@ export default function App() {
 
   if (!supabaseConfigured) return <FinanceApp />;
   if (!authReady) {
-    return <div className="min-h-screen bg-[#0A0C12] flex items-center justify-center text-sm text-slate-400">Caricamento account…</div>;
+    return <div className="min-h-screen bg-page flex items-center justify-center text-sm text-muted">Caricamento account…</div>;
   }
   if (authError) {
-    return <div role="alert" className="min-h-screen bg-[#0A0C12] p-8 text-rose-300">{authError}</div>;
+    return <div role="alert" className="min-h-screen bg-page p-8 text-down">{authError}</div>;
   }
   if (passwordRecovery) {
     return <AuthScreen initialMode="new-password" onPasswordUpdated={() => setPasswordRecovery(false)} />;
   }
   if (session && (accountState.userId !== session.user.id || ["loading", "checking"].includes(accountState.status))) {
-    return <div className="min-h-screen bg-[#0A0C12] flex items-center justify-center text-sm text-slate-400">Caricamento account…</div>;
+    return <div className="min-h-screen bg-page flex items-center justify-center text-sm text-muted">Caricamento account…</div>;
   }
   if (!session) return <AuthScreen />;
   if (accountState.status === "error") {
     return (
-      <div role="alert" className="min-h-screen bg-[#0A0C12] p-8 text-rose-300">
+      <div role="alert" className="min-h-screen bg-page p-8 text-down">
         <p>Impossibile caricare i dati dell’account: {accountState.error}</p>
         {accountState.issues?.length > 0 && (
           <ul className="mt-4 list-disc space-y-1 pl-5 text-sm">
@@ -402,7 +391,7 @@ export default function App() {
           </ul>
         )}
         {accountState.issues?.length > 0 && (
-          <p className="mt-4 text-sm text-slate-400">
+          <p className="mt-4 text-sm text-muted">
             I dati legacy sono stati conservati; correggi le anomalie e riprova la migrazione.
           </p>
         )}
@@ -418,7 +407,7 @@ export default function App() {
           onComplete={() => setAccountState({ status: "ready", userId: session.user.id, legacyData: null })}
           onSignOut={signOut}
         />
-        {signOutError && <p role="alert" className="fixed bottom-4 left-4 text-sm text-rose-300">{signOutError}</p>}
+        {signOutError && <p role="alert" className="fixed bottom-4 left-4 text-sm text-down">{signOutError}</p>}
       </>
     );
   }
@@ -456,11 +445,8 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
   const [txModal, setTxModal] = useState(null); // null | {} | tx
   const [catEditor, setCatEditor] = useState(null); // null | {cat?, prefillName?, prefillGroup?, onDone?}
   const [confirmDlg, setConfirmDlg] = useState(null); // {msg, onOk}
-  const [palette, setPalette] = useState(false);
-  const [quickCreate, setQuickCreate] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [draggedNavId, setDraggedNavId] = useState(null);
-  const [navEntranceComplete, setNavEntranceComplete] = useState(false);
   const [desktopNavDropTarget, setDesktopNavDropTarget] = useState(null);
   const [mobileDropTarget, setMobileDropTarget] = useState(null);
   const mobileNavGridRef = useRef(null);
@@ -1436,15 +1422,10 @@ useEffect(() => {
     e.target.value = "";
   };
 
-  /* ---------- Command palette Shortcuts ---------- */
+  /* ---------- Esc chiude il menu ---------- */
   useEffect(() => {
     const h = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setPalette((p) => !p);
-      }
       if (e.key === "Escape") {
-        setPalette(false);
         setMenuOpen(false);
       }
     };
@@ -1453,7 +1434,7 @@ useEffect(() => {
   }, []);
 
   const NAV = useMemo(() => [
-    { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard className="w-4 h-4"/> },
+    { id: "dashboard", label: "Riepilogo", icon: <LayoutDashboard className="w-4 h-4"/> },
     { id: "movimenti", label: "Movimenti", icon: <HandCoins className="w-4 h-4"/> },
     { id: "ricorrenti", label: "Ricorrenti", icon: <CalendarClock className="w-4 h-4"/> },
     { id: "crediti", label: "Crediti", icon: <HandCoins className="w-4 h-4" style={{ transform: "scaleX(-1)" }} /> },
@@ -1489,7 +1470,6 @@ useEffect(() => {
 
   const swapNavItems = (sourceId, targetId) => {
     if (!sourceId || !targetId || sourceId === targetId) return;
-    setNavEntranceComplete(true);
     const ids = orderedNav.map((n) => n.id);
     const sourceIndex = ids.indexOf(sourceId);
     const targetIndex = ids.indexOf(targetId);
@@ -1521,7 +1501,6 @@ useEffect(() => {
     drag.timer = window.setTimeout(() => {
       if (desktopNavDragRef.current !== drag) return;
       drag.active = true;
-      setNavEntranceComplete(true);
       setDraggedNavId(sourceId);
     }, 300);
   };
@@ -1743,7 +1722,7 @@ useEffect(() => {
   /* ---------- Skeleton loading ---------- */
   if (!data) {
     return (
-      <div className="min-h-screen bg-[#0A0C12] p-4 pt-[max(1rem,env(safe-area-inset-top))] md:p-8">
+      <div className="min-h-screen bg-page p-4 pt-[max(1rem,env(safe-area-inset-top))] md:p-8">
         <div className="w-full max-w-[2400px] mx-auto md:pl-56">
           <div className="skeleton h-4 w-24 rounded-md mb-2" />
           <div className="skeleton h-8 w-72 rounded-lg mb-6" />
@@ -1767,50 +1746,13 @@ useEffect(() => {
   }
 
   return (
-    <div className="app-height bg-[#0A0C12] text-slate-200 font-body overflow-hidden">
-      {/* C.A.R.O.L. ambientale */}
-      <div className="fixed inset-0 pointer-events-none" aria-hidden>
-        <div
-          className="absolute -top-40 -left-40 w-140 h-140 rounded-full opacity-25 blur-[120px]"
-          style={{
-            background:
-              "radial-gradient(circle, #6366F1, transparent 70%)",
-            animation: "drift 26s ease-in-out infinite",
-          }}
-        />
-        <div
-          className="absolute top-1/3 -right-52 w-130 h-130 rounded-full opacity-20 blur-[130px]"
-          style={{
-            background:
-              "radial-gradient(circle, #2DD4BF, transparent 70%)",
-            animation: "drift 32s ease-in-out infinite reverse",
-          }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(ellipse 80% 60% at 50% -10%, rgba(139,157,249,0.06), transparent)",
-          }}
-        />
-      </div>
-
+    <div className="app-height bg-page text-ink font-body overflow-hidden">
       <div className="relative flex h-full overflow-hidden">
         {/* Sidebar Desktop */}
-        <aside className="hidden md:flex flex-col w-[calc(14rem+env(safe-area-inset-left,0px))] shrink-0 p-5 pl-[max(1.25rem,env(safe-area-inset-left,0px))] pt-[max(1.25rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] gap-1 border-r border-white/5 h-full overflow-y-auto overflow-x-hidden transition-colors">
-          <div
-            className="flex items-center gap-2.5 mb-4 px-1"
-            style={{ animation: "fadeUp .5s both" }}
-          >
-            <Logo size={34} />
-            <div>
-              <span className="font-display text-lg text-white tracking-tight leading-none block">
-                C.A.R.O.L
-              </span>
-              <span className="text-[9px] uppercase tracking-[0.22em] text-slate-500">
-                Assistant
-              </span>
-            </div>
+        <aside className="hidden md:flex flex-col w-[calc(14rem+env(safe-area-inset-left,0px))] shrink-0 p-5 pl-[max(1.25rem,env(safe-area-inset-left,0px))] pt-[max(1.25rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] gap-1 border-r border-line bg-card h-full overflow-y-auto overflow-x-hidden">
+          <div className="flex items-center gap-2.5 mb-4 px-1">
+            <Logo size={32} />
+            <span className="font-display text-xl text-ink leading-none">Carol</span>
           </div>
           {orderedNav.map((n) => (
             <button
@@ -1830,54 +1772,23 @@ useEffect(() => {
               onPointerMove={handleDesktopNavPointerMove}
               onPointerUp={finishDesktopNavDrag}
               onPointerCancel={(event) => finishDesktopNavDrag(event, true)}
-              onAnimationEnd={(event) => {
-                if (n.id === NAV[NAV.length - 1].id && event.animationName === "fadeUp") {
-                  setNavEntranceComplete(true);
-                }
-              }}
               aria-description="Tieni premuto e trascina sopra un'altra voce per invertirle; fai clic per aprire la sezione."
-              className={`relative flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition-all duration-200 ${
+              aria-current={page === n.id ? "page" : undefined}
+              className={`flex min-h-10 shrink-0 items-center gap-3 rounded-full px-3 text-[15px] transition-colors ${
                 page === n.id
-                  ? "bg-white/8 text-white font-medium active-nav-btn"
-                : "text-slate-400 hover:text-white hover:bg-white/5 hover:translate-x-0.5"
+                  ? "bg-accent-soft font-semibold text-accent-ink"
+                  : "text-muted hover:bg-field-muted hover:text-ink"
               } ${draggedNavId === n.id ? "cursor-grabbing opacity-50" : "cursor-grab"} ${
-                desktopNavDropTarget === n.id ? "ring-1 ring-indigo-300/70 bg-indigo-400/10" : ""
+                desktopNavDropTarget === n.id ? "ring-1 ring-accent" : ""
               } select-none`}
-              style={{
-                animationName: navEntranceComplete ? "none" : "fadeUp",
-                animationDuration: "0.5s",
-                animationFillMode: "both",
-                animationDelay: `${60 + NAV.findIndex((item) => item.id === n.id) * 40}ms`,
-              }}
             >
-              {page === n.id && (
-                <span
-                  className="absolute left-0 top-1/2 -translate-y-1/2 w-0.75 h-4 rounded-full bg-linear-to-b from-indigo-300 to-teal-300"
-                  style={{ animation: "fadeIn .25s both" }}
-                />
-              )}
-              <span
-                className={`text-base transition-opacity ${
-                  page === n.id ? "opacity-100" : "opacity-60"
-                }`}
-              >
-                {n.icon}
-              </span>
+              {n.icon}
               {n.label}
             </button>
           ))}
           <div className="mt-auto px-2">
-            <button
-              onClick={() => setPalette(true)}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-slate-400 hover:bg-white/10 transition-all"
-            >
-              <span>Cerca ovunque</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-[10px]">
-                ⌘K
-              </kbd>
-            </button>
             {user && onSignOut && (
-              <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
+              <div className="border-t border-line pt-3">
                 <div className="flex items-center gap-2">
                   <AccountIdentity user={user} />
                   <button
@@ -1885,13 +1796,13 @@ useEffect(() => {
                     onClick={onSignOut}
                     aria-label="Esci dall’account"
                     title="Esci dall’account"
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-rose-400/10 hover:text-rose-200"
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-field-muted hover:text-down"
                   >
                     <LogOut className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
                 {signOutError && (
-                  <p role="alert" className="mt-2 text-[11px] text-rose-300">
+                  <p role="alert" className="mt-2 text-xs text-down">
                     {signOutError}
                   </p>
                 )}
@@ -1910,30 +1821,26 @@ useEffect(() => {
           </div>
         </aside>
         {/* Notch / Dynamic Island Blur Overlay */}
-        <div className="status-scrim fixed top-0 inset-x-0 h-[env(safe-area-inset-top,0px)] bg-[#0A0C12]/80 backdrop-blur-md z-50 pointer-events-none" />
+        <div className="status-scrim fixed top-0 inset-x-0 h-[env(safe-area-inset-top,0px)] bg-page z-50 pointer-events-none" />
         {/* Main Content Area */}
         <main
           ref={mainRef}
           className="main-pad flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden p-4 pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] md:p-8 md:pt-[max(2rem,env(safe-area-inset-top,0px))] md:pr-[max(2rem,env(safe-area-inset-right,0px))]"
         >
-          <div
-            key={page}
-            style={{ animation: "pageIn .32s cubic-bezier(.22,1,.36,1)" }}
-          >
+          <div key={page}>
             {syncError && (
               <div
-                className="mb-4 rounded-2xl border border-rose-400/25 bg-rose-500/[0.07] p-4 flex flex-wrap items-center gap-3"
-                style={{ animation: "fadeUp .35s both" }}
+                className="mb-4 rounded-2xl border border-down/50 bg-down/10 p-4 flex flex-wrap items-center gap-3"
               >
-                <span className="text-lg">⚠</span>
+                <TriangleAlert className="h-5 w-5 shrink-0 text-down" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm text-rose-200">{syncError.message}</p>
+                  <p className="text-sm text-ink">{syncError.message}</p>
                   {syncError.hint && (
-                    <p className="text-xs text-slate-400 mt-0.5">
+                    <p className="text-sm text-muted mt-0.5">
                       {syncError.hint}
                     </p>
                   )}
-                  <p className="text-[11px] text-slate-500 mt-1">
+                  <p className="text-xs text-muted mt-1">
                     I tuoi dati restano al sicuro in locale: nulla è andato
                     perso.
                   </p>
@@ -1943,14 +1850,14 @@ useEffect(() => {
                     <BtnGhost
                       onClick={() => pushNow(data)}
                       disabled={syncState === "pushing"}
-                      className="py-1.5! text-xs!"
+                      className="py-1.5!"
                     >
                       {syncState === "pushing" ? "Invio…" : "Riprova"}
                     </BtnGhost>
                   )}
                   <button
                     onClick={() => setSyncError(null)}
-                    className="text-xs text-slate-500 hover:text-white px-2 transition-colors"
+                    className="text-sm text-muted hover:text-ink px-2 min-h-9"
                   >
                     Chiudi
                   </button>
@@ -1965,16 +1872,12 @@ useEffect(() => {
                   role="alert"
                   className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-center"
                 >
-                  <p className="text-sm text-rose-200">
+                  <p className="text-sm text-down">
                     Non è stato possibile aprire questa sezione.
                   </p>
-                  <button
-                    type="button"
-                    className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-200 transition-colors hover:bg-white/10"
-                    onClick={() => setPage("dashboard")}
-                  >
-                    Torna alla dashboard
-                  </button>
+                  <BtnGhost type="button" onClick={() => setPage("dashboard")}>
+                    Torna al Riepilogo
+                  </BtnGhost>
                 </div>
               )}
             >
@@ -1982,7 +1885,7 @@ useEffect(() => {
                 fallback={
                   <div
                     role="status"
-                    className="flex min-h-[40vh] items-center justify-center gap-2 text-sm text-slate-400"
+                    className="flex min-h-[40vh] items-center justify-center gap-2 text-sm text-muted"
                   >
                     <Spinner />
                     Caricamento sezione…
@@ -2021,11 +1924,11 @@ useEffect(() => {
               />
             )}
             {page === "ricorrenti" && (
-              <Ricorrenti {...{ data, update, notify, setConfirmDlg, quickCreate }} />
+              <Ricorrenti {...{ data, update, notify, setConfirmDlg }} />
             )}
             {page === "crediti" && (
               <Crediti
-                {...{ data, update, notify, setConfirmDlg, quickCreate, user, sendDebtReminderBatch }}
+                {...{ data, update, notify, setConfirmDlg, user, sendDebtReminderBatch }}
                 openSettings={() => setPage("impostazioni")}
               />
             )}
@@ -2049,14 +1952,14 @@ useEffect(() => {
             )}
             {page === "conti" && (
               <Conti
-                {...{ data, balances, update, notify, setConfirmDlg, quickCreate }}
+                {...{ data, balances, update, notify, setConfirmDlg }}
                 txsAll={txs}
                 onTransfer={() => setTxModal({ tipo: "trasferimento" })}
               />
             )}
             {page === "viaggi" && (
               <ViaggiPage
-                {...{ data, update, notify, setConfirmDlg, catById, quickCreate }}
+                {...{ data, update, notify, setConfirmDlg, catById }}
               />
             )}
             {page === "investimenti" && (
@@ -2075,7 +1978,7 @@ useEffect(() => {
               />
             )}
             {page === "obiettivi" && (
-              <Obiettivi {...{ data, update, notify, setConfirmDlg, quickCreate }} />
+              <Obiettivi {...{ data, update, notify, setConfirmDlg }} />
             )}
             {page === "impostazioni" && (
               <Impostazioni
@@ -2114,7 +2017,7 @@ useEffect(() => {
           <button
             type="button"
             aria-label="Chiudi menu"
-            className="absolute inset-0 w-full border-0 bg-black/60 p-0 backdrop-blur-sm"
+            className="absolute inset-0 w-full border-0 bg-black/60 p-0"
             style={{ animation: "fadeIn .2s both" }}
             onClick={() => setMenuOpen(false)}
           />
@@ -2123,7 +2026,7 @@ useEffect(() => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="mobile-menu-title"
-            className="relative z-10 flex max-h-[88svh] w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-white/10 glass-strong shadow-2xl"
+            className="relative z-10 flex max-h-[88svh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-line bg-card "
             style={{
               animation: "sheetIn .3s cubic-bezier(.22,1,.36,1) both",
               paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)",
@@ -2137,39 +2040,22 @@ useEffect(() => {
                 aria-label="Trascina verso il basso per chiudere il menu"
                 {...menuDragHandleProps}
               >
-                <span className="h-1 w-10 rounded-full bg-white/25" aria-hidden="true" />
+                <span className="h-1 w-10 rounded-full bg-edge" aria-hidden="true" />
               </button>
               <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                    C.A.R.O.L
-                  </p>
-                  <h2 id="mobile-menu-title" className="mt-0.5 text-xl font-semibold text-white">
-                    Navigazione
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Logo size={28} />
+                  <h2 id="mobile-menu-title" className="font-display text-xl text-ink">
+                    Sezioni
                   </h2>
-                  <p className="mt-0.5 hidden truncate text-xs text-slate-400 min-[360px]:block">
-                    Sezione attuale: {orderedNav.find((n) => n.id === page)?.label || "Dashboard"}
-                  </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setPalette(true);
-                    }}
-                    aria-label="Cerca ovunque"
-                    title="Cerca ovunque"
-                    className="grid min-h-11 min-w-11 place-items-center rounded-xl bg-white/5 text-slate-300 transition-colors hover:bg-white/10 active:bg-white/15"
-                  >
-                    <Search className="h-5 w-5" aria-hidden="true" />
-                  </button>
                   <button
                     ref={menuCloseRef}
                     type="button"
                     onClick={() => setMenuOpen(false)}
                     aria-label="Chiudi menu"
-                    className="grid min-h-11 min-w-11 place-items-center rounded-xl bg-white/5 text-slate-300 transition-colors active:bg-white/10"
+                    className="grid min-h-11 min-w-11 place-items-center rounded-full border border-edge text-ink hover:bg-field-muted"
                   >
                     <X className="h-5 w-5" />
                   </button>
@@ -2181,7 +2067,7 @@ useEffect(() => {
               aria-label="Sezioni dell'app"
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4"
             >
-              <div ref={mobileNavGridRef} className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
+              <div ref={mobileNavGridRef} className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
                 {orderedNav.map((n) => (
                   <div key={n.id} className="min-w-0">
                     <button
@@ -2202,38 +2088,36 @@ useEffect(() => {
                       }}
                       aria-current={page === n.id ? "page" : undefined}
                       aria-description="Tieni premuto e trascina per riordinare; tocca per aprire la sezione."
-                      className={`mobile-nav-sort-item flex min-h-[68px] w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors active:scale-[0.98] ${
+                      className={`mobile-nav-sort-item flex min-h-14 w-full items-center gap-3 rounded-full border px-4 text-left transition-colors active:scale-[0.98] ${
                         page === n.id
-                          ? "border-indigo-400/40 bg-indigo-500/15 text-white"
-                          : "border-white/10 bg-white/5 text-slate-300 active:bg-white/10"
+                          ? "border-transparent bg-accent-soft font-semibold text-accent-ink"
+                          : "border-line text-ink active:bg-field-muted"
                       }`}
                     >
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/5 text-slate-200">
-                        {n.icon}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium">{n.label}</span>
+                      <span className="shrink-0">{n.icon}</span>
+                      <span className="min-w-0 flex-1 truncate text-[15px]">{n.label}</span>
                     </button>
                   </div>
                 ))}
               </div>
             </nav>
 
-            <div className="shrink-0 border-t border-white/10 px-4 pt-3">
+            <div className="shrink-0 border-t border-line px-4 pt-3">
               {user && onSignOut && (
-                <div className="mb-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                <div className="mb-2 border-b border-line pb-3">
                   <div className="flex items-center gap-3">
                     <AccountIdentity user={user} />
                     <button
                       type="button"
                       onClick={onSignOut}
-                      className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 text-sm font-medium text-slate-200 transition-colors active:bg-rose-400/10 active:text-rose-200"
+                      className="flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-edge px-4 text-sm text-ink active:text-down"
                     >
                       <LogOut className="h-4 w-4" aria-hidden="true" />
                       Esci
                     </button>
                   </div>
                   {signOutError && (
-                    <p role="alert" className="mt-2 text-xs text-rose-300">
+                    <p role="alert" className="mt-2 text-xs text-down">
                       {signOutError}
                     </p>
                   )}
@@ -2252,96 +2136,52 @@ useEffect(() => {
         </div>
       )}
 
-      {/* Contenitore Inferiore Mobile (Stile Card + High Blur) */}
+      {/* Barra in basso (telefono) */}
       <div
-        className="md:hidden fixed left-0 right-0 w-full px-6 z-40 flex gap-2.5 items-stretch transition-all"
-        style={{
-          bottom: "max(1rem, env(safe-area-inset-bottom))",
-        }}
+        className="md:hidden fixed left-0 right-0 w-full px-5 z-40 flex gap-2.5 items-stretch"
+        style={{ bottom: "max(1rem, env(safe-area-inset-bottom))" }}
       >
-        {/* Nav Bassa Mobile (80% larghezza) */}
-        <nav className="mobile-liquid-nav flex-1 h-14 bg-white/3 border border-white/10 backdrop-blur-xl rounded-full flex justify-around items-center px-2">
-          {orderedNav.slice(0,4)
-            .map((n) => (
-              <button
-                key={n.id}
-                onClick={() => setPage(n.id)}
-                aria-label={n.label}
-                aria-current={page === n.id ? "page" : undefined}
-                className={`flex-1 h-10 rounded-full grid place-items-center transition-all ${
-                  page === n.id
-                    ? "bg-white/10 text-teal-300 border border-white/15 shadow-sm scale-105"
-                    : "text-slate-400 hover:text-white hover:bg-white/5 active:scale-90"
-                }`}
-              >
-                <span className="w-5 h-5 flex items-center justify-center">
-                  {n.icon}
-                </span>
-              </button>
-            ))}
+        <nav className="mobile-nav flex h-14 flex-1 items-center justify-around gap-1 rounded-full border border-edge bg-card px-2 ">
+          {orderedNav.slice(0, 4).map((n) => (
+            <button
+              key={n.id}
+              onClick={() => setPage(n.id)}
+              aria-label={n.label}
+              aria-current={page === n.id ? "page" : undefined}
+              className={`grid h-10 flex-1 place-items-center rounded-full transition-colors [&_svg]:h-5 [&_svg]:w-5 ${
+                page === n.id ? "bg-accent-soft text-accent-ink" : "text-muted active:bg-field-muted"
+              }`}
+            >
+              {n.icon}
+            </button>
+          ))}
           <button
             onClick={() => setMenuOpen(true)}
             ref={menuTriggerRef}
             aria-label="Apri menu"
-            className="grid h-10 flex-1 place-items-center rounded-full text-slate-400 transition-all hover:bg-white/5 hover:text-white active:scale-90"
+            className="grid h-10 flex-1 place-items-center rounded-full text-muted active:bg-field-muted"
           >
             <MenuIcon className="h-5 w-5" />
           </button>
         </nav>
 
-        {/* FAB Dinamico (Stile Card + High Blur) */}
-        {currentTrip ? (
-          /* FAB Viaggio Rapido */
-          <button
-            onClick={() => setQuickTripExpense({ trip: currentTrip })}
-            className="mobile-liquid-fab mobile-liquid-fab--teal w-14 h-14 rounded-full bg-teal-500/15 border border-teal-400/30 backdrop-blur-xl text-teal-300 shadow-xl shadow-teal-500/10 hover:bg-teal-500/25 active:scale-95 transition-all grid place-items-center shrink-0 px-2"
-            title={`Aggiungi spesa a ${currentTrip.nome}`}
-          >
-            <Plane className="w-6 h-6 stroke-[2.2]"/>
-          </button>
-        ) : (
-          /* FAB Principale (Standard) */
-          <button
-            onClick={() => setTxModal({})}
-            className="mobile-liquid-fab mobile-liquid-fab--violet w-14 h-14 rounded-full bg-indigo-500/15 border border-indigo-400/30 backdrop-blur-xl text-indigo-300 shadow-xl shadow-indigo-500/10 hover:bg-indigo-500/25 active:scale-95 transition-all grid place-items-center shrink-0 px-2"
-            title="Nuovo movimento"
-          >
-            <Plus className="w-6 h-6 stroke-[2.2]" />
-          </button>
-        )}
+        <AddButton trip={currentTrip} onAdd={() => setTxModal({})} onTripExpense={() => setQuickTripExpense({ trip: currentTrip })} />
       </div>
 
-      {/* FAB Standalone per Desktop (Visibile solo da md in su) */}
+      {/* Tasto + su computer */}
       <div className="hidden md:block fixed right-[max(2rem,env(safe-area-inset-right,0px))] bottom-[max(2rem,env(safe-area-inset-bottom,0px))] z-40">
-        {currentTrip ? (
-          <button
-            onClick={() => setQuickTripExpense({ trip: currentTrip })}
-            className="w-14 h-14 rounded-2xl bg-teal-500/15 border border-teal-400/30 backdrop-blur-xl text-teal-300 shadow-xl shadow-teal-500/20 hover:bg-teal-500/25 hover:scale-105 active:scale-95 transition-all grid place-items-center"
-            title={`Aggiungi spesa a ${currentTrip.nome}`}
-          >
-            <Plane className="w-6 h-6 stroke-[2.2]">
-            </Plane>
-          </button>
-        ) : (
-          <button
-            onClick={() => setTxModal({})}
-            className="w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 backdrop-blur-xl text-indigo-300 shadow-xl shadow-indigo-500/20 hover:bg-indigo-500/25 hover:scale-105 active:scale-95 transition-all grid place-items-center"
-            title="Nuovo movimento"
-          >
-            <Plus className="w-6 h-6 stroke-[2.2]"/>
-          </button>
-        )}
+        <AddButton trip={currentTrip} onAdd={() => setTxModal({})} onTripExpense={() => setQuickTripExpense({ trip: currentTrip })} />
       </div>
 
       {/* Toast Notifiche */}
       {toast && (
         <div
-          className="fixed top-[max(1.25rem,calc(env(safe-area-inset-top,0px)+0.5rem))] left-1/2 w-max max-w-[calc(100vw-2rem)] z-120 glass-strong rounded-xl px-4 py-2.5 text-sm text-white flex items-center gap-2 shadow-xl"
+          className="fixed top-[max(1.25rem,calc(env(safe-area-inset-top,0px)+0.5rem))] left-1/2 w-max max-w-[calc(100vw-2rem)] z-120 rounded-full border border-edge bg-raised px-4 py-2.5 text-sm text-ink flex items-center gap-2 "
           style={{
             animation: "slideDown .35s cubic-bezier(.22,1,.36,1) both",
           }}
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+          <span className="w-2 h-2 shrink-0 rounded-full bg-up" />
           {toast}
         </div>
       )}
@@ -2396,7 +2236,7 @@ useEffect(() => {
         onClose={() => setConfirmDlg(null)}
         title="Conferma"
       >
-        <p className="text-sm text-slate-300 mb-5">{confirmDlg?.msg}</p>
+        <p className="text-[15px] text-ink mb-5">{confirmDlg?.msg}</p>
         <div className="modal-actions flex gap-3 justify-end">
           <BtnGhost onClick={() => setConfirmDlg(null)}>Annulla</BtnGhost>
           <BtnPrimary
@@ -2417,45 +2257,6 @@ useEffect(() => {
           onResolve={resolveSyncConflicts}
         />
       )}
-
-      <CommandPalette
-        open={palette}
-        onClose={() => setPalette(false)}
-        setPage={setPage}
-        txs={txs}
-        credits={data?.credits || []}
-        catById={catById}
-        accById={accById}
-        onCreate={(type) => {
-          if (type === "conto") {
-            setPage("conti");
-            setQuickCreate({ type, nonce: Date.now() });
-          } else if (type === "viaggio") {
-            setPage("viaggi");
-            setQuickCreate({ type, nonce: Date.now() });
-          } else if (type === "credito") {
-            setPage("crediti");
-            setQuickCreate({ type, nonce: Date.now() });
-          } else if (type === "ricorrente") {
-            setPage("ricorrenti");
-            setQuickCreate({ type, nonce: Date.now() });
-          } else if (type === "categoria") {
-            setPage("categorie");
-            setCatEditor({});
-          } else if (type === "obiettivo") {
-            setPage("obiettivi");
-            setQuickCreate({ type, nonce: Date.now() });
-          }
-        }}
-        onEdit={(typeOrTx, credit) => {
-          if (typeOrTx === "credito") {
-            setPage("crediti");
-            setQuickCreate({ type: "credito", creditId: credit.id, nonce: Date.now() });
-          } else {
-            setTxModal(typeOrTx);
-          }
-        }}
-      />
     </div>
   );
 }

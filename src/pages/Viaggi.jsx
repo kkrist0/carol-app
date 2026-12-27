@@ -1,25 +1,31 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { COUNTRY_PATHS, countryFlag, countryLabel, countryRegion, geocodingService, geoToXY, haversine, MAP_H, MAP_W, photoService } from "../services/geo";
+import { ChevronLeft, ChevronRight, Crown, Image as ImageIcon, LocateFixed, Luggage, Maximize, Minus, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { avanzamentoContinente, COUNTRY_PATHS, countryFlag, countryLabel, countryRegion, geocodingService, geoToXY, haversine, MAP_H, MAP_LAT_BOT, MAP_LAT_TOP, MAP_W, photoService, raggruppaViaggi } from "../services/geo";
 import { dayCount, daysTo, ensureTravelCategory, escapeHtml, eur, fmtDate, todayISO, tripStatus, uid } from "../utils/helpers";
 import { useTripStats } from "../hooks/useTrips";
 import { BtnGhost, BtnPrimary } from "../components/Buttons";
 import { ContaSubito } from "../components/shared/ContaSubito";
 import { keptContaDal, trashTrip } from "../utils/finance";
 import { Card } from "../components/Card";
-import { COLOR_SET, HOME_BASE, MESI, metodiSpesa, TRIP_ICONS } from "../config/constants";
+import { HOME_BASE, MESI, metodiSpesa } from "../config/constants";
 import { Chip, CountEur, EmptyState } from "../components/Typography";
 import { createPortal } from "react-dom";
-import { Bar, CartesianGrid, Cell, ComposedChart, Label, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, CartesianGrid, Cell, ComposedChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartTip } from "../components/charts/ChartTip";
 import Modal from "../components/Modal";
-import { Input, Select } from "../components/Forms";
+import { ColorPicker } from "../components/ui/SwatchPicker";
+import { Input, Label, Select } from "../components/Forms";
 import { Spinner } from "../components/Spinner";
+import { PageHeader } from "../components/ui/PageHeader";
+import { Segmented } from "../components/ui/Segmented";
+import { StatGroup } from "../components/ui/StatGroup";
+import { Meter } from "../components/ui/Meter";
+import { AXIS, CURSOR, GRID } from "../components/ui/chartTheme";
 
 function travelExpenseCategory(transaction, categoriesById) {
   const category = categoriesById[transaction.categoria];
   return {
     nome: transaction.sottocategoria || category?.nome || "Viaggi",
-    icona: category?.icona || "✈️",
     colore: category?.colore || "#FDBA74",
   };
 }
@@ -97,12 +103,6 @@ function usePlaceSearch(query) {
   return { res, loading, offline };
 }
 
-const GLOBE_TEX = {
-  day: "https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg",
-  topo: "https://unpkg.com/three-globe/example/img/earth-topology.png",
-  sky: "https://unpkg.com/three-globe/example/img/night-sky.png",
-};
-
 /** carica globe.gl una sola volta e lo tiene in cache */
 let globeLibPromise = null;
 function loadGlobeLib() {
@@ -123,88 +123,78 @@ function loadGlobeLib() {
   return globeLibPromise;
 };
 
-/** interpolazione sulla sfera: posizione dell'aereo lungo la rotta */
-function slerpLatLng(a, b, t) {
-  const rad = Math.PI / 180, deg = 180 / Math.PI;
-  const [la1, lo1] = [a[0] * rad, a[1] * rad], [la2, lo2] = [b[0] * rad, b[1] * rad];
-  const d = 2 * Math.asin(Math.sqrt(Math.sin((la2 - la1) / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin((lo2 - lo1) / 2) ** 2));
-  if (!d) return { lat: a[0], lng: a[1] };
-  const A = Math.sin((1 - t) * d) / Math.sin(d), B = Math.sin(t * d) / Math.sin(d);
-  const x = A * Math.cos(la1) * Math.cos(lo1) + B * Math.cos(la2) * Math.cos(lo2);
-  const y = A * Math.cos(la1) * Math.sin(lo1) + B * Math.cos(la2) * Math.sin(lo2);
-  const z = A * Math.sin(la1) + B * Math.sin(la2);
-  return { lat: Math.atan2(z, Math.hypot(x, y)) * deg, lng: Math.atan2(y, x) * deg };
-};
+/** Superficie del globo nei colori del tema, disegnata dai contorni dei paesi (nessuna immagine da scaricare). */
+function paintGlobe(el, visitati, inProgramma, completi) {
+  const css = getComputedStyle(el);
+  const colore = (nome) => css.getPropertyValue(nome).trim();
+  const canvas = document.createElement("canvas");
+  canvas.width = 2048;
+  canvas.height = 1024;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = colore("--field-muted");
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // i contorni coprono le latitudini da 84 a -58: li riporto sulla sfera intera
+  const perGrado = MAP_H / (MAP_LAT_TOP - MAP_LAT_BOT);
+  ctx.scale(canvas.width / MAP_W, canvas.height / (180 * perGrado));
+  ctx.translate(0, (90 - MAP_LAT_TOP) * perGrado);
+  ctx.lineWidth = 0.6;
+  for (const [nome, d] of Object.entries(COUNTRY_PATHS)) {
+    const path = new Path2D(d);
+    ctx.fillStyle = colore("--edge");
+    ctx.fill(path);
+    const finito = completi.has(countryRegion(nome));
+    const intensita = finito ? 1 : visitati.has(nome) ? 0.85 : inProgramma.has(nome) ? 0.35 : 0;
+    if (intensita) {
+      ctx.globalAlpha = intensita;
+      ctx.fillStyle = colore(finito ? "--gold" : "--accent");
+      ctx.fill(path);
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = colore("--field-muted");
+    ctx.stroke(path);
+  }
+  return canvas.toDataURL();
+}
+
+const VISTA_MONDO = { lat: 30, lng: 10, altitude: 2.1 };
 
 function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, height = 470, onFallback }) {
   const holder = useRef(null);
   const globeRef = useRef(null);
-  const planeRef = useRef(null);
   const [status, setStatus] = useState("loading"); // loading | ready | error
-  const [hovered, setHovered] = useState(null);
   const [filtro, setFiltro] = useState([]);
-  const [autoRot, setAutoRot] = useState(true);
   const cbRef = useRef({ onSelectTrip });
   useEffect(() => { cbRef.current.onSelectTrip = onSelectTrip; }, [onSelectTrip]);
 
   const visibili = useMemo(() => (filtro.length ? trips.filter((t) => filtro.includes(countryRegion(t.paese))) : trips).filter((t) => t.lat || t.lon), [trips, filtro]);
 
-  /* cluster per prossimità geografica (gradi) */
-  const marker = useMemo(() => {
-    const out = [];
-    [...visibili].sort((a, b) => (a.partenza || "").localeCompare(b.partenza || "")).forEach((t) => {
-      const near = out.find((c) => Math.hypot(c.lat - t.lat, c.lng - t.lon) < 3.5);
-      if (near) { near.trips.push(t); near.lat = (near.lat * (near.trips.length - 1) + t.lat) / near.trips.length; near.lng = (near.lng * (near.trips.length - 1) + t.lon) / near.trips.length; }
-      else out.push({ id: t.id, lat: t.lat, lng: t.lon, trips: [t] });
-    });
-    return out.map((c) => ({ ...c, tipo: "viaggio", col: CONTINENT_COLORS[countryRegion(c.trips[0].paese)] || "#8B9DF9" }));
-  }, [visibili]);
+  const marker = useMemo(() => raggruppaViaggi(visibili).map((c) => ({ ...c, tipo: c.trips.every((t) => tripStatus(t) === "futuro") ? "next" : "done" })), [visibili]);
 
-  const wishMarker = useMemo(() => wishlist.filter((w) => w.lat || w.lon).map((w) => ({ id: "w" + w.id, lat: w.lat, lng: w.lon, tipo: "wish", nome: w.nome, col: "#FCD34D" })), [wishlist]);
+  const wishMarker = useMemo(() => wishlist.filter((w) => (w.lat || w.lon) && (!filtro.length || filtro.includes(countryRegion(w.paese)))).map((w) => ({ id: "w" + w.id, lat: w.lat, lng: w.lon, tipo: "wish", nome: w.nome })), [wishlist, filtro]);
   const allMarkers = useMemo(() => [...marker, ...wishMarker], [marker, wishMarker]);
-
-  /* rotte: solo tra viaggi realmente consecutivi nel tempo */
-  const archi = useMemo(() => {
-    const ord = [...visibili].sort((a, b) => (a.partenza || "").localeCompare(b.partenza || ""));
-    const out = [];
-    for (let i = 1; i < ord.length; i++) {
-      const a = ord[i - 1], b = ord[i];
-      if (haversine([a.lat, a.lon], [b.lat, b.lon]) < 60) continue; // stessa zona: nessuna rotta
-      out.push({ startLat: a.lat, startLng: a.lon, endLat: b.lat, endLng: b.lon,
-        col: [CONTINENT_COLORS[countryRegion(a.paese)] || "#8B9DF9", CONTINENT_COLORS[countryRegion(b.paese)] || "#5EEAD4"],
-        from: [a.lat, a.lon], to: [b.lat, b.lon], label: escapeHtml(`${a.citta || countryLabel(a.paese)} → ${b.citta || countryLabel(b.paese)}`) });
-    }
-    return out;
-  }, [visibili]);
 
   /* ---- inizializzazione del globo (una sola volta) ---- */
   useEffect(() => {
-    let alive = true, globe = null, planeTimer = null;
-    
+    let alive = true;
+
     // FOTOGRAFIAMO IL RIFERIMENTO AL DOM ATTUALE
     const currentHolder = holder.current;
 
     loadGlobeLib().then((Globe) => {
       if (!alive || !currentHolder) return; // Usiamo currentHolder
-      globe = Globe({ animateIn: true })(currentHolder)
-        .globeImageUrl(GLOBE_TEX.day)
-        .bumpImageUrl(GLOBE_TEX.topo)
-        .backgroundImageUrl(GLOBE_TEX.sky)
-        .backgroundColor("rgba(8,11,18,1)")
-        .showAtmosphere(true).atmosphereColor("#7DD3FC").atmosphereAltitude(0.17)
-        .arcAltitudeAutoScale(0.42).arcStroke(0.5).arcDashLength(0.45).arcDashGap(0.9).arcDashAnimateTime(2600)
-        .arcColor("col").arcLabel("label").arcsTransitionDuration(700)
-        .pointOfView({ lat: 30, lng: 10, altitude: 2.4 }, 0);
-      
-      globe.controls().autoRotate = true;
-      globe.controls().autoRotateSpeed = 0.35;
+      const globe = Globe({ animateIn: false })(currentHolder)
+        .backgroundColor("rgba(0,0,0,0)")
+        .showAtmosphere(true)
+        .atmosphereColor(getComputedStyle(currentHolder).getPropertyValue("--muted").trim())
+        .atmosphereAltitude(0.12)
+        .pointOfView(VISTA_MONDO, 0);
+
       globe.controls().enableDamping = true;
       globe.controls().dampingFactor = 0.12;
       globe.controls().minDistance = 130;
       globe.controls().maxDistance = 560;
-      globe.controls().addEventListener("start", () => { globe.controls().autoRotate = false; setAutoRot(false); });
       globeRef.current = globe;
-      
+
       /* misura subito e poi di nuovo al frame successivo, quando il layout è assestato */
       const el0 = currentHolder;
       if (el0?.clientWidth) { globe.width(el0.clientWidth); globe.height(el0.clientHeight); }
@@ -223,22 +213,21 @@ function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, height = 
       g.width(el.clientWidth);
       g.height(el.clientHeight);
     };
-    
+
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(adatta) : null;
     if (currentHolder && ro) ro.observe(currentHolder);
     window.addEventListener("resize", adatta);
-    
+
     return () => {
       alive = false;
       ro?.disconnect();
       window.removeEventListener("resize", adatta);
-      clearInterval(planeTimer);
       try { globeRef.current?._destructor?.(); } catch {
         //ignoriamo le exception
       }
-      
+
       // USIAMO LA VARIABILE FOTOGRAFATA QUI
-      if (currentHolder) currentHolder.innerHTML = ""; 
+      if (currentHolder) currentHolder.innerHTML = "";
       globeRef.current = null;
     };
   }, []); // eslint-disable-line
@@ -249,152 +238,122 @@ function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, height = 
     if (status === "ready" && g && el?.clientWidth) { g.width(el.clientWidth); g.height(el.clientHeight); }
   }, [status, height]);
 
-  /* ---- marker HTML: glow, hover, click ---- */
+  const continenti = useMemo(() => {
+    const visitati = new Set(trips.filter((t) => tripStatus(t) !== "futuro").map((t) => t.paese));
+    return CONTINENTS.map((nome) => ({ nome, ...avanzamentoContinente(nome, visitati) }));
+  }, [trips]);
+
+  /* ---- paesi visitati e in programma ---- */
+  useEffect(() => {
+    const g = globeRef.current;
+    if (status !== "ready" || !g) return;
+    const paesi = (futuro) => new Set(visibili.filter((t) => (tripStatus(t) === "futuro") === futuro).map((t) => t.paese));
+    g.globeImageUrl(paintGlobe(holder.current, paesi(false), paesi(true), new Set(continenti.filter((c) => c.completo).map((c) => c.nome))));
+  }, [visibili, continenti, status]);
+
+  /* ---- segnaposto con il nome della meta ---- */
   useEffect(() => {
     const g = globeRef.current;
     if (status !== "ready" || !g) return;
     g.htmlElementsData(allMarkers)
       .htmlLat("lat").htmlLng("lng").htmlAltitude(0.012)
       .htmlElement((d) => {
+        const isSel = d.tipo !== "wish" && d.trips.some((t) => t.id === selectedTripId);
+        const many = d.tipo !== "wish" && d.trips.length > 1;
+        const nome = d.tipo === "wish" ? d.nome : many ? `${d.trips.length} viaggi` : d.trips[0].citta || countryLabel(d.trips[0].paese);
         const el = document.createElement("div");
-        el.style.cssText = "position:relative;width:0;height:0;pointer-events:auto;cursor:pointer;";
-        if (d.tipo === "plane") {
-          el.style.pointerEvents = "none";
-          el.innerHTML = `<div class="gm-plane">✈</div>`;
-          return el;
-        }
-        const isSel = d.tipo === "viaggio" && d.trips.some((t) => t.id === selectedTripId);
-        const many = d.tipo === "viaggio" && d.trips.length > 1;
-        const label = d.tipo === "wish" ? "★" : many ? d.trips.length : d.trips[0].icona || "✈";
-        el.innerHTML = `
-          <div class="gm ${isSel ? "gm-sel" : ""}" style="--c:${d.col}">
-            <span class="gm-halo"></span>
-            <span class="gm-dot">${escapeHtml(label)}</span>
-          </div>`;
-        const inner = el.firstElementChild;
-        inner.addEventListener("mouseenter", () => setHovered(d));
-        inner.addEventListener("mouseleave", () => setHovered((h) => (h === d ? null : h)));
-        inner.addEventListener("click", (ev) => {
+        el.style.cssText = "position:relative;width:0;height:0;pointer-events:auto;";
+        el.innerHTML = `<button type="button" class="gm gm-${d.tipo}${many ? " gm-many" : ""}${isSel ? " gm-sel" : ""}" aria-label="${escapeHtml(nome)}"><span class="gm-dot">${many ? d.trips.length : ""}</span><span class="gm-label">${escapeHtml(nome)}</span></button>`;
+        el.firstElementChild.addEventListener("click", (ev) => {
           ev.stopPropagation();
           if (d.tipo === "wish") return;
           const t = d.trips[0];
-          globeRef.current?.pointOfView({ lat: t.lat, lng: t.lon, altitude: many ? 1.1 : 0.75 }, 1200);
-          globeRef.current.controls().autoRotate = false; setAutoRot(false);
+          globeRef.current?.pointOfView({ lat: t.lat, lng: t.lon, altitude: many ? 1.1 : 1.6 }, 1200);
           cbRef.current.onSelectTrip?.(t);
         });
         return el;
       });
   }, [allMarkers, status, selectedTripId]);
 
-  /* ---- rotte + aereo che percorre la tratta più recente ---- */
-  useEffect(() => {
-    const g = globeRef.current;
-    if (status !== "ready" || !g) return;
-    g.arcsData(archi);
-    const last = archi[archi.length - 1];
-    if (!last) { g.htmlElementsData(allMarkers); return; }
-    /* il ciclo dell'aereo riscrive i marker: senza una guardia, il ciclo della
-       versione precedente continuerebbe a reinserire i dati vecchi e i viaggi
-       eliminati ricomparirebbero sul globo */
-    let vivo = true, raf = null, timer = null;
-    const t0 = performance.now();
-    const step = () => {
-      if (!vivo || globeRef.current !== g) return;
-      const p = ((performance.now() - t0) / 5200) % 1;
-      const pos = slerpLatLng(last.from, last.to, p);
-      planeRef.current = { ...pos, p };
-      g.htmlElementsData([...allMarkers, { id: "plane", tipo: "plane", lat: pos.lat, lng: pos.lng, col: "#E2E8F0", rot: 0 }]);
-      timer = setTimeout(() => { if (vivo) raf = requestAnimationFrame(step); }, 90); // ~11fps: fluido e leggero
-    };
-    step();
-    return () => { vivo = false; if (raf) cancelAnimationFrame(raf); if (timer) clearTimeout(timer); };
-  }, [archi, status, allMarkers]);
-
-  /* ---- vola verso il viaggio selezionato ---- */
+  /* ---- vola verso il viaggio in evidenza ---- */
   useEffect(() => {
     const g = globeRef.current;
     if (status !== "ready" || !g || !selectedTripId) return;
     const t = trips.find((x) => x.id === selectedTripId);
-    if (t && (t.lat || t.lon)) g.pointOfView({ lat: t.lat, lng: t.lon, altitude: 0.9 }, 1400);
+    const insieme = marker.find((m) => m.trips.some((x) => x.id === selectedTripId))?.trips.length > 1;
+    if (t && (t.lat || t.lon)) g.pointOfView({ lat: t.lat, lng: t.lon, altitude: insieme ? 1.1 : 1.6 }, 1200);
   }, [selectedTripId, status]); // eslint-disable-line
 
-  const toggleRot = () => {
-    const g = globeRef.current; if (!g) return;
-    const next = !autoRot; g.controls().autoRotate = next; setAutoRot(next);
+  const toggleCont = (c) => {
+    if (!filtro.includes(c)) globeRef.current?.pointOfView({ ...CONTINENT_VIEW[c], altitude: 1.9 }, 1200);
+    setFiltro((f) => (f.includes(c) ? f.filter((x) => x !== c) : [...f, c]));
   };
-  const resetView = () => { globeRef.current?.pointOfView({ lat: 25, lng: 10, altitude: 2.4 }, 1200); };
-  const toggleCont = (c) => setFiltro((f) => (f.includes(c) ? f.filter((x) => x !== c) : [...f, c]));
+  const legenda = [
+    marker.some((m) => m.tipo === "done") && ["Visitati", "bg-accent"],
+    marker.some((m) => m.tipo === "next") && ["In programma", "border-2 border-accent"],
+    wishMarker.length > 0 && ["Desideri", "border border-dashed border-ink"],
+    continenti.some((c) => c.completo) && ["Continente completato", "bg-gold"],
+  ].filter(Boolean);
 
   if (status === "error") return <WorldMap trips={trips} wishlist={wishlist} onSelectTrip={onSelectTrip} onSelectCountry={() => {}} selectedTripId={selectedTripId} height={height} />;
 
   return (
-    <div className="travel-map relative rounded-2xl overflow-hidden border border-white/10 bg-[#080B12]" style={{ height }}>
-      <div ref={holder} className="absolute inset-0" />
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="relative h-[340px] overflow-hidden rounded-2xl border border-line bg-card sm:h-[470px] lg:h-auto lg:min-h-0 lg:flex-1">
+        <div ref={holder} className="absolute inset-x-0 top-0 bottom-8" />
 
-      {status === "loading" && (
-        <div className="absolute inset-0 grid place-items-center">
-          <div className="text-center">
-            <div className="w-14 h-14 mx-auto rounded-full border-2 border-sky-400/30 border-t-sky-300" style={{ animation: "spin 1s linear infinite" }} />
-            <p className="text-xs text-slate-500 mt-3">Carico il globo terrestre…</p>
+        {status === "loading" && (
+          <div className="absolute inset-0 grid place-items-center">
+            <div className="text-center">
+              <div className="w-14 h-14 mx-auto rounded-full border-2 border-edge border-t-accent" style={{ animation: "spin 1s linear infinite" }} />
+              <p className="text-xs text-muted mt-3">Carico il globo terrestre…</p>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* legenda continenti */}
-      {status === "ready" && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 flex flex-wrap justify-center gap-1.5 px-2 max-w-[92%] pointer-events-auto">
-          {CONTINENTS.map((c) => {
-            const on = !filtro.length || filtro.includes(c);
-            return (
-              <button key={c} onClick={() => toggleCont(c)} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] border transition-all ${on ? "text-white border-white/15" : "text-slate-500 border-white/5 opacity-50"}`} style={{ background: on ? "rgba(8,12,20,.8)" : "rgba(8,12,20,.5)", backdropFilter: "blur(10px)" }}>
-                <span className="w-2 h-2 rounded-full" style={{ background: CONTINENT_COLORS[c] }} />{c}
-              </button>
-            );
-          })}
-        </div>
-      )}
+        {status === "ready" && (
+          <>
+            <button type="button" onClick={() => globeRef.current?.pointOfView(VISTA_MONDO, 1200)} aria-label="Vista mondo" title="Vista mondo" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full border border-line bg-card text-ink hover:bg-field-muted">
+              <LocateFixed className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+              {legenda.map(([testo, stile]) => (
+                <span key={testo} className="flex items-center gap-1.5"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${stile}`} />{testo}</span>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
 
-      {/* preview al passaggio del mouse */}
-      {hovered && hovered.tipo !== "plane" && (
-        <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:w-64 rounded-xl border border-white/12 p-3 pointer-events-none" style={{ background: "rgba(10,14,22,.94)", backdropFilter: "blur(16px)", animation: "fadeUp .2s both" }}>
-          {hovered.tipo === "wish" ? (
-            <><p className="text-sm text-amber-200">★ {hovered.nome}</p><p className="text-[11px] text-slate-500">Nella tua wishlist</p></>
-          ) : (
-            <>
-              <div className="flex items-center gap-2">
-                <span className="text-lg">{hovered.trips[0].icona}</span>
-                <div className="min-w-0">
-                  <p className="text-sm text-white truncate">{hovered.trips.length > 1 ? `${hovered.trips.length} viaggi` : hovered.trips[0].nome}</p>
-                  <p className="text-[11px] text-slate-500 truncate">{countryFlag(hovered.trips[0].paese)} {hovered.trips[0].citta || countryLabel(hovered.trips[0].paese)}</p>
-                </div>
-              </div>
-              <p className="text-[11px] text-slate-400 mt-1.5">{hovered.trips.map((t) => t.partenza?.slice(0, 4)).filter((v, i, a) => a.indexOf(v) === i).join(", ")} · clicca per esplorare</p>
-            </>
-          )}
-        </div>
-      )}
-
-      {/* controlli */}
-      {status === "ready" && (
-        <div className="absolute top-3 right-3 flex flex-col gap-1.5">
-          <button onClick={toggleRot} title={autoRot ? "Ferma la rotazione" : "Riprendi la rotazione"} className="w-8 h-8 rounded-lg text-sm border border-white/10 hover:bg-white/15 transition-all" style={{ background: "rgba(8,12,20,.85)", backdropFilter: "blur(12px)", color: autoRot ? "#7DD3FC" : "#94A3B8" }}>{autoRot ? "⏸" : "▶"}</button>
-          <button onClick={resetView} title="Vista mondo" className="w-8 h-8 rounded-lg text-sm text-slate-300 border border-white/10 hover:bg-white/15 hover:text-white transition-all" style={{ background: "rgba(8,12,20,.85)", backdropFilter: "blur(12px)" }}>⌖</button>
-        </div>
-      )}
-      {status === "ready" && (
-        <p className="absolute bottom-3 right-3 text-[10px] text-slate-600 pointer-events-none">{visibili.length} {visibili.length === 1 ? "meta" : "mete"} · trascina per ruotare</p>
-      )}
+      <div role="group" aria-label="Filtra per continente" className="grid grid-cols-3 gap-2 xl:grid-cols-6">
+        {continenti.map(({ nome, visti, tot, pct, completo }) => {
+          const scelto = filtro.includes(nome);
+          const stile = completo ? `border-gold bg-gold text-on-accent ${scelto ? "ring-2 ring-inset ring-on-accent" : ""}` : `text-ink ${scelto ? "border-accent bg-accent-soft" : "border-line bg-card hover:border-edge"}`;
+          return (
+            <button key={nome} type="button" aria-pressed={scelto} title={`${visti} di ${tot} paesi visitati${completo ? ": continente completato" : ""}`} onClick={() => toggleCont(nome)} className={`flex min-h-14 min-w-0 flex-col items-center justify-center rounded-2xl border px-0.5 py-1.5 text-center leading-tight transition-colors ${stile}`}>
+              <span className="whitespace-nowrap text-xs min-[360px]:text-sm">{nome}</span>
+              <span className={`flex items-center gap-1 whitespace-nowrap text-xs tabular-nums ${completo ? "" : "text-muted"}`}>
+                {completo
+                  ? <Crown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  : <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: CONTINENT_COLORS[nome] }} />}
+                {pct}%<span className="max-[359px]:hidden"> visitato</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 };
 
-const CONTINENT_COLORS = { Europa: "#38BDF8", Asia: "#FB7185", America: "#FBBF24", Africa: "#A78BFA", Oceania: "#F472B6", Antartide: "#94A3B8" };
-const CONTINENTS = ["Europa", "Asia", "America", "Africa", "Oceania"];
+const CONTINENT_COLORS = { Europa: "#38BDF8", Asia: "#FB7185", Africa: "#A78BFA", "Nord America": "#FB923C", "Sud America": "#4ADE80", Oceania: "#F472B6", Antartide: "#94A3B8" };
+const CONTINENTS = ["Europa", "Asia", "Africa", "Nord America", "Sud America", "Oceania"];
+const CONTINENT_VIEW = { Europa: { lat: 50, lng: 15 }, Asia: { lat: 30, lng: 95 }, Africa: { lat: 5, lng: 20 }, "Nord America": { lat: 40, lng: -100 }, "Sud America": { lat: -18, lng: -60 }, Oceania: { lat: -20, lng: 150 } };
 /* tinte terra: ogni continente ha una sua sfumatura, così la mappa si legge a colpo d'occhio */
-const CONTINENT_LAND = { Europa: "#1C2A3E", Asia: "#31212D", America: "#312A1E", Africa: "#28213A", Oceania: "#301D2F", Antartide: "#1C222E" };
+const CONTINENT_LAND = { Europa: "#1C2A3E", Asia: "#31212D", "Nord America": "#312A1E", "Sud America": "#1E3127", Africa: "#28213A", Oceania: "#301D2F", Antartide: "#1C222E" };
 const PIN_PATH = "M0 0c-4.6-6-6.7-8.6-6.7-11.5a6.7 6.7 0 1 1 13.4 0C6.7-8.6 4.6-6 0 0z";
 
-function WorldMap({ trips, wishlist = [], onSelectTrip, onSelectCountry, selectedCountry, selectedTripId, height = 460, showWishlist = true, showLegend = true, showRoutes = true, compact = false }) {
+function WorldMap({ trips, wishlist = [], onSelectTrip, onSelectCountry, selectedCountry, selectedTripId, height = 460, showWishlist = true, showLegend = true, compact = false }) {
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const [hoverCountry, setHoverCountry] = useState(null);
   const [hoverPin, setHoverPin] = useState(null);
@@ -424,21 +383,6 @@ function WorldMap({ trips, wishlist = [], onSelectTrip, onSelectCountry, selecte
   }, [visibili, view.k]);
 
   const wishPins = useMemo(() => (showWishlist ? wishlist.filter((w) => w.lat || w.lon).map((w) => ({ ...w, ...geoToXY(w.lat, w.lon) })) : []), [wishlist, showWishlist]);
-
-  /* rotte da casa verso le mete più recenti */
-  const routes = useMemo(() => {
-    if (!showRoutes) return [];
-    const ord = [...visibili].filter((t) => t.lat || t.lon).sort((a, b) => (a.partenza || "").localeCompare(b.partenza || ""));
-    const out = [];
-    for (let i = 1; i < ord.length; i++) {
-      const a = ord[i - 1], b = ord[i];
-      if (haversine([a.lat, a.lon], [b.lat, b.lon]) < 60) continue;
-      const p1 = geoToXY(a.lat, a.lon), p2 = geoToXY(b.lat, b.lon);
-      const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2 - Math.hypot(p2.x - p1.x, p2.y - p1.y) * 0.2;
-      out.push({ d: `M${p1.x} ${p1.y} Q${mx} ${my} ${p2.x} ${p2.y}`, col: CONTINENT_COLORS[countryRegion(b.paese)] || "#8B9DF9" });
-    }
-    return out.slice(-8);
-  }, [visibili, showRoutes]);
 
   const clampView = useCallback((v) => {
     const k = Math.max(1, Math.min(9, v.k));
@@ -482,7 +426,7 @@ function WorldMap({ trips, wishlist = [], onSelectTrip, onSelectCountry, selecte
   const inv = 1 / view.k;
 
   return (
-    <div className="travel-map relative rounded-2xl overflow-hidden border border-white/10" style={{ height }}>
+    <div className="theme-dark-surface relative rounded-2xl overflow-hidden border border-line" style={{ height }}>
       <svg ref={svgRef} viewBox={vb} preserveAspectRatio="xMidYMid slice" className="w-full h-full touch-none select-none cursor-grab active:cursor-grabbing"
         onWheel={onWheel} onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}
         onTouchStart={onDown} onTouchMove={onMove} onTouchEnd={onUp}>
@@ -519,13 +463,6 @@ function WorldMap({ trips, wishlist = [], onSelectTrip, onSelectCountry, selecte
           })}
         </g>
 
-        {/* rotte */}
-        {routes.map((r, i) => (
-          <path key={i} d={r.d} fill="none" stroke={r.col} strokeWidth={0.9 * inv} strokeDasharray={`${2.5 * inv} ${3 * inv}`} opacity=".45">
-            <animate attributeName="stroke-dashoffset" values={`${11 * inv};0`} dur="1.6s" repeatCount="indefinite" />
-          </path>
-        ))}
-
         {/* wishlist */}
         {wishPins.map((w) => (
           <g key={"w" + w.id} transform={`translate(${w.x} ${w.y}) scale(${inv})`} style={{ pointerEvents: "none" }}>
@@ -550,7 +487,7 @@ function WorldMap({ trips, wishlist = [], onSelectTrip, onSelectCountry, selecte
               <g filter="url(#pinGlow)" style={{ transition: "transform .28s cubic-bezier(.22,1,.36,1)", transform: hovered || active ? "translateY(-3px) scale(1.16)" : "none" }}>
                 <path d={PIN_PATH} fill={col} stroke="rgba(255,255,255,.85)" strokeWidth=".7" />
                 <circle cy="-11.5" r="4.4" fill="rgba(10,13,20,.9)" />
-                <text y="-9.8" textAnchor="middle" fontSize={many ? "6" : "5.2"} fill={many ? col : "#fff"} fontWeight="700" style={{ userSelect: "none" }}>{many ? c.trips.length : t0.icona || "✈"}</text>
+                <text y="-9.8" textAnchor="middle" fontSize={many ? "6" : "5.2"} fill={many ? col : "#fff"} fontWeight="700" style={{ userSelect: "none" }}>{many ? c.trips.length : "•"}</text>
               </g>
             </g>
           );
@@ -563,7 +500,7 @@ function WorldMap({ trips, wishlist = [], onSelectTrip, onSelectCountry, selecte
           {CONTINENTS.map((c) => {
             const on = !filtro.length || filtro.includes(c);
             return (
-              <button key={c} onClick={() => toggleCont(c)} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] border transition-all ${on ? "text-white border-white/15" : "text-slate-500 border-white/5 opacity-50"}`} style={{ background: on ? "rgba(14,17,26,.85)" : "rgba(14,17,26,.5)", backdropFilter: "blur(10px)" }}>
+              <button key={c} onClick={() => toggleCont(c)} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border transition-all ${on ? "text-ink border-edge" : "text-muted border-line opacity-50"}`} style={{ background: on ? "rgba(14,17,26,.85)" : "rgba(14,17,26,.5)", backdropFilter: "blur(10px)" }}>
                 <span className="w-2 h-2 rounded-full" style={{ background: CONTINENT_COLORS[c] }} />{c}
               </button>
             );
@@ -572,40 +509,35 @@ function WorldMap({ trips, wishlist = [], onSelectTrip, onSelectCountry, selecte
       )}
 
       {hoverCountry && (
-        <div className="absolute top-3 left-3 px-3 py-1.5 rounded-xl text-xs pointer-events-none border border-white/10" style={{ background: "rgba(14,17,26,.92)", backdropFilter: "blur(12px)", animation: "fadeIn .15s both" }}>
+        <div className="absolute top-3 left-3 px-3 py-1.5 rounded-[10px] text-xs pointer-events-none border border-line" style={{ background: "rgba(14,17,26,.92)", backdropFilter: "blur(12px)", animation: "fadeIn .15s both" }}>
           <span className="mr-1.5">{countryFlag(hoverCountry)}</span>
-          <span className="text-white">{countryLabel(hoverCountry)}</span>
+          <span className="text-ink">{countryLabel(hoverCountry)}</span>
           {visited[hoverCountry] && <span className="ml-2" style={{ color: CONTINENT_COLORS[countryRegion(hoverCountry)] }}>{visited[hoverCountry]} {visited[hoverCountry] === 1 ? "viaggio" : "viaggi"}</span>}
         </div>
       )}
 
       <div className="absolute top-3 right-3 flex flex-col gap-1.5">
-        {[["+", () => setView((v) => clampView({ ...v, k: v.k * 1.4 }))], ["−", () => setView((v) => clampView({ ...v, k: v.k / 1.4 }))], ["⤢", reset]].map(([l, fn]) => (
-          <button key={l} onClick={fn} className="w-8 h-8 rounded-lg text-sm text-slate-300 border border-white/10 hover:bg-white/15 hover:text-white transition-all" style={{ background: "rgba(14,17,26,.85)", backdropFilter: "blur(12px)" }}>{l}</button>
+        {[[<Plus key="p" className="mx-auto h-4 w-4" aria-hidden="true" />, () => setView((v) => clampView({ ...v, k: v.k * 1.4 }))], [<Minus key="m" className="mx-auto h-4 w-4" aria-hidden="true" />, () => setView((v) => clampView({ ...v, k: v.k / 1.4 }))], [<Maximize key="f" className="mx-auto h-4 w-4" aria-hidden="true" />, reset]].map(([l, fn], i) => (
+          <button key={i} onClick={fn} className="w-8 h-8 rounded-full text-sm text-ink border border-line hover:bg-field-muted hover:text-ink transition-all" style={{ background: "rgba(14,17,26,.85)", backdropFilter: "blur(12px)" }}>{l}</button>
         ))}
       </div>
       {!compact && (
-        <div className="absolute bottom-3 left-3 text-[10px] text-slate-500 pointer-events-none flex gap-3">
+        <div className="absolute bottom-3 left-3 text-xs text-muted pointer-events-none flex gap-3">
           <span>{visibili.length} {visibili.length === 1 ? "viaggio" : "viaggi"}</span>
-          {wishPins.length > 0 && <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full border border-amber-300" />da visitare</span>}
+          {wishPins.length > 0 && <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full border border-warn/40" />da visitare</span>}
         </div>
       )}
     </div>
   );
 };
 
-export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quickCreate }) {
+export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
   const [tab, setTab] = useState("mappa");
   const [openTrip, setOpenTrip] = useState(null);
   const [editTrip, setEditTrip] = useState(null);
   const [country, setCountry] = useState(null);
   const [sel, setSel] = useState(null);          // viaggio selezionato nel pannello
   const [wishEdit, setWishEdit] = useState(null);
-  useEffect(() => {
-    if (quickCreate?.type !== "viaggio") return;
-    const timer = setTimeout(() => setEditTrip({}), 0);
-    return () => clearTimeout(timer);
-  }, [quickCreate]);
 
   const trips = useMemo(() => data.trips || [], [data.trips]);
   const expenses = useMemo(
@@ -620,11 +552,13 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quick
   const quest = useMemo(() => {
     const tAnno = trips.filter((t) => (t.partenza || "").startsWith(annoCorr));
     const spesa = expenses.filter((e) => e.data.startsWith(annoCorr)).reduce((s, e) => s + e.importo, 0);
-    return { viaggi: tAnno.length, paesi: new Set(tAnno.map((t) => t.paese)).size, spesa };
+    return { viaggi: tAnno.length, paesi: new Set(tAnno.filter((t) => tripStatus(t) !== "futuro").map((t) => t.paese)).size, spesa };
   }, [trips, expenses, annoCorr]);
 
   /* il pannello mostra: viaggio scelto → altrimenti il prossimo → altrimenti l'ultimo */
   const panelTrip = useMemo(() => (sel && trips.find((t) => t.id === sel)) || prossimo || sorted[0] || null, [sel, trips, prossimo, sorted]);
+
+  const vicini = useMemo(() => raggruppaViaggi(trips).find((g) => g.trips.some((t) => t.id === panelTrip?.id))?.trips || [], [trips, panelTrip]);
 
   const saveTrip = (t) => {
     update((d) => {
@@ -657,134 +591,77 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quick
   const oggi = todayISO();
   const isTripActive = trips.some((t) => t.partenza <= oggi && (!t.ritorno || t.ritorno >= oggi));
 
-  // Prepariamo lo stile e il testo in base ai 3 scenari
-  let travelBtnText = "Mod. Viaggio: OFF";
-  let travelBtnStyle = "text-slate-400 hover:text-white border-transparent"; 
-
-  if (isTravelMode) {
-    if (isTripActive) {
-      travelBtnText = "Mod. Viaggio: ON";
-      travelBtnStyle = "!text-teal-300 !bg-teal-400/10 hover:!bg-teal-400/20";
-    } else {
-      travelBtnText = "Mod. Viaggio: In attesa";
-      travelBtnStyle = "!text-amber-300 !bg-amber-400/10 hover:!bg-amber-400/20";
-    }
-  }
+  const travelState = !isTravelMode ? "spenta" : isTripActive ? "attiva" : "in attesa";
+  const travelStyle = !isTravelMode ? "" : isTripActive ? "!border-up !text-up" : "!border-warn !text-warn";
 
   return (
-    <div className="w-full max-w-[2400px] mx-auto">
-      <header className="mb-5 flex flex-col lg:flex-row lg:items-end justify-between gap-4" style={{ animation: "fadeUp .5s both" }}>
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Viaggi</p>
-          <h1 className="font-display text-2xl md:text-3xl text-white mt-1">Il tuo diario del mondo 🌍</h1>
-          <p className="text-sm text-slate-500 mt-1">Esplora i posti che hai visitato e tieni traccia delle tue avventure.</p>
-        </div>
-        
-        {/* Container Pulsanti: in colonna su mobile, in riga su PC */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          
-          {/* PRIMA RIGA (Mobile) / DESTRA (PC): Azioni rapide divise a metà (flex-1) */}
-          <div className="flex gap-2 order-1 sm:order-2 w-full sm:w-auto">
-            <BtnGhost 
-              onClick={toggleTravelMode} 
-              title={travelBtnText}
-              className={`flex-1 sm:flex-none flex items-center justify-center transition-colors duration-300 whitespace-nowrap sm:w-38.75 px-1! sm:px-3! py-1.5! text-xs! truncate ${travelBtnStyle}`}
-            >
-              <span className="truncate">✈️ {travelBtnText}</span>
-            </BtnGhost>
-            
-            <BtnPrimary 
-              onClick={() => setEditTrip({})} 
-              className="flex-1 sm:flex-none flex items-center justify-center px-1! sm:px-3! py-1.5! text-xs! truncate"
-            >
-              + Nuovo viaggio
-            </BtnPrimary>
-          </div>
-
-          {/* SECONDA RIGA (Mobile) / SINISTRA (PC): Tab navigazione */}
-          <div className="flex gap-1 bg-white/5 rounded-xl p-1 order-2 sm:order-1 w-full sm:w-auto">
-            {[{ v: "mappa", l: "Mappa" }, { v: "statistiche", l: "Statistiche" }, { v: "wishlist", l: "Wishlist" }].map((t) => (
-              <button 
-                key={t.v} 
-                onClick={() => setTab(t.v)} 
-                className={`flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs text-center transition-all ${tab === t.v ? "bg-white/15 text-white" : "text-slate-400 hover:text-white"}`}
-              >
-                {t.l}
-              </button>
-            ))}
-          </div>
-
-        </div>
-      </header>
+    <div className="mx-auto w-full max-w-[2400px]">
+      <PageHeader title="Viaggi" wide>
+        <Segmented label="Vista" value={tab} onChange={setTab} options={[{ value: "mappa", label: "Mappa" }, { value: "statistiche", label: "Statistiche" }, { value: "wishlist", label: "Desideri" }]} />
+        <BtnGhost onClick={toggleTravelMode} aria-pressed={isTravelMode} title={`Modalità viaggio ${travelState}`} className={travelStyle}>
+          <Luggage className="h-4 w-4" aria-hidden="true" />{isTravelMode ? `Modalità ${travelState}` : "Modalità viaggio"}
+        </BtnGhost>
+        <BtnPrimary onClick={() => setEditTrip({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo viaggio</BtnPrimary>
+      </PageHeader>
 
       {tab === "mappa" && (
         <>
           {/* mappa + pannello laterale */}
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_20rem] gap-4 mb-5" style={{ animation: "fadeUp .5s both", animationDelay: "40ms" }}>
-            <Globe3D trips={trips} wishlist={wishlist} selectedTripId={sel} onSelectTrip={(t) => setSel(t.id)} height={typeof window !== "undefined" && window.innerWidth < 640 ? 340 : 470} />
-            <TripPanel trip={panelTrip} spesa={panelTrip ? st.speseByTrip[panelTrip.id] || 0 : 0} expenses={expenses} categoriesById={catById}
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_20rem] gap-4 mb-5">
+            <Globe3D trips={trips} wishlist={wishlist} selectedTripId={panelTrip?.id} onSelectTrip={(t) => setSel(t.id)} height={typeof window !== "undefined" && window.innerWidth < 640 ? 340 : 470} />
+            <TripPanel trip={panelTrip} spesa={panelTrip ? st.speseByTrip[panelTrip.id] || 0 : 0} expenses={expenses} categoriesById={catById} vicini={vicini} onSfoglia={(t) => setSel(t.id)}
               onOpen={() => panelTrip && setOpenTrip(panelTrip)} onNew={() => setEditTrip({})} />
           </div>
 
           {country && (
-            <Card className="p-4 mb-4" hover={false}>
+            <Card className="p-4 mb-4">
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div>
-                  <p className="font-display text-white text-lg">{countryFlag(country)} {countryLabel(country)}</p>
-                  <p className="text-xs" style={{ color: CONTINENT_COLORS[countryRegion(country)] }}>{countryRegion(country)}</p>
+                  <p className="font-display text-ink text-lg">{countryFlag(country)} {countryLabel(country)}</p>
+                  <p className="flex items-center gap-1.5 text-xs text-muted"><span className="h-2 w-2 rounded-full" style={{ background: CONTINENT_COLORS[countryRegion(country)] }} />{countryRegion(country)}</p>
                 </div>
-                <button onClick={() => setCountry(null)} className="text-xs text-slate-500 hover:text-white transition-colors">Chiudi</button>
+                <button onClick={() => setCountry(null)} className="text-xs text-muted hover:text-ink transition-colors">Chiudi</button>
               </div>
               {countryInfo ? (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
-                  <div><p className="text-[11px] text-slate-500">Viaggi</p><p className="text-white tabular-nums">{countryInfo.n}</p></div>
-                  <div><p className="text-[11px] text-slate-500">Spesa totale</p><p className="text-white tabular-nums">{eur(countryInfo.spesa)}</p></div>
-                  <div><p className="text-[11px] text-slate-500">Ultima visita</p><p className="text-white">{fmtDate(countryInfo.ultima)}</p></div>
-                  <div><p className="text-[11px] text-slate-500">Città</p><p className="text-white truncate">{[...countryInfo.citta].join(", ") || "—"}</p></div>
+                  <div><p className="text-xs text-muted">Viaggi</p><p className="text-ink tabular-nums">{countryInfo.n}</p></div>
+                  <div><p className="text-xs text-muted">Spesa totale</p><p className="text-ink tabular-nums">{eur(countryInfo.spesa)}</p></div>
+                  <div><p className="text-xs text-muted">Ultima visita</p><p className="text-ink">{fmtDate(countryInfo.ultima)}</p></div>
+                  <div><p className="text-xs text-muted">Città</p><p className="text-ink truncate">{[...countryInfo.citta].join(", ") || "—"}</p></div>
                 </div>
               ) : (
                 <div className="flex items-center justify-between gap-3 mt-3 flex-wrap">
-                  <p className="text-sm text-slate-400">Non ci sei ancora stato.</p>
+                  <p className="text-sm text-muted">Non ci sei ancora stato.</p>
                   <div className="flex gap-2">
-                    <BtnGhost onClick={() => { setWishEdit({ paese: country }); setTab("wishlist"); }} className="py-1.5! text-xs!">+ Wishlist</BtnGhost>
-                    <BtnPrimary onClick={() => setEditTrip({ paese: country })} className="py-1.5! text-xs!">Pianifica viaggio</BtnPrimary>
+                    <BtnGhost onClick={() => { setWishEdit({ paese: country }); setTab("wishlist"); }}>Aggiungi ai desideri</BtnGhost>
+                    <BtnPrimary onClick={() => setEditTrip({ paese: country })}>Pianifica viaggio</BtnPrimary>
                   </div>
                 </div>
               )}
             </Card>
           )}
 
-          {/* statistiche con delta annuale */}
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mb-6">
-            {[
-              { l: "Spesa totale viaggi", v: eur(st.spesaTot), sub: `${eur(quest.spesa)} quest'anno`, icon: "💳", tone: "text-white" },
-              { l: "Paesi visitati", v: st.paesi, sub: quest.paesi ? `+${quest.paesi} quest'anno` : "—", icon: "🌍", tone: "text-sky-300" },
-              { l: "Viaggi totali", v: st.nViaggi, sub: quest.viaggi ? `+${quest.viaggi} quest'anno` : "—", icon: "🧳", tone: "text-violet-300" },
-              { l: "Distanza percorsa", v: `${st.km.toLocaleString("it-IT")} km`, sub: `${st.giorni} giorni fuori`, icon: "✈️", tone: "text-teal-300" },
-              { l: "Media a viaggio", v: eur(st.mediaViaggio), sub: `${eur(st.mediaGiorno)} al giorno`, icon: "📊", tone: "text-amber-300" },
-            ].map((s, i) => (
-              <Card key={s.l} className="p-4" delay={i * 45}>
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-xs text-slate-400 leading-tight">{s.l}</p>
-                  <span className="text-sm opacity-70">{s.icon}</span>
-                </div>
-                <p className={`font-display text-xl mt-1.5 tabular-nums ${s.tone}`}>{s.v}</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">{s.sub}</p>
-              </Card>
-            ))}
+          <div className="mb-6">
+            <StatGroup
+              className="grid-cols-2 lg:grid-cols-5"
+              items={[
+                { label: "Spesa totale viaggi", value: eur(st.spesaTot), hint: `${eur(quest.spesa)} quest’anno` },
+                { label: "Paesi visitati", value: st.paesi, hint: quest.paesi ? `+${quest.paesi} quest’anno` : null },
+                { label: "Viaggi totali", value: st.nViaggi, hint: quest.viaggi ? `+${quest.viaggi} quest’anno` : null },
+                { label: "Distanza percorsa", value: `${st.km.toLocaleString("it-IT")} km`, hint: `${st.giorni} giorni fuori` },
+                { label: "Media a viaggio", value: eur(st.mediaViaggio), hint: `${eur(st.mediaGiorno)} al giorno` },
+              ]}
+            />
           </div>
 
-          <h2 className="font-display text-white mb-3" style={{ animation: "fadeUp .4s both" }}>I tuoi viaggi</h2>
+          <h2 className="mb-3 font-display text-lg text-ink">I tuoi viaggi</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {sorted.map((t, i) => (
+            {sorted.map((t) => (
               <TripCard key={t.id} trip={t} spesa={st.speseByTrip[t.id] || 0} active={panelTrip?.id === t.id}
-                onOpen={() => setOpenTrip(t)} onHighlight={() => setSel(t.id)} delay={i * 50} />
+                onOpen={() => setOpenTrip(t)} onHighlight={() => setSel(t.id)} />
             ))}
-            <button onClick={() => setEditTrip({})} className="rounded-2xl border border-dashed border-white/15 hover:border-indigo-400/50 hover:bg-white/3 transition-all grid place-items-center min-h-52 group" style={{ animation: "fadeUp .5s both", animationDelay: `${sorted.length * 50}ms` }}>
-              <div className="text-center">
-                <span className="text-3xl text-slate-600 group-hover:text-indigo-300 transition-colors">+</span>
-                <p className="text-xs text-slate-500 mt-1 group-hover:text-slate-300 transition-colors">Nuovo viaggio</p>
-              </div>
+            <button onClick={() => setEditTrip({})} className="grid min-h-52 place-items-center rounded-2xl border border-dashed border-edge text-muted transition-colors hover:border-accent hover:text-ink">
+              <span className="flex flex-col items-center gap-1 text-sm"><Plus className="h-6 w-6" aria-hidden="true" />Nuovo viaggio</span>
             </button>
           </div>
         </>
@@ -799,8 +676,9 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, quick
   );
 };
 
-/* pannello laterale: dettaglio rapido del viaggio selezionato sulla mappa */
-function TripPanel({ trip, spesa, expenses, categoriesById, onOpen, onNew }) {
+/* pannello laterale: dettaglio rapido del viaggio selezionato sulla mappa, sempre della stessa altezza */
+function TripPanel({ trip, spesa, expenses, categoriesById, vicini, onSfoglia, onOpen, onNew }) {
+  const tocco = useRef(null);
   const byCat = useMemo(() => {
     if (!trip) return [];
     const m = {};
@@ -810,116 +688,111 @@ function TripPanel({ trip, spesa, expenses, categoriesById, onOpen, onNew }) {
       current.value += expense.importo;
       m[category.nome] = current;
     });
-    return Object.values(m).map((category) => ({ ...category, value: Math.round(category.value) })).sort((a, b) => b.value - a.value).slice(0, 5);
+    return Object.values(m).sort((a, b) => b.value - a.value);
   }, [trip, expenses, categoriesById]);
 
   if (!trip) return (
-    <Card className="p-5 flex flex-col items-center justify-center text-center" hover={false}>
-      <span className="text-3xl mb-2">🗺️</span>
-      <p className="text-sm text-white">Nessun viaggio ancora</p>
-      <p className="text-xs text-slate-500 mt-1 mb-4">Aggiungi il primo e comincia a riempire la mappa.</p>
-      <BtnPrimary onClick={onNew}>+ Nuovo viaggio</BtnPrimary>
+    <Card className="flex h-[32rem] flex-col items-center justify-center p-5 text-center">
+      <p className="text-[15px] text-ink">Nessun viaggio ancora</p>
+      <p className="text-xs text-muted mt-1 mb-4">Aggiungi il primo e comincia a riempire la mappa.</p>
+      <BtnPrimary onClick={onNew}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo viaggio</BtnPrimary>
     </Card>
   );
 
   const gg = dayCount(trip.partenza, trip.ritorno);
   const status = tripStatus(trip);
+  const mancano = status === "futuro" ? daysTo(trip.partenza) : 0;
   const pct = trip.budget > 0 ? (spesa / trip.budget) * 100 : 0;
   const tot = byCat.reduce((s, c) => s + c.value, 0) || 1;
+  const nascoste = byCat.slice(3);
+  /* più viaggi sullo stesso segnaposto: frecce, oppure si scorre col dito */
+  const posto = vicini.findIndex((t) => t.id === trip.id);
+  const sfoglia = (passo) => vicini.length > 1 && onSfoglia(vicini[(posto + passo + vicini.length) % vicini.length]);
+  const fineTocco = (e) => {
+    if (!tocco.current) return;
+    const dx = e.changedTouches[0].clientX - tocco.current.x, dy = e.changedTouches[0].clientY - tocco.current.y;
+    tocco.current = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) sfoglia(dx < 0 ? 1 : -1);
+  };
 
   return (
-    <Card className="overflow-hidden flex flex-col" hover={false} key={trip.id}>
-      <div className="h-32 relative shrink-0" style={{ background: `linear-gradient(135deg, ${trip.colore}55, #0F1420)` }}>
-        {trip.cover && <img src={trip.cover} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover opacity-80" onError={(e) => (e.currentTarget.style.display = "none")} />}
-        <div className="absolute inset-0" style={{ background: "linear-gradient(180deg,transparent 40%,rgba(12,15,23,.95))" }} />
-        <span className="absolute top-2.5 left-3 text-xl drop-shadow">{trip.icona}</span>
+    <Card className="flex h-[32rem] flex-col overflow-hidden">
+      <div className="contents" onTouchStart={(e) => { tocco.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }} onTouchEnd={fineTocco}>
+      <div className="theme-dark-surface relative h-32 shrink-0" style={{ background: `linear-gradient(135deg, ${trip.colore}55, transparent), #1e1e21` }}>
+        {trip.cover && <img key={trip.cover} src={trip.cover} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-80" onError={(e) => (e.currentTarget.style.display = "none")} />}
         {status !== "passato" && (
-          <span className={`absolute top-3 right-3 text-[10px] px-2 py-0.5 rounded-full border ${status === "corso" ? "text-emerald-300 border-emerald-400/30 bg-emerald-400/15" : "text-teal-300 border-teal-400/30 bg-teal-400/15"}`}>
-            {status === "corso" ? "in corso" : "in programma"}
-          </span>
+          <span className="absolute right-3 top-3 rounded-full bg-black/70 px-2 py-0.5 text-xs text-ink">{status === "corso" ? "In corso" : "In programma"}</span>
+        )}
+        {vicini.length > 1 && (
+          <div className="absolute bottom-2 right-2 flex items-center rounded-full bg-black/70 text-ink">
+            <button type="button" onClick={() => sfoglia(-1)} aria-label="Viaggio precedente" className="grid h-11 w-11 place-items-center rounded-full"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button>
+            <span className="text-xs tabular-nums" aria-live="polite">{posto + 1} di {vicini.length}</span>
+            <button type="button" onClick={() => sfoglia(1)} aria-label="Viaggio successivo" className="grid h-11 w-11 place-items-center rounded-full"><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
+          </div>
         )}
       </div>
-      <div className="p-4 flex-1">
-        <p className="text-white font-display flex items-center gap-1.5"><span style={{ color: CONTINENT_COLORS[countryRegion(trip.paese)] }}>◈</span>{trip.citta || trip.nome}</p>
-        <p className="text-[11px] text-slate-500">{countryFlag(trip.paese)} {countryLabel(trip.paese)} · {fmtDate(trip.partenza)} → {fmtDate(trip.ritorno)}</p>
-        {status === "futuro" && <p className="text-xs text-teal-300 mt-1">tra {daysTo(trip.partenza)} giorni</p>}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4">
+        <h2 className="flex items-center gap-2 font-display text-lg text-ink"><span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: CONTINENT_COLORS[countryRegion(trip.paese)] }} /><span className="truncate">{trip.citta || trip.nome}</span></h2>
+        <p className="truncate text-sm text-muted">{countryFlag(trip.paese)} {countryLabel(trip.paese)}</p>
+        <p className="truncate text-sm text-muted">Dal {fmtDate(trip.partenza)} al {fmtDate(trip.ritorno)}</p>
+        <p className={`text-sm ${status === "futuro" ? "text-up" : "text-muted"}`}>{status === "futuro" ? `Tra ${mancano} ${mancano === 1 ? "giorno" : "giorni"}` : status === "corso" ? "In corso" : "Concluso"}</p>
 
-        <div className="grid grid-cols-2 gap-2 mt-3">
-          <div className="rounded-xl bg-white/4 border border-white/6 p-2.5">
-            <p className="text-[10px] text-slate-500">Spesa totale</p>
-            <CountEur value={spesa} cls={`font-display text-base tabular-nums ${pct > 100 ? "text-rose-300" : "text-white"}`} />
-          </div>
-          <div className="rounded-xl bg-white/4 border border-white/6 p-2.5">
-            <p className="text-[10px] text-slate-500">Giorni</p>
-            <p className="font-display text-base text-white tabular-nums">{gg}</p>
-          </div>
+        <div className="mt-3 flex items-baseline justify-between gap-3">
+          <CountEur value={spesa} cls={`font-display text-2xl tabular-nums ${pct > 100 ? "text-down" : "text-ink"}`} />
+          <span className="text-sm text-muted">{gg} {gg === 1 ? "giorno" : "giorni"}</span>
+        </div>
+        <div className="mt-2">
+          <Meter className="h-1.5" label={trip.budget > 0 ? `${Math.round(pct)}% del budget` : "Nessun budget impostato"} max={trip.budget || 1} segments={trip.budget > 0 ? [{ key: "speso", value: spesa, color: pct > 100 ? "var(--down)" : pct > 80 ? "var(--warn)" : trip.colore }] : []} />
+          <p className="mt-1 text-xs text-muted">{trip.budget > 0 ? `${Math.round(pct)}% del budget di ${eur(trip.budget)}` : "Nessun budget impostato"}</p>
         </div>
 
-        {trip.budget > 0 && (
-          <div className="mt-2.5">
-            <div className="h-1.5 rounded-full bg-white/5 overflow-hidden">
-              <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${Math.min(100, pct)}%`, background: pct > 100 ? "#FB7185" : pct > 80 ? "#FBBF24" : trip.colore }} />
-            </div>
-            <p className="text-[10px] text-slate-500 mt-1">{Math.round(pct)}% del budget di {eur(trip.budget)}</p>
+        <div className="mt-3">
+          <p className="text-xs text-muted mb-1.5">Categorie di spesa</p>
+          {!byCat.length && <p className="text-xs text-muted">Nessuna spesa registrata.</p>}
+          <div className="space-y-1">
+            {byCat.slice(0, 3).map((c) => (
+              <div key={c.nome} className="flex items-center gap-2 text-xs">
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: c.colore }} />
+                <span className="text-ink truncate flex-1">{c.nome}</span>
+                <span className="text-muted tabular-nums">{eur(c.value)}</span>
+                <span className="text-muted w-9 text-right">{Math.round((c.value / tot) * 100)}%</span>
+              </div>
+            ))}
           </div>
-        )}
-
-        {byCat.length > 0 && (
-          <div className="mt-3">
-            <p className="text-[11px] uppercase tracking-wider text-slate-500 mb-1.5">Categorie di spesa</p>
-            <div className="space-y-1">
-              {byCat.map((c) => (
-                <div key={c.id} className="flex items-center gap-2 text-[11px]">
-                  <span className="w-2 h-2 rounded-full shrink-0" style={{ background: c.colore }} />
-                  <span className="text-slate-300 truncate flex-1">{c.nome}</span>
-                  <span className="text-slate-400 tabular-nums">{eur(c.value)}</span>
-                  <span className="text-slate-600 w-9 text-right">{Math.round((c.value / tot) * 100)}%</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {trip.descrizione && <p className="text-[11px] text-slate-400 mt-3 line-clamp-3 leading-relaxed">{trip.descrizione}</p>}
-
-        <button onClick={onOpen} className="w-full mt-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-slate-200 hover:bg-white/10 hover:border-white/20 transition-all flex items-center justify-center gap-1.5">
-          Vedi dettagli viaggio <span className="text-slate-500">›</span>
-        </button>
+          {nascoste.length > 0 && <p className="mt-1.5 text-xs text-accent-ink">+ {nascoste.length === 1 ? "1 altra categoria" : `${nascoste.length} altre categorie`} ({eur(nascoste.reduce((s, c) => s + c.value, 0))}) nei dettagli</p>}
+        </div>
+      </div>
+      <div className="shrink-0 p-4 pt-3">
+        <BtnGhost onClick={onOpen} className="w-full">Vedi i dettagli</BtnGhost>
+      </div>
       </div>
     </Card>
   );
 };
 
-const TripCard = memo(function TripCard({ trip, spesa, onOpen, onHighlight, active, delay }) {
+const TripCard = memo(function TripCard({ trip, spesa, onOpen, onHighlight, active }) {
   const status = tripStatus(trip);
   const gg = dayCount(trip.partenza, trip.ritorno);
   const over = trip.budget > 0 && spesa > trip.budget;
-  const badge = { passato: { l: "Completato", c: "text-slate-300 border-white/15 bg-white/10" }, corso: { l: "In corso", c: "text-emerald-300 border-emerald-400/30 bg-emerald-400/15" }, futuro: { l: "In programma", c: "text-teal-300 border-teal-400/30 bg-teal-400/15" } }[status];
+  const badge = { passato: "Completato", corso: "In corso", futuro: "In programma" }[status];
   const accent = CONTINENT_COLORS[countryRegion(trip.paese)] || trip.colore;
   return (
-    <div className={`glass rounded-2xl overflow-hidden card-hover cursor-pointer group ${active ? "ring-1 ring-indigo-400/50" : ""}`} style={{ animation: "fadeUp .55s cubic-bezier(.22,1,.36,1) both", animationDelay: `${delay}ms` }}
-      onMouseEnter={onHighlight} onClick={onOpen}>
-      <div className="h-32 relative overflow-hidden" style={{ background: `linear-gradient(135deg, ${trip.colore}55, #0F1420)` }}>
-        {trip.cover && <img src={trip.cover} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover opacity-75 group-hover:opacity-95 group-hover:scale-105 transition-all duration-500" onError={(e) => (e.currentTarget.style.display = "none")} />}
-        <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(10,12,18,.25) 0%, transparent 45%, rgba(12,15,23,.9))" }} />
-        <span className="absolute top-2.5 left-3 text-xl drop-shadow-lg">{trip.icona}</span>
-        <span className={`absolute top-3 right-3 text-[10px] px-2 py-0.5 rounded-full border ${badge.c}`}>{badge.l}</span>
+    <div className={`cursor-pointer overflow-hidden rounded-2xl border bg-card transition-colors hover:border-edge ${active ? "border-accent" : "border-line"}`} onMouseEnter={onHighlight} onClick={onOpen}>
+      <div className="theme-dark-surface relative h-32 overflow-hidden" style={{ background: `linear-gradient(135deg, ${trip.colore}55, transparent), #1e1e21` }}>
+        {trip.cover && <img src={trip.cover} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-80" onError={(e) => (e.currentTarget.style.display = "none")} />}
+        <span className="absolute right-3 top-3 rounded-full bg-black/70 px-2 py-0.5 text-xs text-ink">{badge}</span>
       </div>
       <div className="p-3.5">
         <div className="flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: accent }} />
-          <p className="text-white text-sm truncate">{trip.citta ? `${trip.citta}, ${countryLabel(trip.paese)}` : trip.nome}</p>
+          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: accent }} />
+          <h3 className="truncate text-[15px] font-semibold text-ink">{trip.citta ? `${trip.citta}, ${countryLabel(trip.paese)}` : trip.nome}</h3>
         </div>
-        <p className="text-[11px] text-slate-500 mt-0.5 truncate">{fmtDate(trip.partenza)} · {gg} {gg === 1 ? "giorno" : "giorni"}{trip.persone > 1 ? ` · ${trip.persone} persone` : ""}</p>
-        <div className="flex items-end justify-between gap-2 mt-2">
+        <p className="mt-0.5 truncate text-xs text-muted">{fmtDate(trip.partenza)}, {gg} {gg === 1 ? "giorno" : "giorni"}{trip.persone > 1 ? `, ${trip.persone} persone` : ""}</p>
+        <div className="mt-2 flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
-            {trip.budget > 0 && (
-              <div className="h-1 rounded-full bg-white/5 overflow-hidden">
-                <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.min(100, (spesa / trip.budget) * 100)}%`, background: over ? "#FB7185" : accent }} />
-              </div>
-            )}
+            {trip.budget > 0 && <Meter className="h-1.5" label={`${Math.round((spesa / trip.budget) * 100)}% del budget`} max={trip.budget} segments={[{ key: "speso", value: spesa, color: over ? "var(--down)" : accent }]} />}
           </div>
-          <span className={`text-sm tabular-nums font-medium shrink-0 ${over ? "text-rose-300" : "text-white"}`}>{eur(spesa)}</span>
+          <span className={`shrink-0 text-[15px] font-semibold tabular-nums ${over ? "text-down" : "text-ink"}`}>{eur(spesa)}</span>
         </div>
       </div>
     </div>
@@ -987,7 +860,7 @@ function MiniMap({ lat, lon, paese, colore = "#8B9DF9", height = 170 }) {
   const pinScale = Math.max(0.35, vb.h / 105); // marker di dimensione costante a schermo
 
   return (
-    <div className="relative rounded-xl overflow-hidden border border-white/10" style={{ height, background: "#0B111C" }}>
+    <div className="theme-dark-surface relative rounded-[10px] overflow-hidden border border-line" style={{ height, background: "#0B111C" }}>
       <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} className="w-full h-full" preserveAspectRatio="xMidYMid slice">
         <defs>
           <linearGradient id="mmSea" x1="0" y1="0" x2="0" y2="1">
@@ -1011,8 +884,8 @@ function MiniMap({ lat, lon, paese, colore = "#8B9DF9", height = 170 }) {
           </g>
         )}
       </svg>
-      <div className="absolute bottom-2 left-2.5 flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] pointer-events-none" style={{ background: "rgba(10,14,22,.85)", backdropFilter: "blur(10px)" }}>
-        <span>{countryFlag(paese)}</span><span className="text-slate-200">{countryLabel(paese)}</span>
+      <div className="absolute bottom-2 left-2.5 flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs pointer-events-none" style={{ background: "rgba(10,14,22,.85)", backdropFilter: "blur(10px)" }}>
+        <span>{countryFlag(paese)}</span><span className="text-ink">{countryLabel(paese)}</span>
       </div>
     </div>
   );
@@ -1093,20 +966,19 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
 
   return createPortal(
   <div className="fixed inset-0 z-80 overflow-y-auto" style={{ animation: "fadeIn .2s both" }}>
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+    <div className="fixed inset-0 bg-black/70 " onClick={onClose} />
     <div
-      className="theme-surface relative max-w-3xl mx-auto sm:my-8 rounded-none sm:rounded-3xl overflow-hidden border-0 sm:border border-white/10 min-h-full sm:min-h-0"
+      className="relative mx-auto min-h-full max-w-3xl overflow-hidden rounded-none border-0 border-line bg-card sm:my-8 sm:min-h-0 sm:rounded-3xl sm:border"
       style={{
-        background: "rgba(12,15,23,.98)",
         animation: "popIn .32s cubic-bezier(.22,1,.36,1) both",
         paddingBottom: "env(safe-area-inset-bottom)",
       }}
     >
       {/* hero - aggiunta safe area top dinamica per il mobile */}
       <div
-        className="trip-hero h-48 sm:h-52 md:h-56 relative"
+        className="theme-dark-surface relative h-48 sm:h-52 md:h-56"
         style={{
-          background: `linear-gradient(135deg, ${trip.colore}55, #0F1420)`,
+          background: `linear-gradient(135deg, ${trip.colore}55, transparent), #1e1e21`,
           paddingTop: "env(safe-area-inset-top, 0px)",
         }}
       >
@@ -1122,130 +994,83 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
           className="absolute inset-0"
           style={{
             background:
-              "linear-gradient(180deg, rgba(10,12,18,.6) 0%, transparent 40%, rgba(12,15,23,.97))",
+              "linear-gradient(180deg, rgba(0,0,0,.45) 0%, transparent 40%, rgba(30,30,33,.96))",
           }}
         />
 
         {/* Pulsante di chiusura posizionato sotto la safe area */}
         <button
           onClick={onClose}
-          className="absolute right-3.5 w-9 h-9 rounded-full grid place-items-center text-white/90 border border-white/15 hover:bg-white/15 transition-all z-10"
-          style={{
-            top: "calc(env(safe-area-inset-top, 0px) + 0.75rem)",
-            background: "rgba(0,0,0,.45)",
-            backdropFilter: "blur(8px)",
-          }}
+          aria-label="Chiudi"
+          className="absolute right-3.5 z-10 grid h-11 w-11 place-items-center rounded-full bg-black/70 text-ink"
+          style={{ top: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}
         >
-          ✕
+          <X className="h-5 w-5" aria-hidden="true" />
         </button>
 
         {/* Titolo e flag distanziati dalla topbar */}
         <div className="absolute bottom-4 left-5 right-5 z-10">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-2xl">{trip.icona}</span>
             {status === "corso" && <Chip tone="up">In corso</Chip>}
             {status === "futuro" && (
               <Chip tone="up">Tra {daysTo(trip.partenza)} giorni</Chip>
             )}
           </div>
-          <h2 className="font-display text-xl sm:text-2xl md:text-3xl text-white truncate">
+          <h2 className="font-display text-xl sm:text-2xl md:text-3xl text-ink truncate">
             {trip.nome}
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
-            {countryFlag(trip.paese)} {trip.citta ? trip.citta + " · " : ""}
-            {countryLabel(trip.paese)} · {fmtDate(trip.partenza)} →{" "}
+          <p className="text-xs sm:text-sm text-ink mt-0.5">
+            {countryFlag(trip.paese)} {trip.citta ? trip.citta + ", " : ""}
+            {countryLabel(trip.paese)}, dal {fmtDate(trip.partenza)} al{" "}
             {fmtDate(trip.ritorno)}
           </p>
         </div>
       </div>
 
       <div className="p-4 sm:p-5">
-        {/* budget */}
-        <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2 sm:gap-3 mb-4">
-          <Card className="fit-box p-3 sm:p-3.5" hover={false}>
-            <p className="text-[11px] text-slate-500">Speso</p>
-            <CountEur
-              value={totale}
-              cls={`fit-amount font-display tabular-nums ${
-                pct > 100 ? "text-rose-300" : "text-white"
-              }`}
-            />
-          </Card>
-          <Card className="fit-box p-3 sm:p-3.5" hover={false}>
-            <p className="text-[11px] text-slate-500">Budget</p>
-            <p className="fit-amount font-display text-slate-300 tabular-nums">
-              {trip.budget > 0 ? eur(trip.budget) : "—"}
-            </p>
-          </Card>
-          <Card className="fit-box p-3 sm:p-3.5" hover={false}>
-            <p className="text-[11px] text-slate-500">{gg} giorni · media</p>
-            <p className="fit-amount font-display text-indigo-300 tabular-nums">
-              {eur(gg ? totale / gg : 0)}
-            </p>
-          </Card>
+        <div className="mb-4">
+          <StatGroup
+            className="grid-cols-1 min-[360px]:grid-cols-3"
+            items={[
+              { label: "Speso", value: <CountEur value={totale} />, tone: pct > 100 ? "text-down" : "text-ink" },
+              { label: "Budget", value: trip.budget > 0 ? eur(trip.budget) : "—" },
+              { label: "Al giorno", value: eur(gg ? totale / gg : 0), hint: `${gg} ${gg === 1 ? "giorno" : "giorni"}` },
+            ]}
+          />
         </div>
         {trip.budget > 0 && (
           <div className="mb-4">
-            <div className="h-2 rounded-full bg-white/5 overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-1000 ease-out"
-                style={{
-                  width: `${Math.min(100, pct)}%`,
-                  background:
-                    pct > 100
-                      ? "linear-gradient(90deg,#FB7185,#F43F5E)"
-                      : pct > 80
-                      ? "linear-gradient(90deg,#FBBF24,#F59E0B)"
-                      : `linear-gradient(90deg,${trip.colore},#A5B4FC)`,
-                }}
-              />
-            </div>
-            <p
-              className={`text-[11px] mt-1 ${
-                pct > 100 ? "text-rose-300" : "text-slate-500"
-              }`}
-            >
-              {pct > 100
-                ? `Budget superato di ${eur(totale - trip.budget)}`
-                : `${Math.round(pct)}% usato · restano ${eur(
-                    trip.budget - totale
-                  )}`}
+            <Meter label={`${Math.round(pct)}% del budget`} max={trip.budget} segments={[{ key: "speso", value: totale, color: pct > 100 ? "var(--down)" : pct > 80 ? "var(--warn)" : trip.colore }]} />
+            <p className={`mt-1 text-sm ${pct > 100 ? "text-down" : "text-muted"}`}>
+              {pct > 100 ? `Budget superato di ${eur(totale - trip.budget)}` : `${Math.round(pct)}% usato, restano ${eur(trip.budget - totale)}`}
             </p>
           </div>
         )}
 
-        {/* tab */}
-        <div className="flex gap-1 bg-white/5 rounded-xl p-1 mb-4 overflow-x-auto">
-          {[
-            { v: "panoramica", l: "Panoramica" },
-            { v: "spese", l: `Spese (${expenses.length})` },
-            { v: "timeline", l: "Timeline" },
-            { v: "album", l: `Album (${(trip.foto || []).length})` },
-          ].map((t) => (
-            <button
-              key={t.v}
-              onClick={() => setTab(t.v)}
-              className={`px-3 py-1.5 rounded-lg text-xs whitespace-nowrap transition-all ${
-                tab === t.v
-                  ? "bg-white/15 text-white"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              {t.l}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          block
+          label="Sezioni del viaggio"
+          className="mb-4 overflow-x-auto"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "panoramica", label: "Panoramica" },
+            { value: "spese", label: `Spese (${expenses.length})` },
+            { value: "timeline", label: "Giorni" },
+            { value: "album", label: `Album (${(trip.foto || []).length})` },
+          ]}
+        />
 
         {tab === "panoramica" && (
-          <div className="space-y-4" style={{ animation: "fadeUp .3s both" }}>
+          <div className="space-y-4">
             {trip.descrizione && (
-              <p className="text-sm text-slate-300 leading-relaxed">
+              <p className="text-sm text-ink leading-relaxed">
                 {trip.descrizione}
               </p>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Card className="p-4" hover={false}>
-                <p className="text-xs text-slate-400 mb-2">Spese per categoria</p>
+              <Card className="p-4">
+                <h3 className="mb-2 text-sm font-semibold text-muted">Spese per categoria</h3>
                 {byCat.length ? (
                   <div className="flex items-center gap-3">
                     <div className="w-20 h-20 sm:w-24 sm:h-24 shrink-0">
@@ -1273,10 +1098,10 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
                           key={c.name}
                           className="flex justify-between gap-2"
                         >
-                          <span className="text-slate-300 truncate">
-                            {c.icona} {c.name}
+                          <span className="text-ink truncate">
+                            <span aria-hidden="true" className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: c.fill }} />{c.name}
                           </span>
-                          <span className="text-slate-400 tabular-nums">
+                          <span className="text-muted tabular-nums">
                             {eur(c.value)}
                           </span>
                         </div>
@@ -1287,8 +1112,8 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
                   <EmptyState text="Nessuna spesa registrata." />
                 )}
               </Card>
-              <Card className="p-4" hover={false}>
-                <p className="text-xs text-slate-400 mb-2">Dove</p>
+              <Card className="p-4">
+                <h3 className="mb-2 text-sm font-semibold text-muted">Dove</h3>
                 <MiniMap
                   lat={trip.lat}
                   lon={trip.lon}
@@ -1298,12 +1123,12 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
                 />
                 <div className="grid grid-cols-2 gap-2 mt-3 text-xs">
                   <div>
-                    <p className="text-slate-500">Persone</p>
-                    <p className="text-white">{trip.persone || 1}</p>
+                    <p className="text-muted">Persone</p>
+                    <p className="text-ink">{trip.persone || 1}</p>
                   </div>
                   <div>
-                    <p className="text-slate-500">Distanza (a/r)</p>
-                    <p className="text-white">
+                    <p className="text-muted">Distanza (a/r)</p>
+                    <p className="text-ink">
                       {trip.lat || trip.lon
                         ? `${(
                             haversine(HOME_BASE, [trip.lat, trip.lon]) * 2
@@ -1315,9 +1140,9 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
               </Card>
             </div>
             {trip.note && (
-              <Card className="p-4" hover={false}>
-                <p className="text-xs text-slate-400 mb-1">Note</p>
-                <p className="text-sm text-slate-300 whitespace-pre-wrap">
+              <Card className="p-4">
+                <h3 className="mb-1 text-sm font-semibold text-muted">Note</h3>
+                <p className="text-sm text-ink whitespace-pre-wrap">
                   {trip.note}
                 </p>
               </Card>
@@ -1326,64 +1151,29 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
         )}
 
         {tab === "spese" && (
-          <div style={{ animation: "fadeUp .3s both" }}>
+          <div>
             <div className="flex justify-between items-center mb-3">
-              <p className="text-xs text-slate-500">
-                {expenses.length} spese · {eur(totale)}
+              <p className="text-xs text-muted">
+                {expenses.length} spese, {eur(totale)}
               </p>
-              <BtnPrimary
-                onClick={() => setExpModal({})}
-                className="py-1.5! text-xs!"
-              >
-                + Spesa
+              <BtnPrimary onClick={() => setExpModal({})}>
+                <Plus className="h-4 w-4" aria-hidden="true" />Spesa
               </BtnPrimary>
             </div>
-            <div className="divide-y divide-white/5">
-              {expenses.map((e, i) => {
+            <div className="divide-y divide-line">
+              {expenses.map((e) => {
                 const c = travelExpenseCategory(e, catById);
                 return (
-                  <div
-                    key={e.id}
-                    className="group flex items-center gap-3 py-2.5"
-                    style={{
-                      animation: "fadeUp .35s both",
-                      animationDelay: `${Math.min(i, 10) * 30}ms`,
-                    }}
-                  >
-                    <span
-                      className="w-9 h-9 rounded-xl grid place-items-center text-base shrink-0"
-                      style={{
-                        background: c.colore + "1f",
-                        border: `1px solid ${c.colore}33`,
-                      }}
-                    >
-                      {c.icona}
-                    </span>
+                  <div key={e.id} className="flex items-center gap-3 py-2.5">
+                    <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c.colore }} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm text-white truncate">
-                        {e.note || c.nome}
-                      </p>
-                      <p className="text-xs text-slate-500 truncate">
-                        {c.nome} · {fmtDate(e.data)}
-                        {e.metodo ? ` · ${e.metodo}` : ""}
-                      </p>
+                      <p className="truncate text-[15px] text-ink">{e.note || c.nome}</p>
+                      <p className="truncate text-xs text-muted">{[c.nome, fmtDate(e.data), e.metodo].filter(Boolean).join(", ")}</p>
                     </div>
-                    <span className="text-sm text-slate-200 tabular-nums">
-                      {eur(e.importo)}
-                    </span>
-                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button
-                        onClick={() => setExpModal(e)}
-                        className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 text-xs transition-all"
-                      >
-                        ✎
-                      </button>
-                      <button
-                        onClick={() => delExp(e.id)}
-                        className="w-7 h-7 rounded-lg bg-white/5 hover:bg-rose-500/20 text-xs hover:text-rose-300 transition-all"
-                      >
-                        🗑
-                      </button>
+                    <span className="text-[15px] tabular-nums text-ink">{eur(e.importo)}</span>
+                    <div className="flex">
+                      <button onClick={() => setExpModal(e)} aria-label="Modifica spesa" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-field-muted hover:text-ink"><Pencil className="h-4 w-4" aria-hidden="true" /></button>
+                      <button onClick={() => delExp(e.id)} aria-label="Elimina spesa" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
                     </div>
                   </div>
                 );
@@ -1396,36 +1186,25 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
         )}
 
         {tab === "timeline" && (
-          <div className="space-y-3" style={{ animation: "fadeUp .3s both" }}>
+          <div className="space-y-3">
             {timeline.map((d, i) => (
-              <div
-                key={d.iso}
-                className="flex gap-3"
-                style={{
-                  animation: "fadeUp .35s both",
-                  animationDelay: `${Math.min(i, 12) * 40}ms`,
-                }}
-              >
+              <div key={d.iso} className="flex gap-3">
                 <div className="flex flex-col items-center shrink-0">
                   <span
-                    className="w-8 h-8 rounded-full grid place-items-center text-[11px] font-semibold"
-                    style={{
-                      background: trip.colore + "22",
-                      border: `1px solid ${trip.colore}55`,
-                      color: trip.colore,
-                    }}
+                    className="w-8 h-8 rounded-full grid place-items-center text-xs font-semibold"
+                    style={{ background: trip.colore + "40", color: "var(--ink)" }}
                   >
                     {d.n}
                   </span>
                   {i < timeline.length - 1 && (
-                    <span className="w-px flex-1 bg-white/10 my-1" />
+                    <span className="w-px flex-1 bg-field-muted my-1" />
                   )}
                 </div>
                 <div className="flex-1 pb-2 min-w-0">
                   <div className="flex justify-between items-baseline gap-2">
-                    <p className="text-sm text-white capitalize">{d.label}</p>
+                    <p className="text-sm text-ink capitalize">{d.label}</p>
                     {d.tot > 0 && (
-                      <span className="text-xs text-slate-400 tabular-nums">
+                      <span className="text-xs text-muted tabular-nums">
                         {eur(d.tot)}
                       </span>
                     )}
@@ -1437,20 +1216,16 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
                         return (
                           <span
                             key={e.id}
-                            className="text-[11px] px-2 py-1 rounded-lg border"
-                            style={{
-                              background: c.colore + "14",
-                              borderColor: c.colore + "33",
-                              color: "#e2e8f0",
-                            }}
+                            className="rounded-full px-2.5 py-1 text-xs text-ink"
+                            style={{ background: c.colore + "33" }}
                           >
-                            {c.icona} {e.note || c.nome} · {eur(e.importo)}
+                            {e.note || c.nome}, {eur(e.importo)}
                           </span>
                         );
                       })}
                     </div>
                   ) : (
-                    <p className="text-[11px] text-slate-600 mt-0.5">
+                    <p className="text-xs text-muted mt-0.5">
                       Nessuna spesa registrata
                     </p>
                   )}
@@ -1458,26 +1233,26 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
               </div>
             ))}
             {!timeline.length && (
-              <EmptyState text="Imposta le date del viaggio per vedere la timeline." />
+              <EmptyState text="Imposta le date del viaggio per vedere i giorni del viaggio." />
             )}
           </div>
         )}
 
         {tab === "album" && (
-          <div style={{ animation: "fadeUp .3s both" }}>
+          <div>
             {(trip.foto || []).length ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {trip.foto.map((f, i) => (
                   <button
                     key={i}
                     onClick={() => setLightbox(i)}
-                    className="aspect-square rounded-xl overflow-hidden border border-white/10 group"
+                    className="aspect-square rounded-[10px] overflow-hidden border border-line group"
                   >
                     <img
                       src={f}
                       alt=""
                       loading="lazy"
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                      className="h-full w-full object-cover"
                       onError={(e) =>
                         (e.currentTarget.parentElement.style.display = "none")
                       }
@@ -1491,11 +1266,11 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
           </div>
         )}
 
-        <div className="modal-actions flex flex-wrap items-center gap-2 mt-5 pt-4 border-t border-white/6">
+        <div className="modal-actions flex flex-wrap items-center gap-2 mt-5 pt-4 border-t border-line">
           <BtnGhost onClick={onEdit}>Modifica</BtnGhost>
           <button
             onClick={onDelete}
-            className="text-xs text-rose-300/70 hover:text-rose-300 px-2 transition-colors"
+            className="min-h-11 px-2 text-sm text-down hover:underline"
           >
             Elimina
           </button>
@@ -1506,7 +1281,7 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
               setExpModal({});
             }}
           >
-            + Spesa
+            <Plus className="h-4 w-4" aria-hidden="true" />Spesa
           </BtnPrimary>
         </div>
       </div>
@@ -1530,8 +1305,7 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
         <img
           src={trip.foto[lightbox]}
           alt=""
-          className="max-w-[92vw] max-h-[86vh] object-contain rounded-xl"
-          style={{ animation: "popIn .3s cubic-bezier(.22,1,.36,1) both" }}
+          className="max-w-[92vw] max-h-[86vh] object-contain rounded-[10px]"
         />
         <button
           onClick={(e) => {
@@ -1540,20 +1314,22 @@ function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClos
               (l) => (l - 1 + trip.foto.length) % trip.foto.length
             );
           }}
-          className="absolute left-4 w-11 h-11 rounded-full bg-white/10 text-white text-xl hover:bg-white/20 transition-all"
+          aria-label="Foto precedente"
+          className="absolute left-4 grid h-11 w-11 place-items-center rounded-full bg-field-muted text-ink"
         >
-          ‹
+          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
         </button>
         <button
           onClick={(e) => {
             e.stopPropagation();
             setLightbox((l) => (l + 1) % trip.foto.length);
           }}
-          className="absolute right-4 w-11 h-11 rounded-full bg-white/10 text-white text-xl hover:bg-white/20 transition-all"
+          aria-label="Foto successiva"
+          className="absolute right-4 grid h-11 w-11 place-items-center rounded-full bg-field-muted text-ink"
         >
-          ›
+          <ChevronRight className="h-5 w-5" aria-hidden="true" />
         </button>
-        <span className="absolute bottom-6 text-xs text-slate-400">
+        <span className="absolute bottom-6 text-xs text-muted">
           {lightbox + 1} / {trip.foto.length}
         </span>
       </div>
@@ -1637,7 +1413,7 @@ function TripExpenseForm({ open, exp, trip, accounts, categories, onClose, onSav
           <div className="min-w-0">
             <Label>Conto</Label>
             <Select required value={f.conto} onChange={(e) => set("conto", e.target.value)}>
-              {accounts.map((a) => <option key={a.id} value={a.id}>{a.icona} {a.nome}</option>)}
+              {accounts.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
             </Select>
           </div>
           <div className="min-w-0">
@@ -1650,12 +1426,12 @@ function TripExpenseForm({ open, exp, trip, accounts, categories, onClose, onSav
 
         {/* SOTTOCATEGORIA */}
         <div>
-          <Label>Sottocategoria · Viaggi</Label>
+          <Label>Sottocategoria di Viaggi</Label>
           <Select value={f.sottocategoria} onChange={(e) => set("sottocategoria", e.target.value)}>
             <option value="">Nessuna sottocategoria</option>
             {subcategories.map((subcategory) => <option key={subcategory} value={subcategory}>{subcategory}</option>)}
           </Select>
-          {!travelCategory && <p className="text-[11px] text-slate-500 mt-1">La categoria Viaggi verrà creata senza sottocategorie.</p>}
+          {!travelCategory && <p className="text-xs text-muted mt-1">La categoria Viaggi verrà creata senza sottocategorie.</p>}
         </div>
 
         {/* LINK RICEVUTA */}
@@ -1664,7 +1440,7 @@ function TripExpenseForm({ open, exp, trip, accounts, categories, onClose, onSav
           <Input placeholder="https://… (facoltativo)" value={f.ricevuta} onChange={(e) => set("ricevuta", e.target.value)} />
         </div>
 
-        <p className="text-[11px] text-indigo-300/80">Questa spesa verrà registrata nel bilancio.</p>
+        <p className="text-xs text-muted">Questa spesa verrà registrata nel bilancio.</p>
       </div>
 
       {/* SEZIONE PULSANTI BLINDATA PER MOBILE */}
@@ -1674,7 +1450,7 @@ function TripExpenseForm({ open, exp, trip, accounts, categories, onClose, onSav
           {exp?.id && onDelete && (
             <button 
               onClick={() => { onDelete(exp.id, () => onClose()); }} 
-              className="text-sm font-medium text-rose-400 hover:text-rose-300 active:scale-95 transition-all px-1 py-2"
+              className="min-h-11 px-1 text-sm text-down hover:underline"
             >
               Elimina
             </button>
@@ -1718,7 +1494,7 @@ function TripModal({ open, trip, onClose, onSave }) {
           persone: t.persone || 1, 
           descrizione: t.descrizione || "",
           colore: t.colore || "#8B9DF9", 
-          icona: t.icona || "✈️", 
+          icona: t.icona || "🗺️", // non si vede più, ma la colonna resta
           cover: t.cover || "", 
           coverAuto: t.coverAuto ?? false,
           foto: [...(t.foto || [])],
@@ -1760,24 +1536,24 @@ function TripModal({ open, trip, onClose, onSave }) {
               value={cityQ} onChange={(e) => { setCityQ(e.target.value); setCityOpen(true); }}
               onFocus={() => { setCityOpen(true); }}
               placeholder="Cerca un luogo… es. Positano, Monte Bianco" />
-            {searching && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><Spinner /></span>}
+            {searching && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted"><Spinner /></span>}
           </div>
           {cityOpen && matches.length > 0 && (
-            <div className="theme-popover absolute z-30 mt-1 w-full rounded-xl overflow-hidden border border-white/15 shadow-2xl max-h-64 overflow-y-auto" style={{ background: "rgba(14,17,26,.97)", backdropFilter: "blur(20px)", animation: "popIn .18s both" }}>
+            <div className="absolute z-30 mt-1 w-full overflow-hidden rounded-[10px] border border-edge bg-raised shadow-lg max-h-64 overflow-y-auto">
               {matches.map((p, i) => (
-                <button key={p.nome + p.lat + i} onClick={() => pickCity(p)} className="w-full flex items-start gap-2 px-3 py-2 text-sm text-left hover:bg-white/10 transition-colors border-b border-white/4 last:border-0">
+                <button key={p.nome + p.lat + i} onClick={() => pickCity(p)} className="w-full flex items-start gap-2 px-3 py-2 text-sm text-left hover:bg-field-muted transition-colors border-b border-line last:border-0">
                   <span className="mt-0.5">{countryFlag(p.paese)}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="text-white block truncate">{p.nome}</span>
-                    <span className="text-[11px] text-slate-500 block truncate">{p.etichetta || countryLabel(p.paese)}</span>
+                    <span className="text-ink block truncate">{p.nome}</span>
+                    <span className="text-xs text-muted block truncate">{p.etichetta || countryLabel(p.paese)}</span>
                   </span>
-                  <span className="text-[10px] text-slate-600 shrink-0 mt-0.5">{p.tipo}</span>
+                  <span className="text-xs text-muted shrink-0 mt-0.5">{p.tipo}</span>
                 </button>
               ))}
             </div>
           )}
-          {cityOpen && geoOffline && cityQ.trim().length > 1 && <p className="text-[11px] text-amber-300/70 mt-1">Ricerca online non raggiungibile: mostro solo le località in archivio.</p>}
-          {f.paese && <p className="text-[11px] text-slate-500 mt-1">{countryFlag(f.paese)} {countryLabel(f.paese)}{f.lat != null ? ` · ${f.lat.toFixed(2)}, ${f.lon.toFixed(2)} · ${(haversine(HOME_BASE, [f.lat, f.lon])).toLocaleString("it-IT")} km da casa` : ""}</p>}
+          {cityOpen && geoOffline && cityQ.trim().length > 1 && <p className="text-xs text-warn mt-1">Ricerca online non raggiungibile: mostro solo le località in archivio.</p>}
+          {f.paese && <p className="text-xs text-muted mt-1">{countryFlag(f.paese)} {countryLabel(f.paese)}{f.lat != null ? `, a ${(haversine(HOME_BASE, [f.lat, f.lon])).toLocaleString("it-IT")} km da casa` : ""}</p>}
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -1785,39 +1561,29 @@ function TripModal({ open, trip, onClose, onSave }) {
           <div className="col-span-2 min-w-0 sm:col-span-1"><Label>Data di fine</Label><Input required type="date" value={f.ritorno} min={f.partenza} onChange={(e) => set("ritorno", e.target.value)} /></div>
           <div className="col-span-2 min-w-0 sm:col-span-1"><Label>Persone</Label><Input type="number" inputMode="numeric" min="1" value={f.persone} onChange={(e) => set("persone", Number(e.target.value) || 1)} /></div>
         </div>
-        {gg > 0 && <p className="text-[11px] text-slate-500 -mt-1">{gg} {gg === 1 ? "giorno" : "giorni"} di viaggio</p>}
+        {gg > 0 && <p className="text-xs text-muted -mt-1">{gg} {gg === 1 ? "giorno" : "giorni"} di viaggio</p>}
 
         <div className="grid grid-cols-2 gap-3">
           <div><Label>Budget previsto</Label><Input type="number" inputMode="decimal" placeholder="es. 1200" value={f.budget} onChange={(e) => set("budget", e.target.value)} /></div>
           <div><Label>Valuta</Label><Select value={f.valuta} onChange={(e) => set("valuta", e.target.value)}>{["EUR", "USD", "GBP", "CHF", "JPY", "THB", "Altro"].map((v) => <option key={v}>{v}</option>)}</Select></div>
         </div>
 
-        <div><Label>Icona</Label>
-          <div className="grid grid-cols-7 sm:grid-cols-14 gap-1.5">
-            {TRIP_ICONS.map((e) => (
-              <button key={e} onClick={() => set("icona", e)} className={`aspect-square rounded-xl grid place-items-center text-base transition-all ${f.icona === e ? "bg-indigo-400/25 border border-indigo-400/60" : "bg-white/5 border border-white/10 hover:bg-white/10"}`}>{e}</button>
-            ))}
-          </div>
-        </div>
         <div><Label>Colore</Label>
-          <div className="grid grid-cols-9 sm:grid-cols-17 gap-1.5 items-center">
-            {COLOR_SET.map((c) => <button key={c} onClick={() => set("colore", c)} className={`aspect-square rounded-full transition-transform ${f.colore === c ? "scale-110 ring-2 ring-white/70" : "hover:scale-110"}`} style={{ background: c }} />)}
-            <input type="color" value={f.colore} onChange={(e) => set("colore", e.target.value)} className="aspect-square w-full rounded-lg bg-transparent border border-white/10 cursor-pointer p-0" />
-          </div>
+          <ColorPicker value={f.colore} onChange={(color) => set("colore", color)} />
         </div>
 
         <div>
           <div className="flex items-center justify-between gap-2 mb-1.5">
-            <label className="text-xs uppercase tracking-wider text-slate-400">Foto di copertina</label>
-            <button onClick={() => { setAutoCover((v) => !v); }} className={`text-[11px] px-2 py-0.5 rounded-full border transition-all ${autoCover ? "text-indigo-200 border-indigo-400/40 bg-indigo-400/10" : "text-slate-500 border-white/10"}`}>
+            <label className="text-sm text-muted">Foto di copertina</label>
+            <button onClick={() => { setAutoCover((v) => !v); }} className={`text-xs px-2 py-0.5 rounded-full border transition-all ${autoCover ? "text-accent-ink border-accent bg-accent-soft" : "text-muted border-line"}`}>
               {autoCover ? "automatica" : "manuale"}
             </button>
           </div>
           <div className="flex gap-2 items-start">
-            <div className="w-24 h-16 rounded-xl overflow-hidden shrink-0 border border-white/10 grid place-items-center" style={{ background: `linear-gradient(135deg, ${f.colore}55, #0F1420)` }}>
+            <div className="w-24 h-16 rounded-[10px] overflow-hidden shrink-0 border border-line grid place-items-center" style={{ background: f.colore + "33" }}>
               {coverState === "loading" ? <Spinner size={16} />
                 : f.cover ? <img src={f.cover} alt="" className="w-full h-full object-cover" onError={() => set("cover", "")} />
-                : <span className="text-lg opacity-60">{f.icona}</span>}
+                : <ImageIcon className="h-5 w-5 text-muted" aria-hidden="true" />}
             </div>
             <div className="min-w-0 flex-1">
               <Input placeholder="Incolla un link, oppure lascia fare all'app" value={f.cover} onChange={(e) => setF((x) => ({ ...x, cover: e.target.value, coverAuto: false }))} />
@@ -1828,12 +1594,12 @@ function TripModal({ open, trip, onClose, onSave }) {
                   setAlt(list);
                   const i = (list.indexOf(f.cover) + 1) % list.length;
                   setF((x) => ({ ...x, cover: list[i], coverAuto: true }));
-                }} className="mt-1.5 text-[11px] text-indigo-300 hover:text-indigo-200 transition-colors">↻ Prova un'altra foto</button>
+                }} className="mt-1.5 flex min-h-9 items-center gap-1.5 text-sm text-accent-ink"><RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />Prova un’altra foto</button>
               )}
-              <p className="text-[11px] mt-1 text-slate-500">
+              <p className="text-xs mt-1 text-muted">
                 {coverState === "loading" ? "Cerco una foto della destinazione…"
-                  : coverState === "ok" && f.coverAuto ? `${coverSoggetto || "Foto"} · scelto automaticamente`
-                  : coverState === "none" ? "Nessuna foto trovata: userò un gradiente elegante"
+                  : coverState === "ok" && f.coverAuto ? `${coverSoggetto || "Foto"}, scelta automaticamente`
+                  : coverState === "none" ? "Nessuna foto trovata: userò il colore del viaggio"
                   : "Si compila da sola quando scegli la destinazione"}
               </p>
             </div>
@@ -1843,9 +1609,9 @@ function TripModal({ open, trip, onClose, onSave }) {
           {f.foto.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mb-2">
               {f.foto.map((u, i) => (
-                <span key={i} className="group relative w-14 h-14 rounded-lg overflow-hidden border border-white/10">
+                <span key={i} className="relative h-14 w-14 overflow-hidden rounded-lg border border-line">
                   <img src={u} alt="" className="w-full h-full object-cover" onError={(e) => (e.currentTarget.style.opacity = ".2")} />
-                  <button onClick={() => set("foto", f.foto.filter((_, j) => j !== i))} className="absolute inset-0 bg-black/70 text-rose-300 opacity-0 group-hover:opacity-100 transition-opacity">✕</button>
+                  <button onClick={() => set("foto", f.foto.filter((_, j) => j !== i))} aria-label="Togli la foto" className="theme-dark-surface absolute right-0 top-0 grid h-6 w-6 place-items-center rounded-bl-lg bg-black/70"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
                 </span>
               ))}
             </div>
@@ -1890,44 +1656,42 @@ function TripStats({ st, trips, expenses, categoriesById }) {
   const perContinente = useMemo(() => {
     const m = {};
     trips.forEach((t) => { const r = countryRegion(t.paese) || "Altro"; m[r] = (m[r] || 0) + 1; });
-    return Object.entries(m).map(([k, v]) => ({ name: k, value: v, fill: { Europa: "#8B9DF9", Asia: "#5EEAD4", America: "#FCA5A5", Africa: "#FDBA74", Oceania: "#86EFAC" }[k] || "#94A3B8" }));
+    return Object.entries(m).map(([k, v]) => ({ name: k, value: v, fill: { Europa: "#8B9DF9", Asia: "#5EEAD4", "Nord America": "#FCA5A5", "Sud America": "#F0ABFC", Africa: "#FDBA74", Oceania: "#86EFAC" }[k] || "#94A3B8" }));
   }, [trips]);
 
   const cards = [
-    { l: "Paese più visitato", v: st.topPaese ? `${countryFlag(st.topPaese[0])} ${countryLabel(st.topPaese[0])} · ${st.topPaese[1].n}` : "—" },
-    { l: "Città più visitata", v: st.topCitta ? `${st.topCitta[0]} · ${st.topCitta[1]}` : "—" },
-    { l: "Spesa media a viaggio", v: eur(st.mediaViaggio) },
-    { l: "Spesa media giornaliera", v: eur(st.mediaGiorno) },
-    { l: "Mese preferito", v: st.topMese ? `${MESI[+st.topMese[0]]} · ${st.topMese[1]} viaggi` : "—" },
-    { l: "Anno con più viaggi", v: st.topAnno ? `${st.topAnno[0]} · ${st.topAnno[1]}` : "—" },
-    { l: "Voli registrati", v: st.nVoli },
-    { l: "Notti / hotel", v: st.nHotel },
+    { label: "Paese più visitato", value: st.topPaese ? `${countryFlag(st.topPaese[0])} ${countryLabel(st.topPaese[0])}` : "—", hint: st.topPaese && `${st.topPaese[1].n} ${st.topPaese[1].n === 1 ? "viaggio" : "viaggi"}` },
+    { label: "Città più visitata", value: st.topCitta ? st.topCitta[0] : "—", hint: st.topCitta && `${st.topCitta[1]} ${st.topCitta[1] === 1 ? "volta" : "volte"}` },
+    { label: "Spesa media a viaggio", value: eur(st.mediaViaggio) },
+    { label: "Spesa media al giorno", value: eur(st.mediaGiorno) },
+    { label: "Mese preferito", value: st.topMese ? MESI[+st.topMese[0]] : "—", hint: st.topMese && `${st.topMese[1]} ${st.topMese[1] === 1 ? "viaggio" : "viaggi"}` },
+    { label: "Anno con più viaggi", value: st.topAnno ? st.topAnno[0] : "—", hint: st.topAnno && `${st.topAnno[1]} ${st.topAnno[1] === 1 ? "viaggio" : "viaggi"}` },
+    { label: "Voli registrati", value: st.nVoli },
+    { label: "Notti in hotel", value: st.nHotel },
   ];
 
   return (
-    <div style={{ animation: "fadeUp .4s both" }}>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        {cards.map((c, i) => (
-          <Card key={c.l} className="p-4" delay={i * 45}><p className="text-xs text-slate-400">{c.l}</p><p className="font-display text-base text-white mt-1 truncate">{c.v}</p></Card>
-        ))}
+    <div>
+      <div className="mb-5">
+        <StatGroup items={cards} />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <Card className="p-5" hover={false} delay={200}>
-          <h2 className="font-display text-white mb-3">Viaggi e spesa per anno</h2>
+        <Card className="p-5">
+          <h2 className="mb-3 font-display text-lg text-ink">Viaggi e spesa per anno</h2>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={perAnno}>
-                <CartesianGrid vertical={false} stroke="rgba(255,255,255,.05)" />
-                <XAxis dataKey="anno" tick={{ fill: "#64748B", fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fill: "#64748B", fontSize: 11 }} axisLine={false} tickLine={false} width={44} />
-                <Tooltip content={<ChartTip />} cursor={{ fill: "rgba(255,255,255,.04)" }} />
-                <Bar dataKey="Spesa" fill="#8B9DF9" fillOpacity={0.85} radius={[6, 6, 0, 0]} maxBarSize={46} animationDuration={900} />
+                <CartesianGrid vertical={false} stroke={GRID} />
+                <XAxis dataKey="anno" {...AXIS} />
+                <YAxis {...AXIS} width={44} />
+                <Tooltip content={<ChartTip />} cursor={CURSOR} />
+                <Bar dataKey="Spesa" fill="var(--muted)" radius={[6, 6, 0, 0]} maxBarSize={46} animationDuration={900} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
         </Card>
-        <Card className="p-5" hover={false} delay={250}>
-          <h2 className="font-display text-white mb-3">Continenti esplorati</h2>
+        <Card className="p-5">
+          <h2 className="mb-3 font-display text-lg text-ink">Continenti esplorati</h2>
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <div className="h-40 sm:h-56 w-full sm:w-1/2 shrink-0">
               <ResponsiveContainer width="100%" height="100%">
@@ -1936,24 +1700,23 @@ function TripStats({ st, trips, expenses, categoriesById }) {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-1.5 text-xs flex-1">
               {perContinente.map((c) => (
-                <div key={c.name} className="flex justify-between gap-2"><span className="flex items-center gap-1.5 text-slate-300"><span className="w-2 h-2 rounded-full" style={{ background: c.fill }} />{c.name}</span><span className="text-slate-400 tabular-nums">{c.value}</span></div>
+                <div key={c.name} className="flex justify-between gap-2"><span className="flex items-center gap-1.5 text-ink"><span className="w-2 h-2 rounded-full" style={{ background: c.fill }} />{c.name}</span><span className="text-muted tabular-nums">{c.value}</span></div>
               ))}
-              {!perContinente.length && <p className="text-slate-500">Nessun viaggio.</p>}
+              {!perContinente.length && <p className="text-muted">Nessun viaggio.</p>}
             </div>
           </div>
         </Card>
       </div>
-      <Card className="p-5 mt-5" hover={false} delay={300}>
-        <h2 className="font-display text-white mb-3">Dove finiscono i soldi in viaggio</h2>
+      <Card className="p-5 mt-5">
+        <h2 className="mb-3 font-display text-lg text-ink">Dove finiscono i soldi in viaggio</h2>
         <div className="space-y-2">
           {perCat.arr.map((c) => (
-            <div key={c.id} className="flex items-center gap-2.5">
-              <span className="w-6 text-center">{c.icona}</span>
-              <span className="text-xs text-slate-300 w-24 truncate shrink-0">{c.nome}</span>
-              <div className="flex-1 h-2 rounded-full bg-white/5 overflow-hidden">
-                <div className="h-full rounded-full transition-all duration-700" style={{ width: `${(c.value / perCat.max) * 100}%`, background: c.colore }} />
+            <div key={c.name}>
+              <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
+                <span className="min-w-0 truncate text-ink">{c.name}</span>
+                <span className="shrink-0 tabular-nums text-muted">{eur(c.value)}</span>
               </div>
-              <span className="text-xs text-slate-400 tabular-nums w-20 text-right shrink-0">{eur(c.value)}</span>
+              <Meter label={`${c.name}: ${eur(c.value)}`} max={perCat.max} segments={[{ key: c.name, value: c.value, color: c.colore }]} />
             </div>
           ))}
           {!perCat.arr.length && <EmptyState text="Nessuna spesa di viaggio registrata." />}
@@ -1988,45 +1751,45 @@ useEffect(() => {
       
       return () => clearTimeout(timer);
     } 
-  }, [wishEdit]);  const PRIO = { alta: { l: "Alta", c: "#FB7185" }, media: { l: "Media", c: "#FBBF24" }, bassa: { l: "Bassa", c: "#94A3B8" } };
+  }, [wishEdit]);  const PRIO = { alta: "Priorità alta", media: "Priorità media", bassa: "Priorità bassa" };
   const { res: matches } = usePlaceSearch(cityQ);
 
   const save = () => {
     if (!f?.nome?.trim() || !f.paese) return;
     update((d) => { if (!d.wishlist) d.wishlist = []; const rec = { ...f, id: f.id || uid(), nome: f.nome.trim(), costo: Number(f.costo) || 0 }; const i = d.wishlist.findIndex((x) => x.id === rec.id); if (i >= 0) d.wishlist[i] = rec; else d.wishlist.push(rec); return d; });
-    setWishEdit(null); setF(null); notify("Salvato nella wishlist");
+    setWishEdit(null); setF(null); notify("Salvato nei desideri");
   };
 
   return (
-    <div style={{ animation: "fadeUp .4s both" }}>
+    <div>
       <div className="flex items-center justify-between mb-4">
-        <p className="text-sm text-slate-400">{list.length} luoghi da visitare</p>
-        <BtnPrimary onClick={() => setWishEdit({})}>+ Aggiungi</BtnPrimary>
+        <p className="text-sm text-muted">{list.length} {list.length === 1 ? "luogo" : "luoghi"} da visitare</p>
+        <BtnPrimary onClick={() => setWishEdit({})}><Plus className="h-4 w-4" aria-hidden="true" />Aggiungi</BtnPrimary>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {list.map((w, i) => (
-          <Card key={w.id} className="overflow-hidden" delay={i * 50}>
+        {list.map((w) => (
+          <Card key={w.id} className="overflow-hidden">
             {w.foto && <div className="h-24 overflow-hidden"><img src={w.foto} alt="" loading="lazy" className="w-full h-full object-cover opacity-80" onError={(e) => (e.currentTarget.parentElement.style.display = "none")} /></div>}
             <div className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-white truncate">{w.nome}</p>
-                  <p className="text-[11px] text-slate-500 truncate">{countryFlag(w.paese)} {w.citta ? w.citta + " · " : ""}{countryLabel(w.paese)}</p>
+                  <p className="text-ink truncate">{w.nome}</p>
+                  <p className="text-xs text-muted truncate">{countryFlag(w.paese)} {w.citta ? w.citta + ", " : ""}{countryLabel(w.paese)}</p>
                 </div>
-                <span className="text-[10px] px-2 py-0.5 rounded-full border shrink-0" style={{ color: PRIO[w.priorita]?.c, borderColor: PRIO[w.priorita]?.c + "55", background: PRIO[w.priorita]?.c + "14" }}>{PRIO[w.priorita]?.l}</span>
+                <span className="shrink-0"><Chip>{PRIO[w.priorita]}</Chip></span>
               </div>
-              {w.costo > 0 && <p className="text-xs text-slate-400 mt-2 tabular-nums">Stima: {eur(w.costo)}</p>}
-              {w.note && <p className="text-xs text-slate-500 mt-1 line-clamp-2">{w.note}</p>}
+              {w.costo > 0 && <p className="text-xs text-muted mt-2 tabular-nums">Stima: {eur(w.costo)}</p>}
+              {w.note && <p className="text-xs text-muted mt-1 line-clamp-2">{w.note}</p>}
               <div className="flex gap-2 mt-3 flex-wrap">
-                <BtnPrimary onClick={() => onConvert(w)} className="py-1.5! text-xs!">Trasforma in viaggio</BtnPrimary>
-                <button onClick={() => { setWishEdit(w); }} className="text-xs text-slate-400 hover:text-white px-1 transition-colors">Modifica</button>
-                <button onClick={() => setConfirmDlg({ msg: `Rimuovere "${w.nome}" dalla wishlist?`, onOk: () => update((d) => { d.wishlist = d.wishlist.filter((x) => x.id !== w.id); return d; }) })} className="text-xs text-slate-600 hover:text-rose-300 px-1 transition-colors">Elimina</button>
-                {w.link && <a href={w.link} target="_blank" rel="noreferrer" className="text-xs text-indigo-300 hover:text-indigo-200 px-1 transition-colors">Link ↗</a>}
+                <BtnPrimary onClick={() => onConvert(w)}>Trasforma in viaggio</BtnPrimary>
+                <button onClick={() => { setWishEdit(w); }} className="min-h-11 px-1 text-sm text-muted hover:text-ink">Modifica</button>
+                <button onClick={() => setConfirmDlg({ msg: `Rimuovere "${w.nome}" dai desideri?`, onOk: () => update((d) => { d.wishlist = d.wishlist.filter((x) => x.id !== w.id); return d; }) })} className="min-h-11 px-1 text-sm text-muted hover:text-down">Elimina</button>
+                {w.link && <a href={w.link} target="_blank" rel="noreferrer" className="flex min-h-11 items-center px-1 text-sm text-accent-ink">Apri il link</a>}
               </div>
             </div>
           </Card>
         ))}
-        {!list.length && <Card className="p-6 sm:col-span-2 lg:col-span-3" hover={false}><EmptyState text="Nessun luogo in wishlist. Aggiungi i posti che sogni di visitare." /></Card>}
+        {!list.length && <Card className="p-6 sm:col-span-2 lg:col-span-3"><EmptyState text="Nessun desiderio. Aggiungi i posti che sogni di visitare." /></Card>}
       </div>
 
       <Modal open={!!wishEdit} onClose={() => { setWishEdit(null); setF(null); }} title={f?.id ? "Modifica luogo" : "Nuovo luogo da visitare"}>
@@ -2037,15 +1800,15 @@ useEffect(() => {
               <Label>Destinazione</Label>
               <Input required data-modal-invalid={String(!f.paese)} data-modal-message="Seleziona una destinazione dall'elenco dei risultati." value={cityQ} onChange={(e) => setCityQ(e.target.value)} placeholder="Cerca una città…" />
               {matches.length > 0 && cityQ !== f.citta && (
-                <div className="theme-popover absolute z-30 mt-1 w-full rounded-xl overflow-hidden border border-white/15" style={{ background: "rgba(14,17,26,.97)" }}>
+                <div className="absolute z-30 mt-1 w-full overflow-hidden rounded-[10px] border border-edge bg-raised shadow-lg">
                   {matches.map((p, i) => (
-                    <button key={p.nome + i} onClick={() => { setF({ ...f, citta: p.nome, paese: p.paese, lat: p.lat, lon: p.lon }); setCityQ(p.nome); }} className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-white/10 transition-colors">
-                      <span>{countryFlag(p.paese)}</span><span className="text-white truncate">{p.nome}</span><span className="text-xs text-slate-500 truncate">{countryLabel(p.paese)}</span>
+                    <button key={p.nome + i} onClick={() => { setF({ ...f, citta: p.nome, paese: p.paese, lat: p.lat, lon: p.lon }); setCityQ(p.nome); }} className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-field-muted transition-colors">
+                      <span>{countryFlag(p.paese)}</span><span className="text-ink truncate">{p.nome}</span><span className="text-xs text-muted truncate">{countryLabel(p.paese)}</span>
                     </button>
                   ))}
                 </div>
               )}
-              {f.paese && <p className="text-[11px] text-slate-500 mt-1">{countryFlag(f.paese)} {countryLabel(f.paese)}</p>}
+              {f.paese && <p className="text-xs text-muted mt-1">{countryFlag(f.paese)} {countryLabel(f.paese)}</p>}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><Label>Priorità</Label><Select value={f.priorita} onChange={(e) => setF({ ...f, priorita: e.target.value })}><option value="alta">Alta</option><option value="media">Media</option><option value="bassa">Bassa</option></Select></div>

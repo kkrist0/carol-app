@@ -1,9 +1,12 @@
 import { useState } from "react";
+import { X } from "lucide-react";
 import { budgetKey, eur, getCategoryGroups, parseBudgetKey } from "../utils/helpers";
 import { Card } from "../components/Card";
 import { Input, Select } from "../components/Forms";
 import { BtnPrimary } from "../components/Buttons";
 import { EmptyState } from "../components/Typography";
+import { PageHeader } from "../components/ui/PageHeader";
+import { Meter } from "../components/ui/Meter";
 
 export function BudgetPage({ data, update, cur, catById, notify }) {
   const [editCat, setEditCat] = useState("");
@@ -15,11 +18,8 @@ export function BudgetPage({ data, update, cur, catById, notify }) {
 
   return (
     <div className="w-full max-w-[2400px] mx-auto">
-      <header className="mb-5" style={{ animation: "fadeUp .5s both" }}>
-        <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Budget mensili</p>
-        <h1 className="font-display text-xl sm:text-2xl text-white mt-1">Limiti sotto controllo</h1>
-      </header>
-      <Card className="p-4 mb-5" hover={false} delay={60}>
+      <PageHeader title="Budget" />
+      <Card className="mb-5 p-4">
         <div className="flex flex-col sm:flex-row gap-3">
           <Select value={editCat} onChange={(e) => { setEditCat(e.target.value); setEditSub(""); }} className="flex-1"><option value="">Scegli categoria…</option>{spendCats.map((c) => <option key={c.id} value={c.id}>{c.icona} {c.nome}</option>)}</Select>
           {selectedCat?.sottocategorie?.length > 0 && (
@@ -33,28 +33,23 @@ export function BudgetPage({ data, update, cur, catById, notify }) {
         </div>
       </Card>
       <div className="space-y-3">
-        {entries.map(([k, limite], i) => {
+        {entries.map(([k, limite]) => {
           const { categoryId, subcategory } = parseBudgetKey(k);
           const speso = cur.mt.filter((t) => t.tipo === "spesa" && t.categoria === categoryId && (!subcategory || t.sottocategoria === subcategory)).reduce((s, t) => s + t.importo, 0);
-          const pct = Math.min(100, (speso / limite) * 100);
           const over = speso > limite;
           const c = catById[categoryId];
+          const nome = `${c?.nome || "Categoria eliminata"}${subcategory ? ` › ${subcategory}` : ""}`;
           return (
-            <Card key={k} className="p-4" delay={100 + i * 60}>
-              <div className="flex flex-wrap items-center justify-between gap-x-2 mb-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="text-lg">{c?.icona}</span>
-                  <span className="text-sm text-white">{c?.nome}{subcategory ? ` › ${subcategory}` : ""}</span>
-                </div>
-                <div className="ml-auto flex items-center gap-3">
-                  <span className="text-xs text-slate-400 tabular-nums">{eur(speso)} / {eur(limite)}</span>
-                  <button onClick={() => update((d) => { delete d.budgets[k]; return d; })} aria-label="Elimina budget" className="grid h-11 w-11 -my-3 -mr-3 place-items-center text-xs text-slate-400 hover:text-rose-300 transition-colors">✕</button>
+            <Card key={k} className="p-4">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
+                <h2 className="min-w-0 text-[15px] font-semibold text-ink">{c?.icona} {nome}</h2>
+                <div className="ml-auto flex items-center gap-1">
+                  <span className="text-sm tabular-nums text-muted">{eur(speso)} di {eur(limite)}</span>
+                  <button type="button" onClick={() => update((d) => { delete d.budgets[k]; return d; })} aria-label={`Elimina il budget ${nome}`} className="-my-3 -mr-3 grid h-11 w-11 place-items-center rounded-full text-muted hover:text-down"><X className="h-4 w-4" aria-hidden="true" /></button>
                 </div>
               </div>
-              <div className="h-2 rounded-full bg-white/5 overflow-hidden">
-                <div className="h-full rounded-full transition-all duration-1000 ease-out" style={{ width: `${pct}%`, background: over ? "linear-gradient(90deg,#FB7185,#F43F5E)" : pct > 80 ? "linear-gradient(90deg,#FBBF24,#F59E0B)" : `linear-gradient(90deg,${c?.colore || "#8B9DF9"},#8B9DF9)` }} />
-              </div>
-              <p className={`text-xs mt-1.5 ${over ? "text-rose-300" : "text-slate-500"}`}>{over ? `Superato di ${eur(speso - limite)}` : `Restano ${eur(limite - speso)}`}</p>
+              <Meter label={`Budget ${nome}`} max={limite} segments={[{ key: "speso", value: speso, color: over ? "var(--down)" : speso > limite * 0.8 ? "var(--warn)" : c?.colore || "var(--muted)" }]} />
+              <p className={`mt-1.5 text-sm ${over ? "text-down" : "text-muted"}`}>{over ? `Sforato di ${eur(speso - limite)}` : `Restano ${eur(limite - speso)}`}</p>
             </Card>
           );
         })}

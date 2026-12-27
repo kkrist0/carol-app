@@ -22,7 +22,7 @@
   ],
   "start_url": "./",
   "scope": "./",
-  "background_color": "#0A0C12",
-  "theme_color": "#0A0C12",
+  "background_color": "#1e1e21",
+  "theme_color": "#1e1e21",
   "display": "standalone"
 }

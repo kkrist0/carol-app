@@ -22,7 +22,6 @@ export const ACCOUNT_ICON_BY_TYPE = {
 };
 export const DEFAULT_ACCOUNTS = [];
 export const DEFAULT_CATEGORIES = [];
-export const TRIP_ICONS = ["✈️", "🏖️", "🏔️", "🏛️", "🗺️", "🎒", "🚗", "🚢", "🏝️", "🌋", "🎡", "⛩️", "🏕️", "🌍"];
 
 export function freshData() {
   return {

@@ -1,7 +1,7 @@
 import { TxRow } from "./TxRow";
 import { fmtDate } from "../../utils/helpers";
 
-export function TxList({ txs, catById, accById, onEdit, onDelete, compact }) {
+export function TxList({ txs, catById, accById, onEdit }) {
   return (
     <div>
       {txs.map((t, i) => {
@@ -10,13 +10,8 @@ export function TxList({ txs, catById, accById, onEdit, onDelete, compact }) {
 
         return (
           <div key={t.id}>
-            {showDate && (
-              <div className={`flex items-center gap-3 ${i === 0 ? "" : "pt-4"} pb-1`}>
-                <span className="text-xs font-medium text-slate-400">{date}</span>
-                <span className="h-px flex-1 bg-white/8" />
-              </div>
-            )}
-            <TxRow t={t} c={catById[t.categoria]} contoNome={accById[t.conto]?.nome} contoColore={accById[t.conto]?.colore} contoDestNome={accById[t.contoDest]?.nome} contoDestColore={accById[t.contoDest]?.colore} onEdit={onEdit} onDelete={onDelete} compact={compact} i={i} />
+            {showDate && <h3 className={`pb-1 text-sm font-semibold text-muted ${i === 0 ? "" : "mt-2 border-t border-line pt-4"}`}>{date}</h3>}
+            <TxRow t={t} c={catById[t.categoria]} conto={accById[t.conto]} contoDest={accById[t.contoDest]} onEdit={onEdit} />
           </div>
         );
       })}

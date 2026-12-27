@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { supabase } from "../services/supabase";
 import { GoogleMark } from "./GoogleMark";
+import { Logo } from "./Logo";
+import { Input } from "./Forms";
+import { BtnPrimary } from "./Buttons";
 import { googleMailConsentNeeded, googleMailOAuthOptions } from "../services/googleMailAuth";
 
 export function AuthScreen({ initialMode = "login", onPasswordUpdated }) {
@@ -61,65 +64,61 @@ export function AuthScreen({ initialMode = "login", onPasswordUpdated }) {
   const title = mode === "signup" ? "Crea il tuo account" : mode === "reset" ? "Reimposta la password" : mode === "new-password" ? "Scegli una nuova password" : "Bentornato";
 
   return (
-    <main className="min-h-screen bg-[#0A0C12] text-slate-200 flex items-center justify-center p-4">
-      <section className="w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.04] p-7 shadow-2xl">
-        <p className="text-xs uppercase tracking-[0.24em] text-indigo-300">C.A.R.O.L.</p>
-        <h1 className="mt-3 font-display text-2xl text-white">{title}</h1>
-        <p className="mt-2 text-sm text-slate-400">
+    <main className="min-h-screen bg-page text-ink flex items-center justify-center p-4">
+      <section className="w-full max-w-md rounded-3xl border border-line bg-card p-6 sm:p-7">
+        <p className="flex items-center gap-2"><Logo size={32} /><span className="font-display text-xl text-ink">Carol</span></p>
+        <h1 className="mt-5 font-display text-2xl text-ink">{title}</h1>
+        <p className="mt-2 text-sm text-muted">
           Accedi ai tuoi dati finanziari personali, sincronizzati in modo sicuro.
         </p>
 
         <form className="mt-6 space-y-4" onSubmit={submit}>
           {mode !== "new-password" && (
-            <label className="block text-sm text-slate-300">
+            <label className="block text-sm text-ink">
               Email
-              <input
+              <Input
                 type="email"
                 autoComplete="email"
                 required
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 text-white outline-none focus:border-indigo-300/60"
+                className="mt-1.5 py-2.5"
               />
             </label>
           )}
           {mode !== "reset" && (
-            <label className="block text-sm text-slate-300">
+            <label className="block text-sm text-ink">
               Password
-              <input
+              <Input
                 type="password"
                 autoComplete={mode === "signup" ? "new-password" : "current-password"}
                 minLength={8}
                 required
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 text-white outline-none focus:border-indigo-300/60"
+                className="mt-1.5 py-2.5"
               />
             </label>
           )}
-          {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-          {message && <p role="status" className="text-sm text-emerald-300">{message}</p>}
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full rounded-xl bg-indigo-400 px-4 py-2.5 font-medium text-slate-950 transition hover:bg-indigo-300 disabled:opacity-50"
-          >
+          {error && <p role="alert" className="text-sm text-down">{error}</p>}
+          {message && <p role="status" className="text-sm text-up">{message}</p>}
+          <BtnPrimary type="submit" disabled={busy} className="w-full py-2.5 text-[15px]">
             {busy ? "Attendi…" : mode === "signup" ? "Registrati" : mode === "reset" ? "Invia link" : mode === "new-password" ? "Aggiorna password" : "Accedi"}
-          </button>
+          </BtnPrimary>
         </form>
 
         {mode !== "reset" && mode !== "new-password" && (
           <>
-            <div className="my-4 flex items-center gap-3 text-xs text-slate-500">
-              <span className="h-px flex-1 bg-white/10" />
+            <div className="my-4 flex items-center gap-3 text-xs text-muted">
+              <span className="h-px flex-1 bg-line" />
               oppure
-              <span className="h-px flex-1 bg-white/10" />
+              <span className="h-px flex-1 bg-line" />
             </div>
             <button
               type="button"
               onClick={signInWithGoogle}
               disabled={busy}
-              className="flex w-full items-center justify-center gap-3 rounded-md border border-[#747775] bg-white px-4 py-2.5 text-sm font-medium text-[#1f1f1f] transition-colors hover:bg-[#f8faff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4285f4] disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-3 rounded-full border border-[#747775] bg-white px-4 py-2.5 text-sm font-medium text-[#1f1f1f] transition-colors hover:bg-[#f8faff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4285f4] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <GoogleMark className="h-5 w-5 shrink-0" />
               {busy ? "Connessione a Google…" : "Accedi con Google"}
@@ -127,14 +126,14 @@ export function AuthScreen({ initialMode = "login", onPasswordUpdated }) {
           </>
         )}
 
-        {mode !== "new-password" && <div className="mt-2 -mb-2 flex flex-wrap justify-between gap-2 text-sm text-slate-400 [&>button]:min-h-11">
+        {mode !== "new-password" && <div className="mt-2 -mb-2 flex flex-wrap justify-between gap-2 text-sm text-muted [&>button]:min-h-11">
           {mode === "login" ? (
             <>
-              <button type="button" onClick={() => setMode("signup")} className="hover:text-white">Crea account</button>
-              <button type="button" onClick={() => setMode("reset")} className="hover:text-white">Password dimenticata?</button>
+              <button type="button" onClick={() => setMode("signup")} className="hover:text-ink">Crea account</button>
+              <button type="button" onClick={() => setMode("reset")} className="hover:text-ink">Password dimenticata?</button>
             </>
           ) : (
-            <button type="button" onClick={() => setMode("login")} className="hover:text-white">Torna all’accesso</button>
+            <button type="button" onClick={() => setMode("login")} className="hover:text-ink">Torna all’accesso</button>
           )}
         </div>}
       </section>

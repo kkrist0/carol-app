@@ -20,7 +20,7 @@ export function SyncConflictDialog({ conflicts, onResolve }) {
 
   return (
     <Modal open onClose={() => {}} title="Modifiche da confrontare">
-      <p className="mb-4 text-sm text-slate-300">
+      <p className="mb-4 text-sm text-ink">
         Due dispositivi hanno modificato gli stessi dati mentre erano offline.
         Scegli quale copia mantenere per ogni elemento; le altre modifiche non coinvolte restano unite.
       </p>
@@ -29,11 +29,11 @@ export function SyncConflictDialog({ conflicts, onResolve }) {
           const key = `${conflict.collection}:${conflict.id}`;
           const choice = choices[key];
           return (
-            <section key={key} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-              <h2 className="text-sm font-semibold text-slate-100">
-                {LABELS[conflict.collection] || conflict.collection} · {conflict.id}
+            <section key={key} className="rounded-[10px] border border-line bg-raised p-3">
+              <h2 className="text-sm font-semibold text-ink">
+                {LABELS[conflict.collection] || conflict.collection}: {conflict.id}
               </h2>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-muted">
                 {conflict.local === undefined ? "La copia locale è stata eliminata." : "La copia locale è stata modificata."}
                 {" "}
                 {conflict.remote === undefined ? "La copia cloud è stata eliminata." : "La copia cloud è stata modificata."}
@@ -42,7 +42,7 @@ export function SyncConflictDialog({ conflicts, onResolve }) {
                 <BtnGhost
                   type="button"
                   aria-pressed={choice === "local"}
-                  className={choice === "local" ? "border-indigo-300 bg-indigo-400/20 text-white" : ""}
+                  className={choice === "local" ? "!border-accent !bg-accent-soft !text-accent-ink" : ""}
                   onClick={() => setChoices((current) => ({ ...current, [key]: "local" }))}
                 >
                   Mantieni locale
@@ -50,7 +50,7 @@ export function SyncConflictDialog({ conflicts, onResolve }) {
                 <BtnGhost
                   type="button"
                   aria-pressed={choice === "remote"}
-                  className={choice === "remote" ? "border-indigo-300 bg-indigo-400/20 text-white" : ""}
+                  className={choice === "remote" ? "!border-accent !bg-accent-soft !text-accent-ink" : ""}
                   onClick={() => setChoices((current) => ({ ...current, [key]: "remote" }))}
                 >
                   Mantieni cloud

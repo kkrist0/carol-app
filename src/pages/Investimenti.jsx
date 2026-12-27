@@ -1,7 +1,13 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { eur, monthKey, labelMk, labelMkShort, todayISO, uid, getCategoryGroups, fmtDate } from "../utils/helpers";
 import { PALETTE } from "../config/constants";
+import { ArrowDownLeft, ArrowUpRight, Coins, Info, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { Card } from "../components/Card";
+import { PageHeader } from "../components/ui/PageHeader";
+import { Segmented } from "../components/ui/Segmented";
+import { StatGroup } from "../components/ui/StatGroup";
+import { Meter } from "../components/ui/Meter";
+import { AXIS, GRID } from "../components/ui/chartTheme";
 import { BtnPrimary, BtnGhost } from "../components/Buttons";
 import { Input, Select, Label } from "../components/Forms";
 import { Chip, CountEur, EmptyState } from "../components/Typography";
@@ -231,32 +237,22 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
     }
     setAggiornando(false);
     setEsitoAgg(falliti.length ? { ok, falliti } : null);
-    notify(falliti.length ? `${ok} aggiornati · ${falliti.length} non riusciti` : `${ok} quotazioni aggiornate`);
+    notify(falliti.length ? `Quotazioni aggiornate: ${ok}, non riuscite: ${falliti.length}` : `${ok} quotazioni aggiornate`);
   };
 
-  const plTone = (pf?.pl || 0) >= 0 ? "text-emerald-300" : "text-rose-300";
+  const plTone = (pf?.pl || 0) >= 0 ? "text-up" : "text-down";
 
   return (
-    <div className="w-full max-w-[2400px] mx-auto">
-      <header className="mb-5 flex items-end justify-between gap-3 flex-wrap" style={{ animation: "fadeUp .5s both" }}>
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Investimenti</p>
-          <h1 className="font-display text-xl sm:text-2xl md:text-3xl text-white mt-1">Il tuo portafoglio</h1>
-        </div>
-        <div className="flex gap-2 flex-wrap items-center">
-          <div className="flex gap-1 bg-white/5 rounded-xl p-1">
-            {[{ v: "portafoglio", l: "Portafoglio" }, { v: "mercato", l: "Mercato" }].map((t) => (
-              <button key={t.v} onClick={() => setVista(t.v)} className={`px-3 py-1.5 rounded-lg text-xs transition-all ${vista === t.v ? "bg-white/15 text-white" : "text-slate-400 hover:text-white"}`}>{t.l}</button>
-            ))}
-          </div>
-          {vista === "portafoglio" && (
-            <BtnGhost onClick={aggiornaTutti} disabled={aggiornando || !pf?.aperte?.length}>
-              {aggiornando ? <span className="flex items-center gap-2"><Spinner />Aggiorno…</span> : "⟳ Quotazioni"}
-            </BtnGhost>
-          )}
-          <BtnPrimary onClick={() => setAssetModal({})}>+ Strumento</BtnPrimary>
-        </div>
-      </header>
+    <div className="mx-auto w-full max-w-[2400px]">
+      <PageHeader title="Investimenti" wide>
+        <Segmented label="Vista" value={vista} onChange={setVista} options={[{ value: "portafoglio", label: "Portafoglio" }, { value: "mercato", label: "Mercato" }]} />
+        {vista === "portafoglio" && (
+          <BtnGhost onClick={aggiornaTutti} disabled={aggiornando || !pf?.aperte?.length}>
+            {aggiornando ? <><Spinner />Aggiorno…</> : <><RefreshCw className="h-4 w-4" aria-hidden="true" />Quotazioni</>}
+          </BtnGhost>
+        )}
+        <BtnPrimary onClick={() => setAssetModal({})}><Plus className="h-4 w-4" aria-hidden="true" />Strumento</BtnPrimary>
+      </PageHeader>
 
       {vista === "mercato" ? (
         <MercatoPanel 
@@ -284,138 +280,117 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
       ) : (
         <>
           {esitoAgg && (
-            <Card className="p-4 mb-4 border-amber-400/25" hover={false}>
+            <Card className="p-4 mb-4 border-warn/40">
               <div className="flex items-start gap-3">
-                <span className="text-lg">ⓘ</span>
+                <Info className="h-5 w-5 shrink-0 text-warn" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm text-amber-200">{esitoAgg.ok > 0 ? `${esitoAgg.ok} quotazioni aggiornate, ` : ""}{esitoAgg.falliti.length} non recuperate</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">{esitoAgg.falliti[0]?.nome}: {esitoAgg.falliti[0]?.suggerimento || esitoAgg.falliti[0]?.motivo}</p>
-                  <p className="text-[11px] text-slate-500 mt-1">Puoi sempre inserire il prezzo a mano dal dettaglio dello strumento.</p>
+                  <p className="text-sm text-warn">{esitoAgg.ok > 0 ? `${esitoAgg.ok} quotazioni aggiornate, ` : ""}{esitoAgg.falliti.length === 1 ? "1 quotazione non recuperata" : `${esitoAgg.falliti.length} quotazioni non recuperate`}</p>
+                  <p className="text-xs text-muted mt-0.5">{esitoAgg.falliti[0]?.nome}: {esitoAgg.falliti[0]?.suggerimento || esitoAgg.falliti[0]?.motivo}</p>
+                  <p className="text-xs text-muted mt-1">Puoi sempre inserire il prezzo a mano dal dettaglio dello strumento.</p>
                 </div>
-                <button onClick={() => setEsitoAgg(null)} className="-my-3 -mr-2 min-h-11 min-w-11 px-2 text-xs text-slate-500 hover:text-white transition-colors">Chiudi</button>
+                <button onClick={() => setEsitoAgg(null)} className="-my-3 -mr-2 min-h-11 min-w-11 px-2 text-xs text-muted hover:text-ink transition-colors">Chiudi</button>
               </div>
             </Card>
           )}
 
           {assets.length === 0 ? (
-            <Card className="p-8 text-center" hover={false}>
-              <span className="text-3xl">📈</span>
-              <p className="text-white mt-2">Portafoglio vuoto</p>
-              <p className="text-xs text-slate-500 mt-1 mb-4">Qui compaiono gli strumenti che possiedi. Aggiungine uno e registra i tuoi acquisti, oppure guarda i prezzi nella scheda Mercato.</p>
+            <Card className="p-8 text-center">
+              <h2 className="font-display text-lg text-ink">Portafoglio vuoto</h2>
+              <p className="text-xs text-muted mt-1 mb-4">Qui compaiono gli strumenti che possiedi. Aggiungine uno e registra i tuoi acquisti, oppure guarda i prezzi nella scheda Mercato.</p>
               <div className="flex flex-wrap justify-center gap-2 mb-4">
                 {(ETF_CATALOG || []).slice(0, 6).map((e) => (
                   <button 
                     key={e.t} 
                     onClick={() => setAssetModal({ nome: e.nome, ticker: e.t, isin: e.isin, tipo: "ETF", mercato: e.borsa, valuta: e.val, area: AREE?.includes(e.area) ? e.area : "Globale", settore: SETTORI?.includes(e.settore) ? e.settore : "Diversificato", emittente: e.em, categoria: e.cat, sym_y: e.y || "", sym_s: e.s || "" })}
-                    className="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-slate-300 hover:bg-white/10 hover:text-white transition-all"
+                    className="px-2.5 py-1.5 rounded-full bg-raised border border-line text-xs text-ink hover:bg-field-muted hover:text-ink transition-all"
                   >
                     + {e.t}
                   </button>
                 ))}
               </div>
               <div className="flex flex-wrap justify-center gap-2">
-                <BtnPrimary onClick={() => setAssetModal({})}>+ Aggiungi strumento</BtnPrimary>
+                <BtnPrimary onClick={() => setAssetModal({})}><Plus className="h-4 w-4" aria-hidden="true" />Aggiungi strumento</BtnPrimary>
                 <BtnGhost onClick={() => setVista("mercato")}>Vedi il mercato</BtnGhost>
               </div>
             </Card>
           ) : (
             <>
               {/* Hero Portafoglio */}
-              <Card className="p-5 sm:p-6 mb-5 relative overflow-hidden" hover={false} delay={30}>
-                <div className="absolute -top-24 -right-20 w-72 h-72 rounded-full opacity-20 blur-3xl" style={{ background: (pf?.pl || 0) >= 0 ? "radial-gradient(circle,#34D399,transparent 70%)" : "radial-gradient(circle,#FB7185,transparent 70%)" }} />
+              <Card className="mb-5 p-5 sm:p-6">
                 <div className="relative flex flex-wrap items-end justify-between gap-4">
                   <div>
-                    <p className="text-sm text-slate-400 mb-1">Valore del portafoglio</p>
-                    <CountEur value={pf?.valore || 0} cls="font-display text-3xl sm:text-4xl md:text-5xl text-white tracking-tight tabular-nums" />
+                    <p className="text-sm text-muted mb-1">Valore del portafoglio</p>
+                    <CountEur value={pf?.valore || 0} cls="font-display text-4xl sm:text-5xl text-ink tabular-nums" />
                     <div className="mt-2 flex items-center gap-2 flex-wrap">
-                      <Chip tone={(pf?.pl || 0) >= 0 ? "up" : "down"}>{(pf?.pl || 0) >= 0 ? "▲" : "▼"} {eur(Math.abs(pf?.pl || 0))} ({pct(pf?.plPct || 0)})</Chip>
+                      <Chip tone={(pf?.pl || 0) >= 0 ? "up" : "down"}>{(pf?.pl || 0) >= 0 ? "+" : "−"}{eur(Math.abs(pf?.pl || 0))} ({pct(pf?.plPct || 0)})</Chip>
                       {pf?.varGiorno !== 0 && <Chip tone={(pf?.varGiorno || 0) >= 0 ? "up" : "down"}>oggi {(pf?.varGiorno || 0) >= 0 ? "+" : "−"}{eur(Math.abs(pf?.varGiorno || 0))}</Chip>}
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-xs text-slate-500">Capitale investito</p>
-                    <p className="font-display text-xl text-slate-200 tabular-nums">{eur(pf?.investito || 0)}</p>
+                    <p className="text-xs text-muted">Capitale investito</p>
+                    <p className="font-display text-xl text-ink tabular-nums">{eur(pf?.investito || 0)}</p>
                   </div>
                 </div>
                 {pf?.senzaPrezzi && (
-                  <p className="text-[11px] text-amber-300/80 mt-3">Alcuni strumenti non hanno un prezzo: aggiorna le quotazioni o inseriscilo a mano dal dettaglio.</p>
+                  <p className="text-xs text-warn mt-3">Alcuni strumenti non hanno un prezzo: aggiorna le quotazioni o inseriscilo a mano dal dettaglio.</p>
                 )}
               </Card>
 
               {/* KPI Cards */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
-                {[
-                  { l: "Profitto/perdita", v: eur(pf?.pl || 0), sub: pct(pf?.plPct || 0), tone: plTone },
-                  { l: "Rendimento annuo", v: pf?.annuo != null ? pct(pf.annuo, 1) : "—", sub: "stima annualizzata", tone: (pf?.annuo ?? 0) >= 0 ? "text-teal-300" : "text-rose-300" },
-                  { l: "Dividendi incassati", v: eur(pf?.dividendi || 0), sub: "totale storico", tone: "text-amber-300" },
-                  { l: "Realizzato", v: eur(pf?.realizzato || 0), sub: "da vendite chiuse", tone: (pf?.realizzato || 0) >= 0 ? "text-emerald-300" : "text-rose-300" },
-                ].map((c, i) => (
-                  <Card key={c.l} className="p-4" delay={i * 45}>
-                    <p className="text-xs text-slate-400">{c.l}</p>
-                    <p className={`font-display text-lg sm:text-xl mt-1 tabular-nums ${c.tone}`}>{c.v}</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">{c.sub}</p>
-                  </Card>
-                ))}
+              <div className="mb-5">
+                <StatGroup
+                  items={[
+                    { label: "Profitto o perdita", value: eur(pf?.pl || 0), hint: pct(pf?.plPct || 0), tone: plTone },
+                    { label: "Rendimento annuo", value: pf?.annuo != null ? pct(pf.annuo, 1) : "—", hint: "stima annualizzata", tone: (pf?.annuo ?? 0) >= 0 ? "text-up" : "text-down" },
+                    { label: "Dividendi incassati", value: eur(pf?.dividendi || 0), hint: "totale storico" },
+                    { label: "Realizzato", value: eur(pf?.realizzato || 0), hint: "da vendite chiuse", tone: (pf?.realizzato || 0) >= 0 ? "text-up" : "text-down" },
+                  ]}
+                />
               </div>
 
               {/* Grafici principali */}
               <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 mb-5">
-                <Card className="lg:col-span-3 p-5" hover={false} delay={160}>
+                <Card className="lg:col-span-3 p-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                    <h2 className="font-display text-white">Capitale investito nel tempo</h2>
-                    <div className="flex gap-1 bg-white/5 rounded-xl p-1 self-start sm:self-auto">
-                      {[
-                        { l: "6M", v: 6 }, 
-                        { l: "1A", v: 12 }, 
-                        { l: "3A", v: 36 }, 
-                        { l: "Tutto", v: "all" }
-                      ].map((r) => (
-                        <button 
-                          key={r.v} 
-                          onClick={() => setChartRange(r.v)} 
-                          className={`px-3 py-1 rounded-lg text-xs transition-all ${chartRange === r.v ? "bg-white/15 text-white" : "text-slate-400 hover:text-white"}`}
-                        >
-                          {r.l}
-                        </button>
-                      ))}
-                    </div>
+                    <h2 className="font-display text-lg text-ink">Capitale investito nel tempo</h2>
+                    <Segmented
+                      label="Periodo del grafico"
+                      className="self-start sm:self-auto"
+                      value={chartRange}
+                      onChange={setChartRange}
+                      options={[{ value: 6, label: "6M" }, { value: 12, label: "1A" }, { value: 36, label: "3A" }, { value: "all", label: "Tutto" }]}
+                    />
                   </div>
                   <div className="h-52 sm:h-60">
                     <ResponsiveContainer width="100%" height="100%">
                       <ComposedChart data={filteredTimeline || []} onClick={handleTimelineClick}>
-                        <defs>
-                          <linearGradient id="ginv" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#8B9DF9" stopOpacity={0.4} />
-                            <stop offset="100%" stopColor="#8B9DF9" stopOpacity={0} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid vertical={false} stroke="rgba(255,255,255,.05)" style={{ pointerEvents: 'none' }}/>
-                        <XAxis dataKey="label" tick={{ fill: "#64748B", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={16}/>
-                        <YAxis tick={{ fill: "#64748B", fontSize: 11 }} axisLine={false} tickLine={false} width={48}/>
+                        <CartesianGrid vertical={false} stroke={GRID} style={{ pointerEvents: "none" }}/>
+                        <XAxis dataKey="label" {...AXIS} minTickGap={16}/>
+                        <YAxis {...AXIS} width={48}/>
                         <Tooltip content={<ChartTip />}/>
-                        <Area type="monotone" dataKey="Investito" stroke="#A5B4FC" strokeWidth={2.5} fill="url(#ginv)" animationDuration={600} style={{ pointerEvents: "none" }}/>
-                        <Line type="monotone" dataKey="Valore" stroke="#5EEAD4" strokeWidth={2.5} dot={false} animationDuration={600} connectNulls={false} style={{ pointerEvents: "none" }}/>
+                        <Area type="monotone" dataKey="Investito" stroke="var(--muted)" strokeWidth={2.5} fill="var(--muted)" fillOpacity={0.14} animationDuration={600} style={{ pointerEvents: "none" }}/>
+                        <Line type="monotone" dataKey="Valore" stroke="var(--accent)" strokeWidth={2.5} dot={false} animationDuration={600} connectNulls={false} style={{ pointerEvents: "none" }}/>
                       </ComposedChart>
                     </ResponsiveContainer>
                   </div>
-                  <p className="text-[11px] text-slate-600 mt-2">Clicca un punto del grafico per salvare il valore di mercato a fine mese.</p>
+                  <p className="text-xs text-muted mt-2">Clicca un punto del grafico per salvare il valore di mercato a fine mese.</p>
                   {(pf?.portfolioSnapshots || []).length > 0 && (
-                    <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">
+                    <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-ink">
                       {pf.portfolioSnapshots.slice(-4).reverse().map((s) => (
-                        <div key={s.mese} className="rounded-xl bg-white/5 border border-white/10 p-2">
+                        <div key={s.mese} className="rounded-[10px] bg-raised border border-line p-2">
                           <div className="flex items-center justify-between gap-3">
                             <span>{labelMk(s.mese)}</span>
                             <span className="font-semibold tabular-nums">{eur(s.valore)}</span>
                           </div>
-                          <p className="text-[11px] text-slate-500 mt-1 truncate">{s.note || "Salvato dal grafico"}</p>
+                          <p className="text-xs text-muted mt-1 truncate">{s.note || "Salvato dal grafico"}</p>
                         </div>
                       ))}
                     </div>
                   )}
                 </Card>
 
-                <Card className="lg:col-span-2 p-5" hover={false} delay={200}>
-                  <h2 className="font-display text-white mb-3">Allocazione</h2>
+                <Card className="lg:col-span-2 p-5">
+                  <h2 className="mb-3 font-display text-lg text-ink">Allocazione</h2>
                   <div className="flex flex-col sm:flex-row lg:flex-col sm:items-center lg:items-stretch gap-3">
                     <div className="h-40 w-full sm:w-1/2 lg:w-full shrink-0">
                       <ResponsiveContainer width="100%" height="100%">
@@ -423,51 +398,50 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                           <Pie data={pf?.perAsset || []} dataKey="value" innerRadius="55%" outerRadius="85%" paddingAngle={3} animationDuration={1000}>
                             {(pf?.perAsset || []).map((e, i) => <Cell key={i} fill={e.fill} stroke="transparent" />)}
                           </Pie>
-                          {typeof ChartTip !== "undefined" && <Tooltip content={<ChartTip />} />}
+                          <Tooltip content={<ChartTip />} />
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-1.5 text-xs flex-1">
+                    <div className="grid flex-1 grid-cols-1 gap-y-1.5 text-sm">
                       {(pf?.perAsset || []).slice(0, 8).map((d) => (
                         <div key={d.name} className="flex items-center justify-between gap-2 min-w-0">
-                          <span className="flex items-center gap-1.5 text-slate-300 truncate"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: d.fill }} />{d.name}</span>
-                          <span className="text-slate-400 tabular-nums shrink-0">{d.peso?.toFixed(0)}%</span>
+                          <span className="flex items-center gap-1.5 text-ink truncate"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: d.fill }} />{d.name}</span>
+                          <span className="text-muted tabular-nums shrink-0">{d.peso?.toFixed(0)}%</span>
                         </div>
                       ))}
-                      {!pf?.perAsset?.length && <p className="text-slate-500 col-span-2">Nessuna posizione aperta.</p>}
+                      {!pf?.perAsset?.length && <p className="text-muted">Nessuna posizione aperta.</p>}
                     </div>
                   </div>
                 </Card>
               </div>
 
               {/* Posizioni */}
-              <Card className="p-4 sm:p-5 mb-5" hover={false} delay={240}>
+              <Card className="p-4 sm:p-5 mb-5">
                 <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-                  <h2 className="font-display text-white">Posizioni</h2>
-                  <BtnGhost onClick={() => setTradeModal({})} className="py-1.5! text-xs!">+ Operazione</BtnGhost>
+                  <h2 className="font-display text-lg text-ink">Posizioni</h2>
+                  <BtnGhost onClick={() => setTradeModal({})}><Plus className="h-4 w-4" aria-hidden="true" />Operazione</BtnGhost>
                 </div>
                 <div className="space-y-2">
                   {(pf?.posizioni || []).map((p, i) => (
                     <button 
                       key={p.id} 
                       onClick={() => setDettaglio(p.id)}
-                      className="w-full text-left flex items-center gap-3 p-3 rounded-xl bg-white/4 border border-white/6 hover:bg-white/[0.07] hover:border-white/15 transition-all"
-                      style={{ animation: "fadeUp .4s both", animationDelay: `${Math.min(i, 8) * 40}ms` }}
+                      className="flex w-full items-center gap-3 rounded-[10px] border border-line bg-raised p-3 text-left transition-colors hover:border-edge hover:bg-field-muted"
                     >
-                      <span className="w-10 h-10 rounded-xl grid place-items-center text-[11px] font-semibold shrink-0" style={{ background: PALETTE[i % PALETTE.length] + "1f", border: `1px solid ${PALETTE[i % PALETTE.length]}33`, color: PALETTE[i % PALETTE.length] }}>
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-semibold text-ink max-[359px]:hidden" style={{ background: PALETTE[i % PALETTE.length] + "40" }}>
                         {(p.ticker || p.nome).slice(0, 4)}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm text-white truncate">{p.nome}</p>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {p.qta > 0 ? `${p.qta.toLocaleString("it-IT", { maximumFractionDigits: 4 })} quote · medio ${eur(p.medio)}` : "posizione chiusa"}
-                          {p.prezzo ? ` · ultimo ${eur(p.prezzo)}` : " · prezzo mancante"}
+                        <p className="text-sm text-ink truncate">{p.nome}</p>
+                        <p className="text-xs text-muted truncate">
+                          {p.qta > 0 ? `${p.qta.toLocaleString("it-IT", { maximumFractionDigits: 4 })} quote, medio ${eur(p.medio)}` : "posizione chiusa"}
+                          {p.prezzo ? `, ultimo ${eur(p.prezzo)}` : ", prezzo mancante"}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="text-sm text-white tabular-nums">{eur(p.valore)}</p>
+                        <p className="text-sm text-ink tabular-nums">{eur(p.valore)}</p>
                         {p.qta > 0 && p.prezzo > 0 && (
-                          <p className={`text-[11px] tabular-nums ${p.pl >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{p.pl >= 0 ? "+" : ""}{eur(p.pl)} · {pct(p.plPct, 1)}</p>
+                          <p className={`text-xs tabular-nums ${p.pl >= 0 ? "text-up" : "text-down"}`}>{p.pl >= 0 ? "+" : ""}{eur(p.pl)} ({pct(p.plPct, 1)})</p>
                         )}
                       </div>
                     </button>
@@ -477,24 +451,22 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
 
               {/* Ripartizioni */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {[["Area geografica", pf?.perArea || []], ["Settore", pf?.perSettore || []], ["Valuta", pf?.perValuta || []]].map(([titolo, dati], k) => {
+                {[["Area geografica", pf?.perArea || []], ["Settore", pf?.perSettore || []], ["Valuta", pf?.perValuta || []]].map(([titolo, dati]) => {
                   const tot = dati.reduce((s, d) => s + d.value, 0) || 1;
                   return (
-                    <Card key={titolo} className="p-4" hover={false} delay={280 + k * 40}>
-                      <p className="text-xs uppercase tracking-wider text-slate-500 mb-2.5">{titolo}</p>
+                    <Card key={titolo} className="p-4">
+                      <h2 className="mb-2.5 text-sm font-semibold text-muted">{titolo}</h2>
                       <div className="space-y-2">
                         {dati.map((d) => (
                           <div key={d.name}>
                             <div className="flex justify-between text-xs mb-1">
-                              <span className="text-slate-300 truncate">{d.name}</span>
-                              <span className="text-slate-400 tabular-nums">{((d.value / tot) * 100).toFixed(0)}%</span>
+                              <span className="text-ink truncate">{d.name}</span>
+                              <span className="text-muted tabular-nums">{((d.value / tot) * 100).toFixed(0)}%</span>
                             </div>
-                            <div className="h-1.5 rounded-full bg-white/5 overflow-hidden">
-                              <div className="h-full rounded-full transition-all duration-700" style={{ width: `${(d.value / tot) * 100}%`, background: d.fill }} />
-                            </div>
+                            <Meter className="h-1.5" label={`${d.name}: ${((d.value / tot) * 100).toFixed(0)}%`} max={tot} segments={[{ key: d.name, value: d.value, color: d.fill }]} />
                           </div>
                         ))}
-                        {!dati.length && <p className="text-xs text-slate-500">Nessun dato.</p>}
+                        {!dati.length && <p className="text-xs text-muted">Nessun dato.</p>}
                       </div>
                     </Card>
                   );
@@ -509,7 +481,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
       {typeof AssetModal !== "undefined" && <AssetModal open={!!assetModal} asset={assetModal} onClose={() => setAssetModal(null)} onSave={saveAsset} />}
       {typeof TradeModal !== "undefined" && <TradeModal open={!!tradeModal} trade={tradeModal} assets={assets} data={data} onClose={() => setTradeModal(null)} onSave={saveTrade} />}
       
-      <Modal open={snapshotModalOpen} onClose={() => setSnapshotModalOpen(false)} title={snapshotModalOpen ? `Valutazione fine mese · ${labelMk(snapshotMonth)}` : "Valutazione fine mese"}>
+      <Modal open={snapshotModalOpen} onClose={() => setSnapshotModalOpen(false)} title={snapshotModalOpen ? `Valutazione di ${labelMk(snapshotMonth).toLowerCase()}` : "Valutazione fine mese"}>
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -537,7 +509,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
             <Label>Nota</Label>
             <Input value={snapshotNote} onChange={(e) => setSnapshotNote(e.target.value)} placeholder="Es. valore report broker" />
           </div>
-          <p className="text-[11px] text-slate-500">Inserisci un valore manuale o modifica quello esistente per questo mese. Il grafico usa la valutazione manuale quando presente.</p>
+          <p className="text-xs text-muted">Inserisci un valore manuale o modifica quello esistente per questo mese. Il grafico usa la valutazione manuale quando presente.</p>
         </div>
         <div className="modal-actions flex justify-end gap-3 mt-5">
           <BtnGhost onClick={() => setSnapshotModalOpen(false)}>Annulla</BtnGhost>
@@ -598,60 +570,54 @@ function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete, onDelT
 
   // Rimossa la variabile inutilizzata 'acquisti'
   const su = pos.pl >= 0;
-  const linea = su ? "#34D399" : "#FB7185";
+  const linea = su ? "var(--up)" : "var(--down)";
 
   return createPortal(
     <div className="fixed inset-0 z-75 overflow-y-auto" style={{ animation: "fadeIn .2s both" }}>
-      <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="theme-surface relative max-w-3xl mx-auto sm:my-8 rounded-none sm:rounded-3xl overflow-hidden border-0 sm:border border-white/10 min-h-full sm:min-h-0"
-        style={{ background: "rgba(12,15,23,.98)", animation: "popIn .32s cubic-bezier(.22,1,.36,1) both", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <div className="fixed inset-0 bg-black/70 " onClick={onClose} />
+      <div className="relative mx-auto min-h-full max-w-3xl overflow-hidden rounded-none border-0 border-line bg-card sm:my-8 sm:min-h-0 sm:rounded-3xl sm:border"
+        style={{ animation: "popIn .32s cubic-bezier(.22,1,.36,1) both", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom)" }}>
         <div className="p-4 sm:p-6">
           <div className="flex items-start justify-between gap-3 mb-4">
             <div className="min-w-0">
-              <p className="text-[11px] uppercase tracking-wider text-slate-500">{pos.tipo} · {pos.mercato || pos.valuta}</p>
-              <h2 className="font-display text-xl sm:text-2xl text-white truncate">{pos.nome}</h2>
-              <p className="text-xs text-slate-500">{[pos.ticker, pos.isin, pos.broker].filter(Boolean).join(" · ")}</p>
+              <h2 className="font-display text-xl sm:text-2xl text-ink truncate">{pos.nome}</h2>
+              <p className="text-xs text-muted">{[pos.tipo, pos.mercato || pos.valuta, pos.ticker, pos.isin, pos.broker].filter(Boolean).join(", ")}</p>
             </div>
-            <button onClick={onClose} aria-label="Chiudi" className="w-11 h-11 shrink-0 rounded-full bg-white/5 hover:bg-white/10 text-slate-300 transition-all hover:rotate-90">✕</button>
+            <button onClick={onClose} aria-label="Chiudi" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line text-ink hover:bg-field-muted"><X className="h-5 w-5" aria-hidden="true" /></button>
           </div>
 
           <div className="flex flex-wrap items-end gap-4 mb-4">
             <div>
-              <p className="font-display text-3xl text-white tabular-nums">{pos.prezzo ? eur(pos.prezzo) : "—"}</p>
-              {pos.varGiorno != null && <span className={`text-sm ${pos.varGiorno >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{pct(pos.varGiorno)} oggi</span>}
+              <p className="font-display text-3xl text-ink tabular-nums">{pos.prezzo ? eur(pos.prezzo) : "—"}</p>
+              {pos.varGiorno != null && <span className={`text-sm ${pos.varGiorno >= 0 ? "text-up" : "text-down"}`}>{pct(pos.varGiorno)} oggi</span>}
             </div>
             <div className="ml-auto text-right">
-              <p className="text-xs text-slate-500">Valore posizione</p>
-              <p className="font-display text-xl text-white tabular-nums">{eur(pos.valore)}</p>
-              {pos.qta > 0 && pos.prezzo > 0 && <span className={`text-xs ${su ? "text-emerald-300" : "text-rose-300"}`}>{su ? "+" : ""}{eur(pos.pl)} · {pct(pos.plPct, 1)}</span>}
+              <p className="text-xs text-muted">Valore posizione</p>
+              <p className="font-display text-xl text-ink tabular-nums">{eur(pos.valore)}</p>
+              {pos.qta > 0 && pos.prezzo > 0 && <span className={`text-xs ${su ? "text-up" : "text-down"}`}>{su ? "+" : ""}{eur(pos.pl)} ({pct(pos.plPct, 1)})</span>}
             </div>
           </div>
 
           {/* grafico andamento */}
-          <div className="h-48 sm:h-56 rounded-2xl border border-white/6 bg-white/2 mb-4 p-2">
+          <div className="h-48 sm:h-56 rounded-2xl border border-line bg-raised mb-4 p-2">
             {caricando ? (
               <div className="h-full grid place-items-center"><Spinner size={18} /></div>
             ) : serie?.length ? (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={serie}>
-                  <defs>
-                    <linearGradient id="gass" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={linea} stopOpacity={0.35} /><stop offset="100%" stopColor={linea} stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="data" tick={{ fill: "#64748B", fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={40} />
+                  <XAxis dataKey="data" {...AXIS} minTickGap={40} />
                   <YAxis domain={["dataMin", "dataMax"]} hide />
-                  {typeof ChartTip !== "undefined" && <Tooltip content={<ChartTip />} />}
-                  <Area type="monotone" dataKey="prezzo" name="Prezzo" stroke={linea} strokeWidth={2} fill="url(#gass)" animationDuration={900} />
+                  <Tooltip content={<ChartTip />} />
+                  <Area type="monotone" dataKey="prezzo" name="Prezzo" stroke={linea} strokeWidth={2} fill={linea} fillOpacity={0.14} animationDuration={900} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
               <div className="h-full grid place-items-center text-center px-4">
                 <div>
-                  <p className="text-xs text-slate-500">Storico non disponibile senza un provider di quotazioni.</p>
+                  <p className="text-xs text-muted">Storico non disponibile senza un provider di quotazioni.</p>
                   <div className="flex gap-2 mt-2 justify-center">
-                    <Input type="number" step="0.0001" placeholder="prezzo attuale" value={prezzoManuale} onChange={(e) => setPrezzoManuale(e.target.value)} className="w-32! py-1.5! text-xs!" />
-                    <BtnGhost onClick={() => { const v = Number(prezzoManuale); if (v > 0) { onPrezzo(v); setPrezzoManuale(""); } }} className="py-1.5! text-xs!">Aggiorna</BtnGhost>
+                    <Input type="number" step="0.0001" placeholder="prezzo attuale" value={prezzoManuale} onChange={(e) => setPrezzoManuale(e.target.value)} className="w-36!" />
+                    <BtnGhost onClick={() => { const v = Number(prezzoManuale); if (v > 0) { onPrezzo(v); setPrezzoManuale(""); } }}>Aggiorna</BtnGhost>
                   </div>
                 </div>
               </div>
@@ -665,50 +631,50 @@ function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete, onDelT
               { l: "Investito", v: eur(pos.costo) },
               { l: "Commissioni", v: eur(pos.commissioni) },
             ].map((c) => (
-              <div key={c.l} className="rounded-xl bg-white/4 border border-white/6 p-3">
-                <p className="text-[10px] text-slate-500">{c.l}</p>
-                <p className="text-sm text-white tabular-nums mt-0.5">{c.v}</p>
+              <div key={c.l} className="rounded-[10px] bg-raised border border-line p-3">
+                <p className="text-xs text-muted">{c.l}</p>
+                <p className="text-sm text-ink tabular-nums mt-0.5">{c.v}</p>
               </div>
             ))}
           </div>
 
           {(pos.area || pos.settore || pos.note) && (
-            <div className="rounded-xl bg-white/3 border border-white/6 p-3 mb-4">
+            <div className="rounded-[10px] bg-raised border border-line p-3 mb-4">
               <div className="flex flex-wrap gap-2 mb-1.5">
                 {pos.area && <Chip>{pos.area}</Chip>}
                 {pos.settore && <Chip>{pos.settore}</Chip>}
                 {pos.valuta && <Chip>{pos.valuta}</Chip>}
               </div>
-              {pos.note && <p className="text-xs text-slate-400 leading-relaxed">{pos.note}</p>}
+              {pos.note && <p className="text-xs text-muted leading-relaxed">{pos.note}</p>}
             </div>
           )}
 
           <div className="flex items-center justify-between mb-2">
-            <p className="text-xs uppercase tracking-wider text-slate-500">Storico operazioni</p>
-            <BtnGhost onClick={() => onTrade(pos.id)} className="py-1.5! text-xs!">+ Operazione</BtnGhost>
+            <p className="text-xs text-muted">Storico operazioni</p>
+            <BtnGhost onClick={() => onTrade(pos.id)}><Plus className="h-4 w-4" aria-hidden="true" />Operazione</BtnGhost>
           </div>
-          <div className="divide-y divide-white/5 mb-4">
+          <div className="divide-y divide-line mb-4">
             {(pos.ops || []).slice().reverse().map((o) => (
               <div key={o.id} className="group flex items-center gap-3 py-2.5">
-                <span className={`w-8 h-8 rounded-lg grid place-items-center text-xs shrink-0 ${o.tipo === "acquisto" ? "bg-emerald-400/15 text-emerald-300" : o.tipo === "vendita" ? "bg-rose-400/15 text-rose-300" : "bg-amber-400/15 text-amber-300"}`}>
-                  {o.tipo === "acquisto" ? "↓" : o.tipo === "vendita" ? "↑" : "€"}
+                <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${o.tipo === "acquisto" ? "bg-up/10 text-up" : o.tipo === "vendita" ? "bg-down/10 text-down" : "bg-warn/10 text-warn"}`}>
+                  {o.tipo === "acquisto" ? <ArrowDownLeft className="h-4 w-4" /> : o.tipo === "vendita" ? <ArrowUpRight className="h-4 w-4" /> : <Coins className="h-4 w-4" />}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm text-white capitalize">{o.tipo}</p>
-                  <p className="text-[11px] text-slate-500">{typeof fmtDate !== "undefined" ? fmtDate(o.data) : o.data} · {(o.quantita || 0).toLocaleString("it-IT", { maximumFractionDigits: 4 })} × {eur(o.prezzo)}{o.commissioni ? ` · comm. ${eur(o.commissioni)}` : ""}</p>
+                  <p className="text-sm text-ink capitalize">{o.tipo}</p>
+                  <p className="text-xs text-muted">{fmtDate(o.data)}, {(o.quantita || 0).toLocaleString("it-IT", { maximumFractionDigits: 4 })} × {eur(o.prezzo)}{o.commissioni ? `, commissioni ${eur(o.commissioni)}` : ""}</p>
                 </div>
-                <span className="text-sm text-slate-200 tabular-nums">{eur(o.quantita * o.prezzo)}</span>
-                <button onClick={() => onDelTrade(o.id)} className="w-7 h-7 rounded-lg bg-white/5 hover:bg-rose-500/20 text-xs text-slate-400 hover:text-rose-300 opacity-0 group-hover:opacity-100 transition-all">🗑</button>
+                <span className="text-sm text-ink tabular-nums">{eur(o.quantita * o.prezzo)}</span>
+                <button onClick={() => onDelTrade(o.id)} aria-label="Elimina operazione" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
               </div>
             ))}
             {!(pos.ops || []).length && <EmptyState text="Nessuna operazione registrata." />}
           </div>
 
-          <div className="modal-actions flex flex-wrap items-center gap-2 pt-3 border-t border-white/6">
+          <div className="modal-actions flex flex-wrap items-center gap-2 pt-3 border-t border-line">
             <BtnGhost onClick={() => onEdit(pos)}>Modifica</BtnGhost>
-            <button onClick={() => onDelete(pos)} className="text-xs text-rose-300/70 hover:text-rose-300 px-2 transition-colors">Elimina</button>
+            <button onClick={() => onDelete(pos)} className="min-h-11 px-2 text-sm text-down hover:underline">Elimina</button>
             <div className="flex-1" />
-            <BtnPrimary onClick={() => onTrade(pos.id)}>+ Operazione</BtnPrimary>
+            <BtnPrimary onClick={() => onTrade(pos.id)}><Plus className="h-4 w-4" aria-hidden="true" />Operazione</BtnPrimary>
           </div>
         </div>
       </div>
@@ -794,75 +760,73 @@ function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
   }, [onCaricaReady, carica]);
 
   return (
-    <div style={{ animation: "fadeUp .4s both" }}>
-      <Card className="p-4 mb-4" hover={false}>
+    <div>
+      <Card className="p-4 mb-4">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="font-display text-white">Mercato</h2>
-            <p className="text-xs text-slate-500 mt-0.5">I principali ETF europei con prezzo e andamento a 90 giorni. Aggiungine uno al portafoglio per registrare i tuoi acquisti.</p>
+            <h2 className="font-display text-lg text-ink">Mercato</h2>
+            <p className="text-xs text-muted mt-0.5">I principali ETF europei con prezzo e andamento a 90 giorni. Aggiungine uno al portafoglio per registrare i tuoi acquisti.</p>
           </div>
           <div className="flex gap-2 shrink-0">
             <Input placeholder="Filtra…" value={filtro} onChange={(e) => setFiltro(e.target.value)} className="w-32!" />
             {caricando ? (
               <BtnGhost onClick={() => { stop.current = true; }}>Interrompi</BtnGhost>
             ) : (
-              <BtnPrimary onClick={carica}>⟳ Quotazioni ({lista.length})</BtnPrimary>
+              <BtnPrimary onClick={carica}><RefreshCw className="h-4 w-4" aria-hidden="true" />Quotazioni ({lista.length})</BtnPrimary>
             )}
           </div>
         </div>
         {progresso && (
           <div className="mt-3">
-            <div className="flex justify-between text-[11px] text-slate-400 mb-1">
+            <div className="flex justify-between text-xs text-muted mb-1">
               <span>Carico {progresso.corrente}…</span>
               <span className="tabular-nums">{progresso.fatti} / {progresso.totale}</span>
             </div>
-            <div className="h-1.5 rounded-full bg-white/5 overflow-hidden">
-              <div className="h-full rounded-full bg-linear-to-r from-indigo-400 to-teal-300 transition-all duration-300" style={{ width: `${(progresso.fatti / progresso.totale) * 100}%` }} />
-            </div>
+            <Meter className="h-1.5" label="Avanzamento del caricamento" max={progresso.totale} segments={[{ key: "fatti", value: progresso.fatti, color: "var(--accent)" }]} />
           </div>
         )}
         {errore && (
-          <div className="mt-3 rounded-xl border border-amber-400/25 bg-amber-500/[0.07] p-3">
-            <p className="text-xs text-amber-200">Nessuna quotazione recuperata.</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">{errore}</p>
-            <p className="text-[11px] text-slate-500 mt-1">Controlla il ponte in Impostazioni: dev'essere un indirizzo che inoltra le richieste, con <code className="text-indigo-300">{"{url}"}</code> al posto della destinazione.</p>
+          <div className="mt-3 rounded-[10px] border border-warn/40 bg-warn/10 p-3">
+            <p className="text-xs text-warn">Nessuna quotazione recuperata.</p>
+            <p className="text-xs text-muted mt-0.5">{errore}</p>
+            <p className="text-xs text-muted mt-1">Controlla il ponte in Impostazioni: dev'essere un indirizzo che inoltra le richieste, con <code className="text-accent-ink">{"{url}"}</code> al posto della destinazione.</p>
           </div>
         )}
       </Card>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {lista.map((e, i) => {
+        {lista.map((e) => {
           const q = dati[e.t];
           const su = (q?.variazione ?? 0) >= 0;
           const gia = posseduti.has((e.isin || e.t).toUpperCase());
           return (
-            <Card key={e.t + e.borsa} className="w-full min-w-0 p-4" delay={Math.min(i, 10) * 35}>
+            <Card key={e.t + e.borsa} className="w-full min-w-0 p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-semibold text-indigo-300">{e.t}</span>
+                    <span className="text-xs font-semibold text-muted">{e.t}</span>
                     {gia && <Chip tone="up">in portafoglio</Chip>}
                   </div>
-                  <p className="text-sm text-white truncate mt-0.5">{e.nome}</p>
-                  <p className="text-[11px] text-slate-500 truncate">{e.isin ? e.isin + " · " : ""}{e.borsa} · {e.em}</p>
+                  <p className="text-sm text-ink truncate mt-0.5">{e.nome}</p>
+                  <p className="text-xs text-muted truncate">{[e.isin, e.borsa, e.em].filter(Boolean).join(", ")}</p>
                 </div>
-                {typeof Sparkline !== "undefined" && <Sparkline punti={q?.storico} />}
+                <Sparkline punti={q?.storico} />
               </div>
               <div className="flex items-end justify-between gap-2 mt-3">
                 <div>
                   {q ? (
                     <>
-                      <p className="font-display text-lg text-white tabular-nums">{eur(q.prezzo)}</p>
-                      <p className={`text-[11px] tabular-nums ${su ? "text-emerald-300" : "text-rose-300"}`}>
-                        {q.variazione != null ? `${su ? "▲" : "▼"} ${Math.abs(q.variazione).toFixed(2)}%` : "—"}
-                        <span className="text-slate-600 ml-1.5">{q.fonte}</span>
+                      <p className="font-display text-lg text-ink tabular-nums">{eur(q.prezzo)}</p>
+                      <p className={`text-xs tabular-nums ${su ? "text-up" : "text-down"}`}>
+                        {q.variazione != null ? `${su ? "+" : "−"}${Math.abs(q.variazione).toFixed(2)}%` : "—"}
+                        <span className="text-muted ml-1.5">{q.fonte}</span>
                       </p>
                     </>
                   ) : (
-                    <p className="text-xs text-slate-600">{caricando ? "…" : "prezzo non caricato"}</p>
+                    <p className="text-xs text-muted">{caricando ? "…" : "prezzo non caricato"}</p>
                   )}
                 </div>
-                <BtnGhost onClick={() => onAggiungi(e, q)} className="py-1.5! text-xs!">{gia ? "Nuovo acquisto" : "+ Portafoglio"}</BtnGhost>
+                <BtnGhost onClick={() => onAggiungi(e, q)}>{gia ? "Nuovo acquisto" : "Aggiungi"}</BtnGhost>
               </div>
             </Card>
           );
@@ -942,20 +906,20 @@ function AssetModal({ open, asset, onClose, onSave }) {
             <Label>Cerca lo strumento</Label>
             <Input value={ricerca} onChange={(e) => setRicerca(e.target.value)} placeholder="Scrivi VWCE, SWDA, CSSPX, EIMI, un ISIN o un nome…" />
             {risultati.length > 0 && (
-              <div className="theme-popover absolute z-30 mt-1 w-full rounded-xl overflow-hidden border border-white/15 shadow-2xl max-h-60 overflow-y-auto" style={{ background: "rgba(14,17,26,.97)", backdropFilter: "blur(20px)", animation: "popIn .18s both" }}>
+              <div className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-[10px] border border-edge bg-raised shadow-lg" style={{ animation: "popIn .18s both" }}>
                 {risultati.map((e) => (
-                  <button key={e.t + e.borsa} onClick={() => scegli(e)} className="w-full flex items-start gap-2 px-3 py-2 text-left hover:bg-white/10 transition-colors border-b border-white/4 last:border-0">
-                    <span className="text-[11px] font-semibold text-indigo-300 w-14 shrink-0 mt-0.5">{e.t}</span>
+                  <button key={e.t + e.borsa} onClick={() => scegli(e)} className="w-full flex items-start gap-2 px-3 py-2 text-left hover:bg-field-muted transition-colors border-b border-line last:border-0">
+                    <span className="text-xs font-semibold text-accent-ink w-14 shrink-0 mt-0.5">{e.t}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="text-sm text-white block truncate">{e.nome}</span>
-                      <span className="text-[11px] text-slate-500 block truncate">{e.isin ? e.isin + " · " : ""}{e.borsa} · {e.em}</span>
+                      <span className="text-sm text-ink block truncate">{e.nome}</span>
+                      <span className="text-xs text-muted block truncate">{[e.isin, e.borsa, e.em].filter(Boolean).join(", ")}</span>
                     </span>
-                    <span className="text-[10px] text-slate-600 shrink-0 mt-0.5">{e.val}</span>
+                    <span className="text-xs text-muted shrink-0 mt-0.5">{e.val}</span>
                   </button>
                 ))}
               </div>
             )}
-            <p className="text-[11px] text-slate-500 mt-1">Oppure compila i campi a mano qui sotto.</p>
+            <p className="text-xs text-muted mt-1">Oppure compila i campi a mano qui sotto.</p>
           </div>
         )}
         <div><Label>Nome</Label><Input required data-modal-invalid={String(!f.nome.trim())} value={f.nome} onChange={(e) => set("nome", e.target.value)} placeholder="es. Vanguard FTSE All-World" /></div>
@@ -974,8 +938,8 @@ function AssetModal({ open, asset, onClose, onSave }) {
           <div><Label>Settore</Label><Select value={f.settore} onChange={(e) => set("settore", e.target.value)}>{settoriList.map((s2) => <option key={s2}>{s2}</option>)}</Select></div>
         </div>
         <div><Label>Note</Label><Input value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="TER, politica dividendi, strategia…" /></div>
-        {(f.emittente || f.categoria) && <p className="text-[11px] text-slate-500">{[f.emittente, f.categoria].filter(Boolean).join(" · ")}</p>}
-        <p className="text-[11px] text-slate-500">Scegliendo dall'elenco, i simboli per le quotazioni vengono impostati da soli.</p>
+        {(f.emittente || f.categoria) && <p className="text-xs text-muted">{[f.emittente, f.categoria].filter(Boolean).join(", ")}</p>}
+        <p className="text-xs text-muted">Scegliendo dall'elenco, i simboli per le quotazioni vengono impostati da soli.</p>
       </div>
       <div className="modal-actions flex justify-end gap-3 mt-5">
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
@@ -1020,11 +984,7 @@ function TradeForm({ open, trade, assets, data, onClose, onSave }) {
   return (
     <Modal open={open} onClose={onClose} title={f.id ? "Modifica operazione" : "Nuova operazione"}>
       <div className="space-y-3">
-        <div className="flex gap-1 bg-white/5 rounded-xl p-1">
-          {[{ v: "acquisto", l: "Acquisto" }, { v: "vendita", l: "Vendita" }, { v: "dividendo", l: "Dividendo" }].map((t) => (
-            <button key={t.v} onClick={() => set("tipo", t.v)} className={`flex-1 py-1.5 rounded-lg text-sm transition-all ${f.tipo === t.v ? "bg-white/15 text-white" : "text-slate-400"}`}>{t.l}</button>
-          ))}
-        </div>
+        <Segmented block label="Tipo di operazione" value={f.tipo} onChange={(tipo) => set("tipo", tipo)} options={[{ value: "acquisto", label: "Acquisto" }, { value: "vendita", label: "Vendita" }, { value: "dividendo", label: "Dividendo" }]} />
         <div><Label>Strumento</Label><Select required value={f.assetId} onChange={(e) => set("assetId", e.target.value)}><option value="">Seleziona uno strumento...</option>{assetsList.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select></div>
         <div className="grid grid-cols-2 gap-3">
           <div><Label>{f.tipo === "dividendo" ? "Quote possedute" : "Quantità"}</Label><Input required type="number" min="0.0001" step="0.0001" value={f.quantita} onChange={(e) => set("quantita", e.target.value)} placeholder="10" /></div>
@@ -1036,9 +996,9 @@ function TradeForm({ open, trade, assets, data, onClose, onSave }) {
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div><Label>Commissioni</Label><Input type="number" step="0.01" value={f.commissioni} onChange={(e) => set("commissioni", e.target.value)} placeholder="2,95" /></div>
-          <div className="flex items-end"><p className="text-[11px] text-slate-500">Il conto selezionato verrà usato per registrare automaticamente il movimento di spesa.</p></div>
+          <div className="flex items-end"><p className="text-xs text-muted">Il conto selezionato verrà usato per registrare automaticamente il movimento di spesa.</p></div>
         </div>
-        {totale > 0 && <p className="text-[11px] text-slate-500">Totale operazione: <b className="text-white">{typeof eur !== "undefined" ? eur(totale) : totale}</b></p>}
+        {totale > 0 && <p className="text-xs text-muted">Totale operazione: <b className="text-ink">{typeof eur !== "undefined" ? eur(totale) : totale}</b></p>}
         <div><Label>Note</Label><Input value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="PAC mensile…" /></div>
       </div>
       <div className="modal-actions flex justify-end gap-3 mt-5">

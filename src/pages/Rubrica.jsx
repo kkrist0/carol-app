@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Mail, Phone, Plus, Trash2, UserRound } from "lucide-react";
+import { Mail, Phone, Plus, Trash2 } from "lucide-react";
 import { BtnGhost, BtnPrimary } from "../components/Buttons";
 import { Card } from "../components/Card";
+import { PageHeader } from "../components/ui/PageHeader";
 import { Input, Label } from "../components/Forms";
 import Modal from "../components/Modal";
 import { contactFullName } from "../utils/contacts";
@@ -63,35 +64,30 @@ export function Rubrica({ data, update, notify, setConfirmDlg }) {
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
-      <header className="page-header mb-5" style={{ animation: "fadeUp .5s both" }}>
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Rubrica personale</p>
-          <h1 className="mt-1 font-display text-xl text-white sm:text-2xl">Rubrica</h1>
-          <p className="mt-1 text-xs text-slate-400">Persone con cui condividi spesso pagamenti e crediti.</p>
-        </div>
+      <PageHeader title="Rubrica">
         <BtnPrimary onClick={() => setEditing({})}>
-          <Plus className="mr-1 inline h-4 w-4" />Nuovo contatto
+          <Plus className="h-4 w-4" aria-hidden="true" />Nuovo contatto
         </BtnPrimary>
-      </header>
+      </PageHeader>
 
       {contacts.length ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {contacts.map((contact, index) => (
-            <Card key={contact.id} className="p-4 sm:p-5" delay={60 + index * 35}>
+          {contacts.map((contact) => (
+            <Card key={contact.id} className="p-4 sm:p-5">
               <div className="flex items-start gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-400/10 text-indigo-200">
-                  <UserRound className="h-5 w-5" />
+                <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-field-muted font-display text-ink">
+                  {contactFullName(contact).slice(0, 1).toUpperCase()}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-white">{contactFullName(contact)}</p>
+                  <p className="truncate text-[15px] font-semibold text-ink">{contactFullName(contact)}</p>
                   {contact.email && (
-                    <p className="mt-1 flex min-w-0 items-center gap-1.5 truncate text-xs text-slate-400">
+                    <p className="mt-1 flex min-w-0 items-center gap-1.5 truncate text-xs text-muted">
                       <Mail className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">{contact.email}</span>
                     </p>
                   )}
                   {contact.telefono && (
-                    <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
                       <Phone className="h-3.5 w-3.5 shrink-0" />
                       <span>{contact.telefono}</span>
                     </p>
@@ -99,12 +95,12 @@ export function Rubrica({ data, update, notify, setConfirmDlg }) {
                 </div>
               </div>
               <div className="mt-4 flex justify-end gap-2">
-                <BtnGhost onClick={() => setEditing(contact)} className="px-3! py-1.5! text-xs!">Modifica</BtnGhost>
+                <BtnGhost onClick={() => setEditing(contact)}>Modifica</BtnGhost>
                 <button
                   type="button"
                   onClick={() => deleteContact(contact)}
                   aria-label={`Elimina ${contactFullName(contact)} dalla Rubrica`}
-                  className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-rose-400/10 hover:text-rose-300"
+                  className="rounded-full p-2 text-muted transition-colors hover:bg-down/10 hover:text-down"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -113,8 +109,8 @@ export function Rubrica({ data, update, notify, setConfirmDlg }) {
           ))}
         </div>
       ) : (
-        <Card className="p-6" hover={false}>
-          <p className="text-center text-sm text-slate-400">La Rubrica è vuota. Aggiungi un contatto per selezionarlo rapidamente nei crediti.</p>
+        <Card className="p-6">
+          <p className="text-center text-sm text-muted">La Rubrica è vuota. Aggiungi un contatto per selezionarlo rapidamente nei crediti.</p>
         </Card>
       )}
 

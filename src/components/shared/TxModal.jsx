@@ -1,8 +1,9 @@
 import { useState, useCallback, useMemo } from "react";
 import { getCategoryGroups, todayISO } from "../../utils/helpers";
 import { Input, Label, Select } from "../Forms";
+import { Segmented } from "../ui/Segmented";
 import Modal from "../Modal";
-import { BtnGhost, BtnPrimary } from "../Buttons";
+import { BtnGhost, BtnPrimary, BtnDanger } from "../Buttons";
 import { metodiEntrata, metodiSpesa } from "../../config/constants";
 import { CompanyAutocomplete } from "./CompanyAutocomplete";
 import { ContaSubito } from "./ContaSubito";
@@ -98,39 +99,36 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
 
   return (
     <Modal open={open} onClose={onClose} title={isEdit ? "Modifica movimento" : "Nuovo movimento"}>
-      <div className="flex gap-1 bg-white/5 rounded-xl p-1 mb-4">
-        {[{ v: "spesa", l: "Spesa" }, { v: "entrata", l: "Entrata" }, { v: "trasferimento", l: "Trasferimento" }].map((t) => (
-          <button 
-            key={t.v} 
-            onClick={() => {
-              const newMetodi = t.v === "entrata" ? metodiEntrata : metodiSpesa;
-              setForm((f) => {
-                let newNote = f.note;
-                if (t.v === "trasferimento") {
-                  if (!newNote || newNote.startsWith("Trasferimento:")) {
-                    newNote = getTransferNote(f.conto, f.contoDest);
-                  }
-                } else if (f.tipo === "trasferimento" && newNote.startsWith("Trasferimento:")) {
-                  newNote = ""; 
-                }
+      <Segmented
+        block
+        className="mb-4"
+        label="Tipo di movimento"
+        value={form.tipo}
+        options={[{ value: "spesa", label: "Spesa" }, { value: "entrata", label: "Entrata" }, { value: "trasferimento", label: "Trasferimento" }]}
+        onChange={(tipo) => {
+        const newMetodi = tipo === "entrata" ? metodiEntrata : metodiSpesa;
+        setForm((f) => {
+          let newNote = f.note;
+          if (tipo === "trasferimento") {
+            if (!newNote || newNote.startsWith("Trasferimento:")) {
+              newNote = getTransferNote(f.conto, f.contoDest);
+            }
+          } else if (f.tipo === "trasferimento" && newNote.startsWith("Trasferimento:")) {
+            newNote = ""; 
+          }
 
-                return { 
-                  ...f, 
-                  tipo: t.v, 
-                  categoria: t.v === f.tipo ? f.categoria : "", 
-                  sottocategoria: "",
-                  metodo: t.v === "trasferimento" ? "Trasferimento" : (newMetodi.includes(f.metodo) ? f.metodo : newMetodi[0]),
-                  note: newNote
-                };
-              });
-            }} 
-            className={`flex-1 py-1.5 rounded-lg text-sm transition-all ${form.tipo === t.v ? "bg-white/15 text-white" : "text-slate-400"}`}
-          >
-            {t.l}
-          </button>
-        ))}
-      </div>
-      {isTr && <p className="text-[11px] text-slate-500 mb-3 -mt-1">Sposta denaro tra i tuoi conti: non conta come spesa né come entrata, e il patrimonio totale resta invariato.</p>}
+          return { 
+            ...f, 
+            tipo,
+            categoria: tipo === f.tipo ? f.categoria : "", 
+            sottocategoria: "",
+            metodo: tipo === "trasferimento" ? "Trasferimento" : (newMetodi.includes(f.metodo) ? f.metodo : newMetodi[0]),
+            note: newNote
+          };
+        });
+        }}
+      />
+      {isTr && <p className="text-sm text-muted mb-3 -mt-1">Sposta denaro tra i tuoi conti: non conta come spesa né come entrata, e il patrimonio totale resta invariato.</p>}
       <div className="space-y-3">
         {/* DESCRIZIONE */}
         <div>
@@ -259,7 +257,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
             </div>
 
             {showGroupSelect && (
-              <div style={{ animation: "fadeUp .3s both" }}>
+              <div>
                 <Label>Gruppo di spesa</Label>
                 <Select value={form.gruppo || spendGroups[0]} onChange={(e) => set("gruppo", e.target.value)}>
                   {spendGroups.map((g) => <option key={g} value={g}>{g}</option>)}
@@ -268,7 +266,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
             )}
             
             {selCat?.sottocategorie?.length > 0 && (
-              <div style={{ animation: "fadeUp .3s both" }}>
+              <div>
                 <Label>Sottocategoria</Label>
                 <Select value={form.sottocategoria} onChange={(e) => set("sottocategoria", e.target.value)}>
                   <option value="">Nessuna</option>
@@ -300,15 +298,14 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
         <div className="shrink-0">
           {/* Mostra Elimina solo se stiamo modificando un movimento esistente */}
           {isEdit && (
-            <BtnGhost
+            <BtnDanger
               type="button"
               onClick={() => {
                 onDelete(tx.id, () => onClose()); 
               }}
-              className="modal-action-danger bg-rose-500/10 border-rose-400/30 text-rose-200 hover:bg-rose-500/20 hover:border-rose-300/50 hover:text-rose-100"
             >
               Elimina
-            </BtnGhost>
+            </BtnDanger>
           )}
         </div>
         <div className="flex flex-row items-center gap-2 sm:gap-3 shrink-0">

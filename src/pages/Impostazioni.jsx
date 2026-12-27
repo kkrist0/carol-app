@@ -4,7 +4,10 @@ import { eur } from "../utils/helpers";
 import { purgeableIds, withoutPurged } from "../utils/finance";
 import { hasLogoDevKey } from "../utils/logoDev";
 import { Card } from "../components/Card";
-import { BtnPrimary, BtnGhost } from "../components/Buttons";
+import { BtnPrimary, BtnGhost, BtnDanger } from "../components/Buttons";
+import { Chip } from "../components/Typography";
+import { PageHeader } from "../components/ui/PageHeader";
+import { Segmented } from "../components/ui/Segmented";
 import { Input, Label } from "../components/Forms";
 import { freshData, SUPPORTED_CURRENCIES } from "../config/constants";
 import { Spinner } from "../components/Spinner";
@@ -50,25 +53,14 @@ export function Impostazioni({
   ].filter(Boolean).length;
 
   return (
-    <div className="w-full max-w-[2400px] mx-auto">
-      <header className="mb-5" style={{ animation: "fadeUp .5s both" }}>
-        <p className="text-xs uppercase tracking-[0.2em] text-slate-500">
-          Impostazioni
-        </p>
-        <h1 className="font-display text-xl sm:text-2xl text-white mt-1">
-          Dati, backup e sicurezza
-        </h1>
-        <p className="text-sm text-slate-400 mt-2 max-w-2xl">
-          Gestisci preferenze, collegamenti e copie dei tuoi dati. Le sezioni
-          sono tutte visibili e raggiungibili dall'indice.
-        </p>
-      </header>
+    <div className="mx-auto w-full max-w-[2400px]">
+      <PageHeader title="Impostazioni" />
 
       <nav
         aria-label="Indice delle impostazioni"
-        className="glass-strong sticky -top-4 md:-top-6 z-20 mb-7 grid grid-cols-2 gap-2 rounded-2xl p-2 shadow-xl sm:grid-cols-4"
+        className="sticky -top-4 z-20 mb-7 grid grid-cols-2 gap-2 rounded-2xl border border-line bg-card p-2 sm:grid-cols-4 md:-top-6"
       >
-        <SettingsJump href="#settings-preferences" title="Preferenze" summary={`${data.settings?.theme === "light" ? "Chiaro" : "Scuro"} · ${data.settings?.currency || "EUR"}`} />
+        <SettingsJump href="#settings-preferences" title="Preferenze" summary={`${data.settings?.theme === "light" ? "Chiaro" : "Scuro"}, ${data.settings?.currency || "EUR"}`} />
         <SettingsJump href="#settings-services" title="Collegamenti" summary={`${configuredServices}/2 configurati`} />
         <SettingsJump href="#settings-data" title="Dati e backup" summary={`${backups.length} backup`} />
         <SettingsJump href="#settings-maintenance" title="Manutenzione" summary={`${trash.length} nel cestino`} />
@@ -78,7 +70,6 @@ export function Impostazioni({
         id="settings-preferences"
         title="Preferenze"
         description="Aspetto e modalità di visualizzazione."
-        summary={`${data.settings?.theme === "light" ? "Tema chiaro" : "Tema scuro"} · ${data.settings?.currency || "EUR"}`}
       >
         <PreferenzeSettings data={data} update={update} notify={notify} />
       </SettingsSection>
@@ -87,14 +78,13 @@ export function Impostazioni({
         id="settings-services"
         title="Collegamenti e servizi"
         description="Configura account, accesso Google e invio email."
-        summary={`${configuredServices} di 2 configurati`}
       >
         {user ? (
           <AccountSettings user={user} onSignOut={onSignOut} signOutError={signOutError}>
             <MailSettings user={user} connectionError={mailConnectionError} settingsRevision={mailSettingsRevision} />
           </AccountSettings>
         ) : (
-          <p className="text-sm text-slate-400">Modalità locale: i dati restano in questo browser.</p>
+          <p className="text-sm text-muted">Modalità locale: i dati restano in questo browser.</p>
         )}
       </SettingsSection>
 
@@ -102,11 +92,10 @@ export function Impostazioni({
         id="settings-data"
         title="Dati e backup"
         description="Esporta i tuoi dati, importa un archivio o ripristina una copia."
-        summary={`${backups.length} backup`}
       >
-        <Card className="p-5 mb-4" hover={false} delay={60}>
-          <h2 className="font-display text-white mb-1">Esporta e importa</h2>
-          <p className="text-xs text-slate-500 mb-4">
+        <Card className="mb-4 p-4 sm:p-5">
+          <h3 className="font-display text-lg text-ink mb-1">Esporta e importa</h3>
+          <p className="mb-4 text-sm text-muted">
             Tutti i tuoi dati, sempre tuoi. Il salvataggio è comunque automatico e
             persistente.
           </p>
@@ -126,38 +115,37 @@ export function Impostazioni({
           </div>
         </Card>
 
-        <Card className="p-5 mb-4" hover={false} delay={120}>
+        <Card className="mb-4 p-4 sm:p-5">
           <div className="flex items-center justify-between mb-3">
             <div>
-              <h2 className="font-display text-white">Backup automatici</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h3 className="font-display text-lg text-ink">Backup automatici</h3>
+              <p className="mt-0.5 text-sm text-muted">
                 Creati periodicamente durante l'uso. Ripristino con un clic.
               </p>
             </div>
-            <BtnGhost onClick={manualBackup}>Crea ora</BtnGhost>
+            <BtnGhost onClick={manualBackup} className="shrink-0 whitespace-nowrap">Crea ora</BtnGhost>
           </div>
           <div className="space-y-2">
             {backups.map((b) => (
               <div
                 key={b.slot}
-                className="flex items-center justify-between p-3 rounded-xl bg-white/4 border border-white/6"
+                className="flex items-center justify-between p-3 rounded-[10px] bg-raised border border-line"
               >
                 <div>
-                  <p className="text-sm text-white">
+                  <p className="text-sm text-ink">
                     {new Date(b.ts).toLocaleString("it-IT")}
                   </p>
-                  <p className="text-xs text-slate-500">{b.n} movimenti</p>
+                  <p className="text-xs text-muted">{b.n} movimenti</p>
                 </div>
                 <BtnGhost
                   onClick={() => restoreBackup(b.slot)}
-                  className="py-1.5! text-xs!"
                 >
                   Ripristina
                 </BtnGhost>
               </div>
             ))}
             {backups.length === 0 && (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted">
                 Nessun backup ancora: verranno creati automaticamente mentre usi
                 l'app.
               </p>
@@ -170,24 +158,23 @@ export function Impostazioni({
         id="settings-maintenance"
         title="Manutenzione"
         description="Recupera o elimina definitivamente i dati."
-        summary={`${trash.length} ${trash.length === 1 ? "movimento" : "movimenti"} nel cestino`}
       >
-        <Card className="p-5 mb-4" hover={false} delay={180}>
-          <h2 className="font-display text-white mb-1">Cestino</h2>
-          <p className="text-xs text-slate-500 mb-3">
+        <Card className="mb-4 p-4 sm:p-5">
+          <h3 className="font-display text-lg text-ink mb-1">Cestino</h3>
+          <p className="mb-3 text-sm text-muted">
             I movimenti eliminati restano qui finché non decidi tu.
           </p>
           <div className="space-y-2">
             {trash.map((t) => (
               <div
                 key={t.id}
-                className="flex items-center justify-between p-3 rounded-xl bg-white/4 border border-white/6"
+                className="flex items-center justify-between p-3 rounded-[10px] bg-raised border border-line"
               >
                 <div className="min-w-0">
-                  <p className="text-sm text-white truncate">
-                    {t.note || catById[t.categoria]?.nome} · {eur(t.importo)}
+                  <p className="text-sm text-ink truncate">
+                    {t.note || catById[t.categoria]?.nome} ({eur(t.importo)})
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted">
                     Eliminato il{" "}
                     {new Date(t.deletedAt).toLocaleDateString("it-IT")}
                   </p>
@@ -195,13 +182,12 @@ export function Impostazioni({
                 <div className="flex gap-2 shrink-0">
                   <BtnGhost
                     onClick={() => restoreTx(t.id)}
-                    className="py-1.5! text-xs!"
                   >
                     Ripristina
                   </BtnGhost>
                   <button
                     onClick={() => hardDelete(t.id)}
-                    className="text-xs text-rose-300/80 hover:text-rose-300 px-2 transition-colors"
+                    className="min-h-11 px-2 text-sm text-down hover:underline"
                   >
                     Elimina
                   </button>
@@ -209,27 +195,27 @@ export function Impostazioni({
               </div>
             ))}
             {trash.length === 0 && (
-              <p className="text-xs text-slate-500">Il cestino è vuoto.</p>
+              <p className="text-xs text-muted">Il cestino è vuoto.</p>
             )}
           </div>
           {trash.length > purgeable.size && (
-            <p className="text-xs text-slate-500 mt-3">
+            <p className="text-xs text-muted mt-3">
               I movimenti collegati a un credito aperto restano nel cestino anche svuotandolo.
             </p>
           )}
           {purgeable.size > 0 && (
-            <BtnGhost onClick={emptyTrash} className="mt-3 py-1.5! text-xs!">
+            <BtnGhost onClick={emptyTrash} className="mt-3">
               Svuota cestino
             </BtnGhost>
           )}
         </Card>
 
-        <Card className="p-5" hover={false} delay={240}>
-          <h2 className="font-display text-white mb-1">Zona rossa</h2>
-          <p className="text-xs text-slate-500 mb-3">
+        <Card className="p-4 sm:p-5">
+          <h3 className="font-display text-lg text-ink mb-1">Azzera tutto</h3>
+          <p className="mb-3 text-sm text-muted">
             Azioni irreversibili, con doppia conferma.
           </p>
-          <BtnGhost
+          <BtnDanger
             onClick={() =>
               setConfirmDlg({
                 msg: "Azzerare TUTTI i dati e ripartire da zero? Viene creato un backup automatico prima dell'azzeramento.",
@@ -240,10 +226,9 @@ export function Impostazioni({
                 },
               })
             }
-            className="text-rose-300! hover:bg-rose-500/10!"
           >
             Azzera tutti i dati
-          </BtnGhost>
+          </BtnDanger>
         </Card>
       </SettingsSection>
     </div>
@@ -254,34 +239,24 @@ function SettingsJump({ href, title, summary }) {
   return (
     <a
       href={href}
-      className="rounded-xl border border-white/5 px-3 py-2 transition-colors hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"
+      className="rounded-full border border-line px-3 py-2 transition-colors hover:bg-field-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
     >
-      <span className="block text-sm font-medium text-white">{title}</span>
-      <span className="mt-0.5 block text-xs text-slate-400">{summary}</span>
+      <span className="block text-sm font-medium text-ink">{title}</span>
+      <span className="mt-0.5 block text-xs text-muted">{summary}</span>
     </a>
   );
 }
 
-function SettingsSection({ id, title, description, summary, children }) {
+function SettingsSection({ id, title, description, children }) {
   return (
     <section
       id={id}
       aria-labelledby={`${id}-title`}
       className="mb-8 last:mb-0 scroll-mt-28"
     >
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2
-            id={`${id}-title`}
-            className="font-display text-lg font-semibold text-white"
-          >
-            {title}
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-400">{description}</p>
-        </div>
-        <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-300">
-          {summary}
-        </span>
+      <div className="mb-3">
+        <h2 id={`${id}-title`} className="font-display text-2xl text-ink">{title}</h2>
+        <p className="mt-0.5 text-sm text-muted">{description}</p>
       </div>
       {children}
     </section>
@@ -293,101 +268,51 @@ export function PreferenzeSettings({ data, update, notify }) {
   const currentCurrency = data?.settings?.currency || "EUR";
 
   return (
-    <Card className="p-5 mb-4" hover={false} delay={45}>
-      <h2 className="font-display text-white mb-1">Preferenze</h2>
-      <p className="text-xs text-slate-500 mb-4">
-        Personalizza l'aspetto visivo e la valuta di visualizzazione dell'applicazione.
-      </p>
-
-      <div className="space-y-4 pt-1">
-        {/* --- SELETTORE TEMA --- */}
-        <div className="flex flex-wrap items-center justify-between gap-3 py-2 border-b border-white/5">
+    <Card className="mb-4 p-4 sm:p-5">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
           <div>
-            <span className="text-sm font-medium text-white block">
-              Tema dell'interfaccia
-            </span>
-            <span className="text-xs text-slate-400">
-              Scegli tra la modalità scura (consigliata) o chiara.
-            </span>
+            <span className="block text-[15px] font-semibold text-ink">Tema</span>
+            <span className="text-sm text-muted">Scuro (consigliato) o chiaro.</span>
           </div>
-
-          <div className="flex items-center gap-1.5 p-1 bg-white/5 border border-white/10 rounded-xl">
-            <button
-              type="button"
-              onClick={() => {
-                update((d) => {
-                  if (!d.settings) d.settings = {};
-                  d.settings.theme = "dark";
-                  return d;
-                });
-                notify("Tema Scuro attivato");
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
-                currentTheme === "dark"
-                  ? "bg-indigo-600 text-white shadow-md"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-              Scuro
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                update((d) => {
-                  if (!d.settings) d.settings = {};
-                  d.settings.theme = "light";
-                  return d;
-                });
-                notify("Tema Chiaro attivato");
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
-                currentTheme === "light"
-                  ? "bg-indigo-600 text-white shadow-md"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-              Chiaro
-            </button>
-          </div>
+          <Segmented
+            label="Tema"
+            value={currentTheme}
+            onChange={(theme) => {
+              update((d) => {
+                if (!d.settings) d.settings = {};
+                d.settings.theme = theme;
+                return d;
+              });
+              notify(theme === "dark" ? "Tema scuro attivato" : "Tema chiaro attivato");
+            }}
+            options={[
+              { value: "dark", label: <span className="flex items-center gap-1.5"><Moon className="h-4 w-4" aria-hidden="true" />Scuro</span> },
+              { value: "light", label: <span className="flex items-center gap-1.5"><Sun className="h-4 w-4" aria-hidden="true" />Chiaro</span> },
+            ]}
+          />
         </div>
 
-        {/* --- SELETTORE VALUTA --- */}
-        <div className="flex flex-wrap items-center justify-between gap-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className="text-sm font-medium text-white block">
-              Valuta di visualizzazione
-            </span>
-            <span className="text-xs text-slate-400">
-              I dati restano salvati in Euro. Scegli la valuta di conversione a schermo.
-            </span>
+            <span className="block text-[15px] font-semibold text-ink">Valuta</span>
+            <span className="text-sm text-muted">I dati restano salvati in euro: cambia solo come li vedi.</span>
           </div>
-
-          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white/5 border border-white/10 rounded-xl">
-            {SUPPORTED_CURRENCIES.map((c) => (
-              <button
-                key={c.code}
-                type="button"
-                onClick={() => {
-                  update((d) => {
-                    if (!d.settings) d.settings = {};
-                    d.settings.currency = c.code;
-                    return d;
-                  });
-                  notify(`Valuta impostata su ${c.name} (${c.symbol})`);
-                }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                  currentCurrency === c.code
-                    ? "bg-indigo-600 text-white shadow-md"
-                    : "text-slate-400 hover:text-white"
-                }`}
-              >
-                {c.code} ({c.symbol})
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Valuta di visualizzazione"
+            block
+            value={currentCurrency}
+            onChange={(code) => {
+              const chosen = SUPPORTED_CURRENCIES.find((c) => c.code === code);
+              update((d) => {
+                if (!d.settings) d.settings = {};
+                d.settings.currency = code;
+                return d;
+              });
+              notify(`Valuta impostata su ${chosen.name} (${chosen.symbol})`);
+            }}
+            options={SUPPORTED_CURRENCIES.map((c) => ({ value: c.code, label: c.code }))}
+          />
         </div>
       </div>
     </Card>
@@ -416,20 +341,20 @@ function AccountSettings({ user, onSignOut, signOutError, children }) {
   };
 
   return (
-    <Card className="p-5 mb-4" hover={false}>
-      <h2 className="font-display text-white mb-1">Account e sincronizzazione</h2>
-      <p className="text-xs text-slate-400 mb-4">
-        Accesso con <b className="text-slate-200">{loginProvider}</b> · {user.email}. I tuoi dati vengono salvati nel tuo spazio privato Supabase.
+    <Card className="mb-4 p-4 sm:p-5">
+      <h3 className="font-display text-lg text-ink mb-1">Account e sincronizzazione</h3>
+      <p className="mb-4 text-sm text-muted">
+        Accesso con <b className="text-ink">{loginProvider}</b> ({user.email}). I tuoi dati vengono salvati nel tuo spazio privato Supabase.
       </p>
-      {signOutError && <p role="alert" className="mb-3 text-xs text-rose-300">{signOutError}</p>}
+      {signOutError && <p role="alert" className="mb-3 text-xs text-down">{signOutError}</p>}
       {googleLinked ? (
-        <p role="status" className="mb-3 flex items-center gap-2 text-xs text-emerald-200">
+        <p role="status" className="mb-3 flex items-center gap-2 text-xs text-up">
           <GoogleMark className="h-4 w-4" />
           Account Google collegato per l’accesso.
         </p>
       ) : (
         <div className="mb-3">
-          <p className="mb-2 text-xs text-slate-400">
+          <p className="mb-2 text-xs text-muted">
             Collega l’account Google che vuoi usare per accedere e inviare i promemoria da Gmail. Può avere un’email diversa da quella C.A.R.O.L.; il tuo account principale non cambia. Google richiederà il consenso `gmail.send`.
           </p>
           <BtnGhost onClick={linkGoogle} disabled={linkingGoogle}>
@@ -437,10 +362,10 @@ function AccountSettings({ user, onSignOut, signOutError, children }) {
               ? <span className="flex items-center gap-2"><Spinner />Collego Google…</span>
               : <span className="flex items-center gap-2"><GoogleMark className="h-4 w-4" />Collega account Google</span>}
           </BtnGhost>
-          {linkError && <p role="alert" className="mt-2 text-xs text-rose-300">{linkError}</p>}
+          {linkError && <p role="alert" className="mt-2 text-xs text-down">{linkError}</p>}
         </div>
       )}
-      <div className="mt-4 border-t border-white/5 pt-4">
+      <div className="mt-4 border-t border-line pt-4">
         {children}
       </div>
       <BtnGhost onClick={onSignOut}>Esci dall’account</BtnGhost>
@@ -599,32 +524,26 @@ function MailSettings({ user, connectionError, settingsRevision = 0 }) {
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
-          <h3 className="text-sm font-medium text-white">Invio promemoria email</h3>
-          <p className="text-xs text-slate-500 mt-1">
+          <h3 className="text-sm font-medium text-ink">Invio promemoria email</h3>
+          <p className="text-xs text-muted mt-1">
             Gmail ha priorità su SMTP. Le credenziali SMTP vengono cifrate lato server; nessun invio è automatico.
           </p>
         </div>
-        <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] ${
-          mailReady
-            ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
-            : "border-white/10 text-slate-500"
-        }`}>
-          {loading ? "Verifica…" : mailReady ? "Invio pronto" : "Da configurare"}
-        </span>
+        <Chip tone={mailReady ? "up" : "muted"}>{loading ? "Verifica…" : mailReady ? "Invio pronto" : "Da configurare"}</Chip>
       </div>
 
       {connectionError && user && (
-        <div role="alert" className="mb-3 rounded-xl border border-rose-400/25 bg-rose-500/[0.07] p-3 text-xs text-rose-200">
+        <div role="alert" className="mb-3 rounded-[10px] border border-down/40 bg-down/10 p-3 text-xs text-down">
           {connectionError}
         </div>
       )}
 
-      {loading && <p role="status" className="text-xs text-slate-400">Verifica configurazione email…</p>}
+      {loading && <p role="status" className="text-xs text-muted">Verifica configurazione email…</p>}
       {notice && (
-        <p role={notice.ok ? "status" : "alert"} className={`mb-3 rounded-xl border p-3 text-xs ${
+        <p role={notice.ok ? "status" : "alert"} className={`mb-3 rounded-[10px] border p-3 text-xs ${
           notice.ok
-            ? "border-emerald-400/25 bg-emerald-500/[0.07] text-emerald-200"
-            : "border-rose-400/25 bg-rose-500/[0.07] text-rose-200"
+            ? "border-up/40 bg-up/10 text-up"
+            : "border-down/40 bg-down/10 text-down"
         }`}>
           {notice.text}
         </p>
@@ -632,30 +551,24 @@ function MailSettings({ user, connectionError, settingsRevision = 0 }) {
 
       {!loading && (
         <div className="space-y-4">
-          <section className="rounded-xl border border-white/8 bg-white/[0.025] p-4">
+          <section className="rounded-[10px] border border-line bg-raised p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h4 className="text-sm font-medium text-white">Gmail per l’invio</h4>
-                <p className="mt-1 text-xs text-slate-400">
+                <h4 className="text-sm font-medium text-ink">Gmail per l’invio</h4>
+                <p className="mt-1 text-xs text-muted">
                   {status?.gmail?.email
                     ? `Mittente Gmail: ${status.gmail.email}`
                     : "Nessun account Gmail collegato per l’invio."}
                 </p>
                 {status?.gmail?.status === "expired" && (
-                  <p role="alert" className="mt-2 text-xs text-amber-200">
+                  <p role="alert" className="mt-2 text-xs text-warn">
                     Il token Google è scaduto. Ricollega l’account; in modalità OAuth Testing può scadere dopo 7 giorni.
                   </p>
                 )}
               </div>
-              <span className={`rounded-full border px-2 py-1 text-[11px] ${
-                status?.gmail?.status === "connected"
-                  ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
-                  : status?.gmail?.status === "expired"
-                    ? "border-amber-400/30 bg-amber-400/10 text-amber-200"
-                    : "border-white/10 text-slate-500"
-              }`}>
-                {status?.gmail?.status === "connected" ? "collegato" : status?.gmail?.status === "expired" ? "da ricollegare" : "non collegato"}
-              </span>
+              <Chip tone={status?.gmail?.status === "connected" ? "up" : "muted"}>
+                {status?.gmail?.status === "connected" ? "Collegato" : status?.gmail?.status === "expired" ? "Da ricollegare" : "Non collegato"}
+              </Chip>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               {googleIdentity && status?.gmail?.status !== "connected" && (
@@ -671,7 +584,7 @@ function MailSettings({ user, connectionError, settingsRevision = 0 }) {
                 </BtnGhost>
               )}
             </div>
-            <p className="mt-2 text-[11px] text-slate-500">
+            <p className="mt-2 text-xs text-muted">
               {googleIdentity
                 ? "L’indirizzo Google verificato sarà il mittente dei promemoria; l’email principale C.A.R.O.L. resterà invariata."
                 : "Collega Google qui sopra per abilitarlo sia come accesso alternativo sia come mittente Gmail. Puoi usare un’email diversa da quella C.A.R.O.L."}
@@ -684,24 +597,20 @@ function MailSettings({ user, connectionError, settingsRevision = 0 }) {
               aria-expanded={smtpExpanded}
               aria-controls="smtp-settings-fields"
               onClick={() => setSmtpExpanded((expanded) => !expanded)}
-              className="flex w-full items-center gap-2 text-left text-[11px] uppercase tracking-wider text-slate-500 transition-colors hover:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"
+              className="flex min-h-11 w-full items-center gap-2 text-left text-sm text-muted transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
             >
               <ChevronDown
                 className={`h-3.5 w-3.5 shrink-0 transition-transform duration-300 ${smtpExpanded ? "rotate-0" : "-rotate-90"}`}
                 aria-hidden="true"
               />
               <span>SMTP manuale</span>
-              <span className={`ml-auto rounded-full border px-2 py-1 normal-case tracking-normal ${
-                status?.smtp?.configured
-                  ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
-                  : "border-white/10 text-slate-500"
-              }`}>
-                {status?.smtp?.configured ? "configurato" : "opzionale"}
+              <span className="ml-auto">
+                <Chip tone={status?.smtp?.configured ? "up" : "muted"}>{status?.smtp?.configured ? "Configurato" : "Facoltativo"}</Chip>
               </span>
             </button>
 
             <div id="smtp-settings-fields" hidden={!smtpExpanded} className="mt-3 space-y-3">
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted">
                 Alternativa a Gmail, per App Password o altri provider. Il mittente SMTP deve corrispondere all’email C.A.R.O.L.; il test viene inviato a {user.email}.
               </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -736,22 +645,22 @@ function MailSettings({ user, connectionError, settingsRevision = 0 }) {
                   <Input type="email" value={smtp.fromEmail} onChange={(event) => setSmtpField("fromEmail", event.target.value)} autoComplete="email" />
                 </div>
               </div>
-              <label className="flex items-center gap-2 text-xs text-slate-300">
+              <label className="flex items-center gap-2 text-xs text-ink">
                 <input
                   type="checkbox"
                   checked={smtp.secure}
                   onChange={(event) => setSmtpField("secure", event.target.checked)}
-                  className="rounded border-white/10 bg-white/5 text-indigo-400 focus:ring-indigo-400/30"
+                  className="rounded border-line bg-raised text-accent-ink focus:ring-accent"
                 />
                 Connessione SSL/TLS diretta (es. porta 465)
               </label>
               {blockedSmtpPort && (
-                <p role="alert" className="text-xs text-amber-200">
+                <p role="alert" className="text-xs text-warn">
                   Supabase Edge Functions non consentono connessioni in uscita sulle porte SMTP 25 e 587. Usa una porta supportata dal provider, ad esempio 465 SSL.
                 </p>
               )}
               {smtp.fromEmail.trim().toLowerCase() !== user.email?.trim().toLowerCase() && smtp.fromEmail.trim() && (
-                <p role="alert" className="text-xs text-amber-200">
+                <p role="alert" className="text-xs text-warn">
                   L’indirizzo mittente deve coincidere con quello del tuo account C.A.R.O.L.
                 </p>
               )}
@@ -771,7 +680,7 @@ function MailSettings({ user, connectionError, settingsRevision = 0 }) {
             </div>
           </div>
 
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-muted">
             Configura Gmail o SMTP per abilitare l’invio manuale. Nessun promemoria viene inviato automaticamente.
           </p>
         </div>

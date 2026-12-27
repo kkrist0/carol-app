@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from "react";
+import { X } from "lucide-react";
 import { CompanyLogo } from "./CompanyLogo";
 import { Label } from "../Forms";
 
@@ -196,7 +197,7 @@ export function CompanyAutocomplete({
           onFocus={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="w-full bg-white/5 border border-white/10 rounded-xl pl-3 pr-20 py-2 text-sm text-white placeholder-slate-500 outline-none hover:border-white/20 focus:border-indigo-400/60 focus:bg-white/[0.07] focus:ring-2 focus:ring-indigo-400/15 transition-all"
+          className="w-full rounded-[10px] border border-edge bg-raised py-2 pl-3 pr-20 text-[15px] text-ink outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent-soft"
         />
 
         {/* Mini Preview Logo / Tasto Cancella nell'input */}
@@ -204,7 +205,7 @@ export function CompanyAutocomplete({
           {query.trim() && (
             <>
               <div 
-                className="w-6 h-6 rounded-lg bg-white/10 border border-white/10 grid place-items-center overflow-hidden shrink-0" 
+                className="w-6 h-6 rounded-lg bg-field-muted border border-line grid place-items-center overflow-hidden shrink-0" 
                 title={`Anteprima logo: ${query}`}
               >
                 <CompanyLogo 
@@ -216,10 +217,11 @@ export function CompanyAutocomplete({
               <button
                 type="button"
                 onClick={handleClear}
-                className="w-6 h-6 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 active:scale-95 transition-all flex items-center justify-center text-xs"
+                aria-label="Rimuovi compagnia e logo"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-field-muted hover:text-ink"
                 title="Rimuovi compagnia e logo"
               >
-                ✕
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </>
           )}
@@ -229,8 +231,7 @@ export function CompanyAutocomplete({
       {/* Dropdown dei suggerimenti */}
       {isOpen && (
         <div 
-          className="absolute z-50 left-0 right-0 mt-1.5 max-h-56 overflow-y-auto rounded-xl bg-slate-900/95 border border-white/15 backdrop-blur-xl shadow-2xl divide-y divide-white/5 p-1"
-          style={{ animation: "fadeUp 0.15s ease-out both" }}
+          className="absolute z-50 left-0 right-0 mt-1.5 max-h-56 overflow-y-auto rounded-[10px] bg-card border border-edge divide-y divide-line p-1"
         >
           {showCustomOption && (
             <button
@@ -240,10 +241,10 @@ export function CompanyAutocomplete({
                 handleSelect(query);
               }}
               className={`w-full flex items-center gap-2.5 px-3 py-2 text-left rounded-lg text-xs transition-colors ${
-                highlightedIndex === 0 ? "bg-indigo-500/20 text-indigo-200" : "text-slate-300 hover:bg-white/5"
+                highlightedIndex === 0 ? "bg-accent-soft text-accent-ink" : "text-ink hover:bg-field-muted"
               }`}
             >
-              <div className="w-6 h-6 rounded-md bg-white/10 border border-white/10 grid place-items-center overflow-hidden shrink-0">
+              <div className="w-6 h-6 rounded-md bg-field-muted border border-line grid place-items-center overflow-hidden shrink-0">
                 <CompanyLogo 
                   name={query} 
                   className="w-full h-full object-cover" 
@@ -251,7 +252,7 @@ export function CompanyAutocomplete({
                 />
               </div>
               <span className="truncate">
-                Estrai logo per: <b className="text-white">"{query}"</b>
+                Estrai logo per: <b className="text-ink">"{query}"</b>
               </span>
             </button>
           )}
@@ -268,10 +269,10 @@ export function CompanyAutocomplete({
                   handleSelect(item);
                 }}
                 className={`w-full flex items-center gap-2.5 px-3 py-2 text-left rounded-lg text-xs transition-colors ${
-                  isHighlighted ? "bg-indigo-500/20 text-indigo-200" : "text-slate-300 hover:bg-white/5"
+                  isHighlighted ? "bg-accent-soft text-accent-ink" : "text-ink hover:bg-field-muted"
                 }`}
               >
-                <div className="w-6 h-6 rounded-md bg-white/10 border border-white/10 grid place-items-center overflow-hidden shrink-0">
+                <div className="w-6 h-6 rounded-md bg-field-muted border border-line grid place-items-center overflow-hidden shrink-0">
                   <CompanyLogo 
                     name={item} 
                     className="w-full h-full object-cover" 
@@ -280,7 +281,7 @@ export function CompanyAutocomplete({
                 </div>
                 <span className="truncate flex-1 font-medium">{item}</span>
                 {existingCompanies.includes(item) && (
-                  <span className="text-[10px] text-indigo-300/80 bg-indigo-500/10 px-1.5 py-0.5 rounded border border-indigo-400/20">
+                  <span className="text-xs text-accent-ink bg-accent-soft px-1.5 py-0.5 rounded">
                     Recente
                   </span>
                 )}
@@ -289,7 +290,7 @@ export function CompanyAutocomplete({
           })}
 
           {totalOptionsCount === 0 && (
-            <div className="px-3 py-2.5 text-xs text-slate-500 text-center">
+            <div className="px-3 py-2.5 text-xs text-muted text-center">
               Nessun suggerimento trovato
             </div>
           )}
@@ -297,7 +298,7 @@ export function CompanyAutocomplete({
       )}
 
       {/* Helper text */}
-      <p className="text-[11px] text-slate-500 mt-1 pl-0.5">
+      <p className="text-xs text-muted mt-1 pl-0.5">
         Inserisci la compagnia o il servizio per estrarre l'immagine del logo.
       </p>
     </div>

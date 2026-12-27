@@ -1,3 +1,5 @@
-export const Input = (props) => <input {...props} className={`w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 outline-none hover:border-white/20 focus:border-indigo-400/60 focus:bg-white/[0.07] focus:ring-2 focus:ring-indigo-400/15 transition-all ${props.className || ""}`} />;
-export const Select = (props) => <select {...props} className={`w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none hover:border-white/20 focus:border-indigo-400/60 focus:ring-2 focus:ring-indigo-400/15 transition-all [&>option]:bg-slate-900 ${props.className || ""}`} />;
-export const Label = ({ children }) => <label className="block text-xs uppercase tracking-wider text-slate-400 mb-1.5">{children}</label>;
+const FIELD = "w-full rounded-[10px] border border-edge bg-raised px-3 py-2 text-[15px] text-ink outline-none transition-colors placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent-soft";
+
+export const Input = (props) => <input {...props} className={`${FIELD} ${props.className || ""}`} />;
+export const Select = (props) => <select {...props} className={`${FIELD} [&>option]:bg-raised ${props.className || ""}`} />;
+export const Label = ({ children }) => <label className="mb-1.5 block text-sm text-muted">{children}</label>;

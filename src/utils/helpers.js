@@ -83,7 +83,7 @@ export function applyTheme(theme = 'dark') {
     root.classList.add('dark-theme');
     root.classList.remove('light-theme');
   }
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#F4F6FB' : '#0A0C12');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#e3e5e7' : '#1e1e21');
 };
 
 export let CURRENT_CURRENCY = "EUR";

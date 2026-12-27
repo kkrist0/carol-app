@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
-import { ArrowDownRight, CalendarClock } from "lucide-react";
-import { eur, fmtDate, monthKey, todayISO, addMonthsMk, labelMk, labelMkShortEn, parseBudgetKey } from "../utils/helpers";
+import { RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
+import { eur, fmtDate, monthKey, todayISO, addMonthsMk, labelMk, labelMkShort, parseBudgetKey } from "../utils/helpers";
 import { countsFrom } from "../utils/finance";
 import { Card } from "../components/Card";
 import { ChartTip } from "../components/charts/ChartTip";
@@ -11,8 +11,14 @@ import { marketData } from "../services/markets";
 import { MonthNavigator } from "../components/shared/MonthNavigator";
 import { CountEur, EmptyState } from "../components/Typography";
 import { TxList } from "../components/shared/TxList";
+import { PageHeader } from "../components/ui/PageHeader";
+import { Segmented } from "../components/ui/Segmented";
+import { Meter } from "../components/ui/Meter";
+import { StatGroup } from "../components/ui/StatGroup";
+import { Dot, ListRow } from "../components/ui/ListRow";
+import { AXIS } from "../components/ui/chartTheme";
 
-export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, cur, series, chartRange, setChartRange, txs, catById, accById, data, update, setTxModal, softDelete, setPage }) {
+export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, cur, series, chartRange, setChartRange, txs, catById, accById, data, update, setTxModal, setPage }) {
   const budgetEntries = Object.entries(data.budgets || {});
   const monthTxs = useMemo(() => txs.filter((t) => monthKey(t.data) === selMonth).slice(0, 6), [txs, selMonth]);
   const openCredits = useMemo(
@@ -234,183 +240,95 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
     return last - first;
   }, [seriePatrimonio]);
 
-  const totalPatrimonioComponents = (componentValues.liquidi || 0) + (componentValues.investimenti || 0) + (componentValues.tfr || 0) + (componentValues.crediti || 0);
 
   const patrimonioComponents = [
-    {
-      key: "liquidi",
-      label: "Cash",
-      val: componentValues.liquidi || 0,
-      color: "#38BDF8",
-      icon: "💵",
-    },
-    {
-      key: "investimenti",
-      label: "Portfolio",
-      val: componentValues.investimenti || 0,
-      color: "#818CF8",
-      icon: "📈",
-    },
-    {
-      key: "tfr",
-      label: "Retirement Accounts",
-      val: componentValues.tfr || 0,
-      color: "#FBBF24",
-      icon: "🛡️",
-    },
-    {
-      key: "crediti",
-      label: "Crediti",
-      val: componentValues.crediti || 0,
-      color: "#34D399",
-      icon: "🪙",
-    },
+    { key: "liquidi", label: "Liquidità", val: componentValues.liquidi || 0, color: "var(--muted)" },
+    { key: "investimenti", label: "Investimenti", val: componentValues.investimenti || 0, color: "var(--accent)" },
+    { key: "tfr", label: "TFR", val: componentValues.tfr || 0, color: "var(--ink)" },
+    { key: "crediti", label: "Crediti", val: componentValues.crediti || 0, color: "var(--warn)" },
   ];
+  const activeComponents = patrimonioComponents.filter((item) => patrimonioToggles[item.key]);
+  const activeTotal = activeComponents.reduce((sum, item) => sum + Math.max(0, item.val), 0);
+  const ranges = [
+    ...(isCurrentMonth ? [{ label: "MTD", value: "MTD" }] : []),
+    { label: "1M", value: 30 },
+    { label: "3M", value: 90 },
+    { label: "1A", value: 365 },
+    { label: "Tutto", value: "all" },
+  ];
+  const openPage = "-my-1 min-h-11 text-sm font-semibold text-accent-ink hover:underline";
 
   return (
     <div className="w-full max-w-[2400px] mx-auto">
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-3" style={{ animation: "fadeUp .5s both" }}>
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Dashboard</p>
-          <h1 className="font-display text-2xl md:text-3xl text-white mt-1">Monthly Recap</h1>
-        </div>
+      <PageHeader title="Riepilogo" wide>
         <MonthNavigator value={selMonth} onChange={setSelMonth} max={monthKey(new Date())} />
-      </header>
-      {/* Hero patrimonio diviso in due sezioni */}
-      <Card className="p-5 sm:p-6 md:p-8 mb-5 relative overflow-hidden" delay={40} hover={false}>
-        <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full opacity-20 blur-3xl bg-linear-to-br from-indigo-400 to-teal-300 pointer-events-none" />
-        
-        <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-          
-          {/* SEZIONE SINISTRA: Patrimonio e Componenti con Barre Percentuali */}
-          <div className="lg:col-span-5 flex flex-col justify-between" key={selMonth} style={{ animation: "fadeUp .4s both" }}>
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <p className="text-xs uppercase tracking-wider text-slate-400">
-                  {isCurrentMonth ? "Financial Net Worth" : `Financial Net Worth (as of ${labelMkShortEn(selMonth).toLowerCase()})`}
-                </p>
-                {/* Mostra il tasto di aggiornamento solo sul mese in corso e se ci sono investimenti */}
-                {isCurrentMonth && pf.aperte?.length > 0 && (
-                  <button 
-                    onClick={() => forceUpdateQuotes()} 
-                    disabled={isUpdatingQuotes}
-                    className={`text-slate-500 hover:text-white transition-all text-sm flex items-center justify-center h-11 w-11 -m-3 rounded-full hover:bg-white/10 ${isUpdatingQuotes ? "animate-spin text-white" : ""}`}
-                    title="Aggiorna quotazioni investimenti"
-                  >
-                    ⟳
-                  </button>
-                )}
-                <span className={`ml-auto shrink-0 text-sm font-medium tabular-nums ${deltaPatrimonio >= 0 ? "text-teal-300" : "text-rose-300"}`}>
-                  {deltaPatrimonio >= 0 ? "▲" : "▼"} {eur(Math.abs(deltaPatrimonio))}
-                </span>
-              </div>
+      </PageHeader>
 
-              <CountEur value={patrimonioVisualizzato} cls="font-display text-[2rem] sm:text-[2.375rem] lg:text-[3.25rem] text-white tracking-tight tabular-nums" />
+      <Card className="p-5 sm:p-6 mb-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+          <div className="lg:col-span-5">
+            <div className="flex items-center gap-1">
+              <h2 className="text-sm text-muted">
+                {isCurrentMonth ? "Patrimonio" : `Patrimonio a ${labelMkShort(selMonth)}`}
+              </h2>
+              {/* aggiorna solo sul mese in corso e se ci sono investimenti */}
+              {isCurrentMonth && pf.aperte?.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => forceUpdateQuotes()}
+                  disabled={isUpdatingQuotes}
+                  aria-label="Aggiorna quotazioni investimenti"
+                  title="Aggiorna quotazioni investimenti"
+                  className="grid h-11 w-11 -my-3 place-items-center rounded-full text-muted hover:bg-field-muted hover:text-ink"
+                >
+                  <RefreshCw className={`h-4 w-4 ${isUpdatingQuotes ? "animate-spin" : ""}`} aria-hidden="true" />
+                </button>
+              )}
             </div>
 
-            {/* Le 3 parti che compongono il patrimonio */}
-            <div className="mt-6 space-y-2.5">
-              <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-500 px-1">
-                <span>Asset Allocation</span>
-              </div>
+            <CountEur value={patrimonioVisualizzato} cls="mt-1 block font-display text-[2.375rem] sm:text-5xl leading-none text-ink tabular-nums" />
+
+            <p className={`mt-2 flex items-center gap-1.5 text-sm font-semibold tabular-nums ${deltaPatrimonio >= 0 ? "text-up" : "text-down"}`}>
+              {deltaPatrimonio >= 0 ? <TrendingUp className="h-4 w-4" aria-hidden="true" /> : <TrendingDown className="h-4 w-4" aria-hidden="true" />}
+              {deltaPatrimonio >= 0 ? "+" : "−"}{eur(Math.abs(deltaPatrimonio))}
+              <span className="font-normal text-muted">nel periodo del grafico</span>
+            </p>
+
+            <Meter
+              className="h-3 mt-5"
+              label="Composizione del patrimonio"
+              segments={activeComponents.map((item) => ({ key: item.key, value: item.val, color: item.color }))}
+            />
+
+            <div className="mt-3 grid grid-cols-1 sm:max-md:grid-cols-2 gap-x-6">
               {patrimonioComponents.map((item) => {
                 const active = patrimonioToggles[item.key];
-                const pct = totalPatrimonioComponents > 0 
-                  ? Math.round((item.val / totalPatrimonioComponents) * 1000) / 10 
-                  : 0;
-
+                const pct = active && activeTotal > 0 ? Math.round((Math.max(0, item.val) / activeTotal) * 100) : null;
                 return (
                   <button
                     key={item.key}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => togglePatrimonio(item.key)}
-                    className={`w-full px-3 py-3.5 text-left border rounded-xl cursor-pointer group ${
-                      active
-                        ? "bg-white/5 border-white/12 hover:border-white/20 shadow-sm"
-                        : "bg-white/5 border-white/0 text-slate-400 hover:text-white"
-                    }`}
+                    className="flex min-h-11 w-full items-center gap-2.5 rounded-[10px] px-1 text-left hover:bg-field-muted"
                   >
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span 
-                          className="w-2.5 h-2.5 rounded-full shrink-0 transition-transform group-hover:scale-110" 
-                          style={{ 
-                            backgroundColor: active ? item.color : "#64748B",
-                            boxShadow: active ? `0 0 8px ${item.color}66` : "none"
-                          }} 
-                        />
-                        <span className={`text-xs sm:text-sm font-medium truncate ${active ? "text-white" : "text-slate-400"}`}>
-                          {item.label}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className={`text-xs sm:text-sm font-semibold tabular-nums ${active ? "text-slate-200" : "text-slate-500"}`}>
-                          {eur(item.val)}
-                        </span>
-                        <span 
-                          className={`text-[11px] tabular-nums font-medium px-1.5 py-0.5 rounded ${
-                            active ? "bg-white/10 text-slate-300" : "bg-white/5 text-slate-500"
-                          }`}
-                        >
-                          {pct.toFixed(1)}%
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Barra percentuale */}
-                    <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-500 ease-out"
-                        style={{
-                          width: `${Math.min(100, Math.max(0, pct))}%`,
-                          backgroundColor: active ? item.color : "#475569",
-                        }}
-                      />
-                    </div>
+                    <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full border-2" style={{ borderColor: active ? item.color : "var(--edge)", background: active ? item.color : "transparent" }} />
+                    <span className={`min-w-0 flex-1 truncate text-[15px] ${active ? "text-ink" : "text-muted"}`}>{item.label}</span>
+                    {pct != null && <span className="text-xs tabular-nums text-muted">{pct}%</span>}
+                    <span className={`shrink-0 text-[15px] font-semibold tabular-nums ${active ? "text-ink" : "text-muted"}`}>{eur(item.val)}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* SEZIONE DESTRA: Selettore Temporale e Grafico */}
-          <div className="lg:col-span-7 flex flex-col justify-between pt-4 lg:pt-0 lg:border-l lg:border-white/5 lg:pl-6">
-            {/* Selettore Tempo in alto a destra */}
-            <div className="flex items-center justify-between gap-3 mb-3">
-              <span className="self-start mt-0.5 text-xs uppercase tracking-wider text-slate-400 hidden sm:inline">
-                Chart
-              </span>
-              <div className="flex gap-1 bg-white/5 rounded-xl p-1 ml-auto">
-                {[
-                  ...(isCurrentMonth ? [{ l: "MTD", v: "MTD" }] : []),
-                  { l: "1M", v: 30 }, 
-                  { l: "3M", v: 90 }, 
-                  { l: "1Y", v: 365 }, 
-                  { l: "All", v: "all" }
-                ].map((r) => (
-                  <button 
-                    key={r.v} 
-                    onClick={() => setChartRange(r.v)} 
-                    className={`px-3 py-1.5 cursor-pointer rounded-lg text-xs whitespace-nowrap transition-all text-center ${
-                      chartRange == r.v ? "bg-white/15 text-white" : "text-slate-400 hover:text-white"
-                    }`}
-                  >
-                    {r.l}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {/* Grafico ad Area oppure Messaggio di Selezione */}
-            
-            {!(patrimonioToggles.liquidi || patrimonioToggles.investimenti || patrimonioToggles.tfr || patrimonioToggles.crediti) ? (
-              <div className="h-60 sm:h-72 md:h-80 w-full flex flex-col items-center justify-center text-center p-6 rounded-2xl border border-dashed border-white/10 bg-white/2">
-                <p className="text-sm font-display text-white mb-1">
-                  No data to display
-                </p>
-                <p className="text-xs text-slate-400 max-w-xs leading-relaxed">
-                  Select one or more asset types on the left (Cash - Portfolio - Retirement Accounts - Credits) to display the chart.
-                </p>
+          <div className="lg:col-span-7 flex min-w-0 flex-col gap-3 border-t border-line pt-4 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0">
+            <Segmented label="Periodo del grafico" className="lg:ml-auto" options={ranges} value={chartRange} onChange={setChartRange} />
+
+            {activeComponents.length === 0 ? (
+              <div className="h-60 md:h-72 flex flex-col items-center justify-center rounded-[10px] border border-dashed border-edge p-6 text-center">
+                <p className="font-display text-ink">Nessun dato da mostrare</p>
+                <p className="mt-1 max-w-xs text-sm text-muted">Scegli almeno una voce tra Liquidità, Investimenti, TFR e Crediti.</p>
               </div>
             ) : (() => {
               const vals = seriePatrimonio.map((p) => p.valore).filter((v) => v != null);
@@ -423,160 +341,132 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
               const tickStep = Math.max(TICK, Math.ceil(((yMaxRaw - yMin) / 4) / TICK) * TICK);
               const yTicks = [0, 1, 2, 3, 4].map((i) => yMin + i * tickStep);
               const yMax = yTicks[4]; // domain superiore = ultimo tick
-              const fmtY = (v) => (v >= 1000000 ? `${(v / 1000000).toFixed(2)}M` : v >= 1000 ? `${(v / 1000).toFixed(2)}k` : String(Math.round(v)));
+              const short = (v) => v.toLocaleString("it-IT", { maximumFractionDigits: 2 });
+              const fmtY = (v) => (v >= 1000000 ? `${short(v / 1000000)} M` : v >= 1000 ? `${short(v / 1000)}k` : String(Math.round(v)));
 
               return (
-                <div className="h-60 sm:h-72 md:h-80 w-full flex flex-col p-6 rounded-2xl border-white/10 bg-white/2">
+                <div className="h-60 md:h-72 w-full lg:h-auto lg:min-h-72 lg:flex-1">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={seriePatrimonio} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="gw" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#8B9DF9" stopOpacity={0.45} />
-                          <stop offset="100%" stopColor="#8B9DF9" stopOpacity={0} />
-                        </linearGradient>
-                        <linearGradient id="gws" x1="0" y1="0" x2="1" y2="0">
-                          <stop offset="0%" stopColor="#8B9DF9" />
-                          <stop offset="60%" stopColor="#A78BFA" />
-                          <stop offset="100%" stopColor="#5EEAD4" />
-                        </linearGradient>
-                      </defs>
-                      <XAxis dataKey="giorno" tick={{ fill: "#64748B", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={40} />
-                      <YAxis
-                        tick={{ fill: "#64748B", fontSize: 11 }}
-                        axisLine={false}
-                        tickLine={false}
-                        width={52}
-                        domain={[yMin, yMax]}
-                        ticks={yTicks}
-                        tickFormatter={fmtY}
-                      />
+                      <XAxis dataKey="giorno" {...AXIS} minTickGap={40} />
+                      <YAxis {...AXIS} width={52} domain={[yMin, yMax]} ticks={yTicks} tickFormatter={fmtY} />
                       <Tooltip content={<ChartTip />} />
-                      <Area type="monotone" dataKey="valore" name="Patrimonio" stroke="url(#gws)" strokeWidth={2.5} fill="url(#gw)" animationDuration={600} activeDot={{ r: 4, fill: "#5EEAD4", stroke: "rgba(94,234,212,.3)", strokeWidth: 6 }} />
+                      <Area type="monotone" dataKey="valore" name="Patrimonio" stroke="var(--accent)" strokeWidth={2.5} fill="var(--accent)" fillOpacity={0.12} animationDuration={600} activeDot={{ r: 5, fill: "var(--accent)", stroke: "var(--card)", strokeWidth: 2 }} />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
               );
             })()}
           </div>
-
         </div>
       </Card>
-      {/* Quick stats */}
-      <div key={"qs-" + selMonth} className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        {[
-          { l: "Entrate mese", v: cur.entrate, tone: "text-emerald-300" },
-          { l: "Uscite mese", v: cur.uscite, tone: "text-rose-300" },
-          { l: "Risparmio", v: cur.risparmio, tone: cur.risparmio >= 0 ? "text-teal-300" : "text-rose-300" },
-          { l: "Investimenti mese", v: cur.inv, tone: "text-indigo-300" },
-        ].map((s, i) => (
-          <Card key={s.l} className="p-4" delay={60 + i * 60}>
-            <p className="text-xs text-slate-400">{s.l}</p>
-            <CountEur value={s.v} cls={`font-display text-xl md:text-2xl mt-1 block tabular-nums ${s.tone}`} />
-          </Card>
-        ))}
+
+      <div className="mb-6">
+        <StatGroup
+          items={[
+            { label: "Entrate del mese", value: <CountEur value={cur.entrate} />, tone: "text-up" },
+            { label: "Uscite del mese", value: <CountEur value={cur.uscite} />, tone: "text-down" },
+            { label: "Risparmio", value: <CountEur value={cur.risparmio} />, tone: cur.risparmio >= 0 ? "text-ink" : "text-down" },
+            { label: "Investito nel mese", value: <CountEur value={cur.inv} /> },
+          ]}
+        />
       </div>
 
-      <section className="mb-5" aria-label={`Crediti e pagamenti ricorrenti di ${labelMk(selMonth)}`}>
-        <h2 className="font-display text-white mb-3">Da tenere d’occhio · {labelMk(selMonth)}</h2>
+      <section className="mb-4" aria-label={`Crediti e pagamenti ricorrenti di ${labelMk(selMonth)}`}>
+        <h2 className="mb-3 font-display text-lg text-ink">Da tenere d’occhio</h2>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <Card className="p-5 min-w-0" delay={300} hover={false}>
-            <button onClick={() => setPage("crediti")} className="w-full flex items-center justify-between gap-3 text-left">
+          <Card className="p-5 min-w-0">
+            <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs text-slate-400">Crediti da ricevere</p>
-                <p className="font-display text-xl text-amber-200 mt-1 tabular-nums">{eur(creditsDue)}</p>
+                <h3 className="text-sm text-muted">Crediti da ricevere</h3>
+                <p className="mt-1 font-display text-2xl text-ink tabular-nums">{eur(creditsDue)}</p>
               </div>
-              <ArrowDownRight className="w-5 h-5 text-amber-200 shrink-0" />
-            </button>
-            <div className="mt-3 space-y-2">
+              <button type="button" onClick={() => setPage("crediti")} className={openPage}>Apri</button>
+            </div>
+            <div className="mt-2 divide-y divide-line">
               {openCredits.slice(0, 4).map((credit) => (
-                <button key={credit.id} onClick={() => setPage("crediti")} className="w-full flex items-center justify-between gap-3 border-t border-white/5 pt-2 text-left">
-                  <span className="min-w-0">
-                    <span className="block text-sm text-slate-200 truncate">{credit.persona}</span>
-                    <span className="block text-xs text-slate-500 truncate">{credit.descrizione || "Credito aperto"}{credit.scadenza ? ` · entro ${fmtDate(credit.scadenza)}` : ""}</span>
-                  </span>
-                  <span className="text-sm text-amber-200 tabular-nums shrink-0">{eur(credit.importo - credit.riscosso)}</span>
-                </button>
+                <ListRow
+                  key={credit.id}
+                  onClick={() => setPage("crediti")}
+                  title={credit.persona}
+                  meta={<span className="truncate">{credit.descrizione || "Credito aperto"}{credit.scadenza ? ` · entro ${fmtDate(credit.scadenza)}` : ""}</span>}
+                  trailing={<span className="shrink-0 text-[15px] font-semibold text-ink tabular-nums">{eur(credit.importo - credit.riscosso)}</span>}
+                />
               ))}
-              {openCredits.length === 0 && <p className="text-xs text-slate-500 pt-2">Non hai crediti aperti.</p>}
-              {openCredits.length > 4 && <button onClick={() => setPage("crediti")} className="min-h-11 text-xs text-indigo-300 hover:text-indigo-200">Vedi tutti i {openCredits.length} crediti →</button>}
+              {openCredits.length === 0 && <p className="pt-2 text-sm text-muted">Non hai crediti aperti.</p>}
+              {openCredits.length > 4 && <button type="button" onClick={() => setPage("crediti")} className={openPage}>Vedi tutti i {openCredits.length} crediti</button>}
             </div>
           </Card>
 
-          <Card className="p-5 min-w-0" delay={340} hover={false}>
-            <button onClick={() => setPage("ricorrenti")} className="w-full flex items-center justify-between gap-3 text-left">
+          <Card className="p-5 min-w-0">
+            <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs text-slate-400">Pagamenti ricorrenti in scadenza</p>
-                <p className="font-display text-xl text-indigo-200 mt-1">{monthRecurring.length} <span className="text-sm font-normal text-slate-400">{monthRecurring.length === 1 ? "pagamento" : "pagamenti"}</span></p>
+                <h3 className="text-sm text-muted">Pagamenti ricorrenti in scadenza</h3>
+                <p className="mt-1 font-display text-2xl text-ink">{monthRecurring.length} <span className="font-sans text-sm font-normal text-muted">{monthRecurring.length === 1 ? "pagamento" : "pagamenti"}</span></p>
               </div>
-              <CalendarClock className="w-5 h-5 text-indigo-200 shrink-0" />
-            </button>
-            <div className="mt-3 space-y-2">
+              <button type="button" onClick={() => setPage("ricorrenti")} className={openPage}>Apri</button>
+            </div>
+            <div className="mt-2 divide-y divide-line">
               {monthRecurring.slice(0, 4).map((payment) => (
-                <button key={payment.id} onClick={() => setPage("ricorrenti")} className="w-full flex items-center justify-between gap-3 border-t border-white/5 pt-2 text-left">
-                  <span className="min-w-0">
-                    <span className="block text-sm text-slate-200 truncate">{payment.nome}</span>
-                    <span className="block text-xs text-slate-500">{fmtDate(payment.prossimaData)}</span>
-                  </span>
-                  <span className="text-sm text-indigo-200 tabular-nums shrink-0">{eur(payment.importo)}</span>
-                </button>
+                <ListRow
+                  key={payment.id}
+                  onClick={() => setPage("ricorrenti")}
+                  title={payment.nome}
+                  meta={<span>{fmtDate(payment.prossimaData)}</span>}
+                  trailing={<span className="shrink-0 text-[15px] font-semibold text-ink tabular-nums">{eur(payment.importo)}</span>}
+                />
               ))}
-              {monthRecurring.length === 0 && <p className="text-xs text-slate-500 pt-2">Nessun pagamento in scadenza questo mese.</p>}
-              {monthRecurring.length > 4 && <button onClick={() => setPage("ricorrenti")} className="min-h-11 text-xs text-indigo-300 hover:text-indigo-200">Vedi tutti i {monthRecurring.length} pagamenti →</button>}
+              {monthRecurring.length === 0 && <p className="pt-2 text-sm text-muted">Nessun pagamento in scadenza questo mese.</p>}
+              {monthRecurring.length > 4 && <button type="button" onClick={() => setPage("ricorrenti")} className={openPage}>Vedi tutti i {monthRecurring.length} pagamenti</button>}
             </div>
           </Card>
         </div>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
-        {/* Movimenti del mese */}
-        <Card className="lg:col-span-3 p-5 min-w-0" delay={340} hover={false}>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-display text-white">Movimenti di {labelMk(selMonth).toLowerCase()}</h2>
-            <button onClick={() => setPage("movimenti")} className="-my-3 min-h-11 pl-3 text-xs text-indigo-300 hover:text-indigo-200 transition-colors">Vedi tutti →</button>
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        <Card className="lg:col-span-3 p-5 min-w-0">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="font-display text-lg text-ink">Movimenti del mese</h2>
+            <button type="button" onClick={() => setPage("movimenti")} className={openPage}>Vedi tutti</button>
           </div>
-          <div key={"tx-" + selMonth}>
-            <TxList txs={monthTxs} catById={catById} accById={accById} onEdit={setTxModal} onDelete={softDelete} compact />
-            {monthTxs.length === 0 && <EmptyState text={`Nessun movimento a ${labelMk(selMonth).toLowerCase()}. Tocca + per registrarne uno.`} />}
-          </div>
+          <TxList txs={monthTxs} catById={catById} accById={accById} onEdit={setTxModal} />
+          {monthTxs.length === 0 && <EmptyState text={`Nessun movimento a ${labelMk(selMonth).toLowerCase()}. Tocca + per registrarne uno.`} />}
         </Card>
 
-        {/* Budget del mese */}
-        <Card className="lg:col-span-2 p-5" delay={400} hover={false}>
-          <h2 className="font-display text-white mb-3">Budget del mese</h2>
-          <div key={"budgets-" + selMonth} className="space-y-3">
-            {budgetEntries.map(([categoryId, limit], i) => {
+        <Card className="lg:col-span-2 p-5 min-w-0">
+          <h2 className="mb-1 font-display text-lg text-ink">Budget del mese</h2>
+          <div className="divide-y divide-line">
+            {budgetEntries.map(([categoryId, limit]) => {
               const { categoryId: parentCategoryId, subcategory } = parseBudgetKey(categoryId);
               const budget = Number(limit) || 0;
               const spent = cur.mt
                 .filter((t) => t.tipo === "spesa" && t.categoria === parentCategoryId && (!subcategory || t.sottocategoria === subcategory))
                 .reduce((sum, t) => sum + t.importo, 0);
-              const remainingPct = budget > 0 ? ((budget - spent) / budget) * 100 : 0;
-              const progressPct = budget > 0 ? Math.min(100, (spent / budget) * 100) : 0;
               const category = catById[parentCategoryId];
-              const over = remainingPct < 0;
+              const over = spent > budget;
+              const color = over ? "var(--down)" : spent > budget * 0.8 ? "var(--warn)" : (category?.colore || "var(--accent)");
+              const name = `${category?.nome || parentCategoryId}${subcategory ? ` › ${subcategory}` : ""}`;
 
               return (
-                <div key={categoryId} className="p-3 rounded-xl bg-white/4 border border-white/6" style={{ animation: `fadeUp .5s both`, animationDelay: `${120 + i * 70}ms` }}>
-                  <div className="flex items-center justify-between gap-3 mb-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span>{category?.icona}</span>
-                      <span className="text-sm text-white truncate">{category?.nome || parentCategoryId}{subcategory ? ` › ${subcategory}` : ""}</span>
-                    </div>
-                    <span className={`text-xs font-semibold tabular-nums shrink-0 ${over ? "text-rose-300" : "text-teal-300"}`}>
-                      {remainingPct.toFixed(0)}% rimasto
+                <div key={categoryId} className="py-3">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3">
+                    <span className="flex min-w-0 items-center gap-2 text-[15px] text-ink">
+                      {category?.icona ? <span aria-hidden="true">{category.icona}</span> : <Dot color={color} />}
+                      <span className="min-w-0 break-words">{name}</span>
+                    </span>
+                    <span className={`ml-auto shrink-0 text-sm font-semibold tabular-nums ${over ? "text-down" : "text-ink"}`}>
+                      {over ? `sforato di ${eur(spent - budget)}` : `restano ${eur(budget - spent)}`}
                     </span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-white/5 overflow-hidden">
-                    <div className="h-full rounded-full transition-all duration-700" style={{ width: `${progressPct}%`, background: over ? "#FB7185" : progressPct > 80 ? "#FBBF24" : (category?.colore || "#8B9DF9") }} />
-                  </div>
-                  <p className={`text-xs mt-1.5 ${over ? "text-rose-300" : "text-slate-500"}`}>
-                    {over ? `Superato di ${eur(spent - budget)}` : `${eur(Math.max(0, budget - spent))} di ${eur(budget)} disponibili`}
+                  <Meter label={`Budget ${name}`} max={budget} segments={[{ key: "speso", value: spent, color }]} />
+                  <p className={`mt-1.5 text-xs ${over ? "text-down" : "text-muted"}`}>
+                    Speso {eur(spent)} su {eur(budget)}
                   </p>
                 </div>
               );
             })}
-            {budgetEntries.length === 0 && <EmptyState text="Nessun budget impostato." />}
           </div>
+          {budgetEntries.length === 0 && <EmptyState text="Nessun budget impostato." />}
         </Card>
       </div>
     </div>

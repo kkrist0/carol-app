@@ -1,10 +1,13 @@
 import { useState, useRef, useMemo } from "react";
+import { Copy, GripVertical, Plus, Trash2, X } from "lucide-react";
 import { dropCategory, eur, getCategoryGroups, uid } from "../utils/helpers";
-import { EMOJI_SET, COLOR_SET } from "../config/constants";
+import { EMOJI_SET } from "../config/constants";
 import { Card } from "../components/Card";
 import { BtnPrimary, BtnGhost } from "../components/Buttons";
 import { Input, Label } from "../components/Forms";
 import Modal from "../components/Modal";
+import { PageHeader } from "../components/ui/PageHeader";
+import { ColorPicker, EmojiPicker } from "../components/ui/SwatchPicker";
 
 export function CategoriePage({
   data,
@@ -116,38 +119,23 @@ export function CategoriePage({
   };
 
   return (
-    <div className="w-full max-w-[2400px] mx-auto">
-      <header
-        className="page-header mb-5"
-        style={{ animation: "fadeUp .5s both" }}
-      >
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">
-            Categorie
-          </p>
-          <h1 className="font-display text-xl sm:text-2xl text-white mt-1">
-            La tua struttura, le tue regole
-          </h1>
-        </div>
-        <BtnPrimary onClick={() => setCatEditor({})}>+ Nuova</BtnPrimary>
-      </header>
-      <p
-        className="text-xs text-slate-500 mb-4"
-        style={{ animation: "fadeUp .5s both", animationDelay: "60ms" }}
-      >
-        Trascina la scheda per spostarla in un altro gruppo; trascina l'icona ⧉
-        per duplicarla in un altro gruppo. Tocca una categoria per modificarla.
+    <div className="mx-auto w-full max-w-[2400px]">
+      <PageHeader title="Categorie">
+        <BtnPrimary onClick={() => setCatEditor({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuova</BtnPrimary>
+      </PageHeader>
+      <p className="mb-4 text-sm text-muted">
+        Tocca una categoria per modificarla. Con il mouse puoi trascinarla in un altro gruppo, o trascinare l’icona di copia per aggiungerla a un secondo gruppo.
       </p>
 
-      {data.groups.map((g, gi) => (
-        <Card key={g} className="p-4 mb-4" hover={false} delay={80 + gi * 60}>
+      {data.groups.map((g) => (
+        <Card key={g} className="mb-4 p-4">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="font-display text-white text-sm uppercase tracking-wider">
+            <h2 className="font-display text-lg text-ink">
               {g}
             </h2>
             <button
               onClick={() => deleteGroup(g)}
-              className="-my-3 -mr-2 min-h-11 px-2 text-[11px] text-slate-500 hover:text-rose-300 transition-colors"
+              className="-my-3 -mr-2 min-h-11 px-2 text-sm text-muted hover:text-down"
             >
               Elimina gruppo
             </button>
@@ -179,25 +167,19 @@ export function CategoriePage({
                   onDrop(c.id, g);
                 }}
                 onClick={() => setCatEditor({ cat: c })}
-                className={`group flex items-center gap-3 p-2 rounded-xl cursor-grab active:cursor-grabbing transition-all border ${
+                className={`group flex items-center gap-3 p-2 rounded-[10px] cursor-grab active:cursor-grabbing transition-all border ${
                   dragOver === c.id
-                    ? "border-indigo-400/60 bg-indigo-400/10"
-                    : "border-transparent hover:bg-white/5"
+                    ? "border-accent bg-accent-soft"
+                    : "border-transparent hover:bg-field-muted"
                 }`}
               >
-                <span className="text-slate-600 text-xs select-none">⠿</span>
-                <span
-                  className="w-8 h-8 rounded-lg grid place-items-center text-base"
-                  style={{
-                    background: c.colore + "1f",
-                    border: `1px solid ${c.colore}33`,
-                  }}
-                >
+                <GripVertical className="hidden h-4 w-4 shrink-0 text-muted sm:block" aria-hidden="true" />
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-base" style={{ background: c.colore + "33" }}>
                   {c.icona}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm text-white truncate">{c.nome}</p>
-                  <p className="text-[11px] text-slate-500 truncate">
+                  <p className="truncate text-[15px] text-ink">{c.nome}</p>
+                  <p className="truncate text-xs text-muted">
                     {[
                       c.sottocategorie.length
                         ? `${c.sottocategorie.length} sottocategorie`
@@ -210,13 +192,9 @@ export function CategoriePage({
                         : "mai usata",
                     ]
                       .filter(Boolean)
-                      .join(" · ")}
+                      .join(", ")}
                   </p>
                 </div>
-                <span
-                  className="w-3 h-3 rounded-full shrink-0"
-                  style={{ background: c.colore }}
-                />
                 <span
                   draggable
                   title="Trascina per aggiungere questo gruppo"
@@ -234,24 +212,26 @@ export function CategoriePage({
                     e.stopPropagation();
                     onDrop(c.id, g);
                   }}
-                  className="w-7 h-7 rounded-lg grid place-items-center text-xs text-slate-400 opacity-70 hover:opacity-100 hover:bg-white/10 transition-all cursor-copy"
+                  className="hidden h-9 w-9 shrink-0 cursor-copy place-items-center rounded-full text-muted hover:bg-field-muted hover:text-ink sm:grid"
                 >
-                  ⧉
+                  <Copy className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     removeCatFromGroup(c, g);
                   }}
-                  className="w-7 h-7 rounded-lg text-xs text-slate-500 opacity-0 group-hover:opacity-100 hover:bg-rose-500/20 hover:text-rose-300 transition-all"
+                  aria-label={`Rimuovi ${c.nome} da ${g}`}
                   title={`Rimuovi da ${g}`}
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down"
                 >
-                  🗑
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             ))}
             {(byGroup[g] || []).length === 0 && (
-              <p className="text-xs text-slate-600 py-2 px-2">
+              <p className="text-xs text-muted py-2 px-2">
                 Gruppo vuoto: trascina qui una categoria.
               </p>
             )}
@@ -259,8 +239,8 @@ export function CategoriePage({
         </Card>
       ))}
 
-      <Card className="p-4" hover={false} delay={200}>
-        <p className="text-sm text-white mb-3">Nuovo gruppo</p>
+      <Card className="p-4">
+        <h2 className="mb-3 font-display text-lg text-ink">Nuovo gruppo</h2>
         <div className="flex gap-3">
           <Input
             placeholder="es. Famiglia, Auto, Business…"
@@ -419,8 +399,8 @@ function CatForm({
                 key={g}
                 className={`flex items-center gap-2 px-2.5 py-1.5 rounded-full border text-xs transition-all ${
                   f.gruppi.includes(g)
-                    ? "border-indigo-400/60 bg-indigo-400/15 text-white"
-                    : "border-white/10 bg-white/5 text-slate-400"
+                    ? "border-accent bg-accent-soft text-ink"
+                    : "border-line bg-raised text-muted"
                 }`}
               >
                 <input
@@ -443,52 +423,19 @@ function CatForm({
       </div>
       <div className="mt-4">
         <Label>Icona</Label>
-        <div className="grid grid-cols-8 sm:grid-cols-11 gap-1.5">
-          {EMOJI_SET.map((e) => (
-            <button
-              key={e}
-              onClick={() => set("icona", e)}
-              className={`aspect-square rounded-xl grid place-items-center text-base transition-all ${
-                f.icona === e
-                  ? "bg-indigo-400/25 border border-indigo-400/60"
-                  : "bg-white/5 border border-white/10 hover:bg-white/10"
-              }`}
-            >
-              {e}
-            </button>
-          ))}
+        <EmojiPicker icons={EMOJI_SET} value={f.icona} onChange={(icon) => set("icona", icon)} className="grid-cols-8 sm:grid-cols-11">
           <input
             value={f.icona}
             onChange={(e) => set("icona", e.target.value)}
             maxLength={4}
-            className="aspect-square rounded-xl bg-white/5 border border-white/10 text-center text-base outline-none focus:border-indigo-400/60 min-w-0"
+            className="aspect-square rounded-[10px] bg-raised border border-line text-center text-base outline-none focus:border-accent min-w-0"
             title="Emoji personalizzata"
           />
-        </div>
+        </EmojiPicker>
       </div>
       <div className="mt-4">
         <Label>Colore</Label>
-        <div className="grid grid-cols-9 sm:grid-cols-17 gap-1.5 items-center">
-          {COLOR_SET.map((c) => (
-            <button
-              key={c}
-              onClick={() => set("colore", c)}
-              className={`aspect-square rounded-full transition-transform ${
-                f.colore === c
-                  ? "scale-110 ring-2 ring-white/70"
-                  : "hover:scale-110"
-              }`}
-              style={{ background: c }}
-            />
-          ))}
-          <input
-            type="color"
-            value={f.colore}
-            onChange={(e) => set("colore", e.target.value)}
-            className="aspect-square w-full rounded-lg bg-transparent border border-white/10 cursor-pointer p-0"
-            title="Colore personalizzato"
-          />
-        </div>
+        <ColorPicker value={f.colore} onChange={(color) => set("colore", color)} />
       </div>
       <div className="mt-4">
         <Label>Sottocategorie</Label>
@@ -496,7 +443,7 @@ function CatForm({
           {f.sottocategorie.map((s) => (
             <span
               key={s}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-white/5 border border-white/10 text-slate-300"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-raised border border-line text-ink"
             >
               {s}
               <button
@@ -506,14 +453,15 @@ function CatForm({
                     f.sottocategorie.filter((x) => x !== s)
                   )
                 }
-                className="text-slate-500 hover:text-rose-300 transition-colors"
+                aria-label={`Rimuovi ${s}`}
+                className="grid h-7 w-7 place-items-center rounded-full text-muted hover:text-down"
               >
-                ✕
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </span>
           ))}
           {f.sottocategorie.length === 0 && (
-            <span className="text-xs text-slate-600">
+            <span className="text-xs text-muted">
               Nessuna: aggiungine quante vuoi.
             </span>
           )}
@@ -541,7 +489,7 @@ function CatForm({
         {isEdit && (
           <button
             onClick={remove}
-            className="text-xs text-rose-300/80 hover:text-rose-300 transition-colors"
+            className="text-xs text-down hover:text-down transition-colors"
           >
             Elimina categoria
           </button>

@@ -8,11 +8,11 @@ export const CountEur = ({ value, cls }) => {
 
 export const Chip = ({ children, tone = "muted" }) => {
   const tones = {
-    up: "text-emerald-300 bg-emerald-400/10 border-emerald-400/20",
-    down: "text-rose-300 bg-rose-400/10 border-rose-400/20",
-    muted: "text-slate-300 bg-white/5 border-white/10",
+    up: "border-up/40 text-up",
+    down: "border-down/40 text-down",
+    muted: "border-line text-muted",
   };
-  return <span className={`text-xs px-2 py-0.5 rounded-full border ${tones[tone]}`}>{children}</span>;
+  return <span className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-xs ${tones[tone]}`}>{children}</span>;
 };
 
-export const EmptyState = ({ text }) => <p className="text-sm text-slate-500 py-6 text-center">{text}</p>;
+export const EmptyState = ({ text }) => <p className="py-6 text-center text-sm text-muted">{text}</p>;

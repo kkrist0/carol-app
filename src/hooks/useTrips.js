@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { countryRegion, haversine } from "../services/geo";
 import { HOME_BASE } from "../config/constants";
-import { dayCount } from "../utils/helpers";
+import { dayCount, tripStatus } from "../utils/helpers";
 
 export function useTripStats(trips, expenses) {
   return useMemo(() => {
@@ -11,7 +11,7 @@ export function useTripStats(trips, expenses) {
     let giorni = 0, km = 0;
     const perPaese = {}, perAnno = {}, perMese = {};
     trips.forEach((t) => {
-      if (t.paese) { paesi.add(t.paese); const r = countryRegion(t.paese); if (r) continenti.add(r); }
+      if (t.paese && tripStatus(t) !== "futuro") { paesi.add(t.paese); const r = countryRegion(t.paese); if (r) continenti.add(r); }
       if (t.citta) citta.add(t.citta + "·" + t.paese);
       giorni += dayCount(t.partenza, t.ritorno);
       if (t.lat || t.lon) km += haversine(HOME_BASE, [t.lat, t.lon]) * 2;

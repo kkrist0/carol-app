@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownRight, ChevronDown, CircleCheck, Mail, Plus, Trash2, UserRound } from "lucide-react";
+import { ArrowDownRight, ChevronDown, CircleCheck, Mail, Plus, Trash2 } from "lucide-react";
 import { BtnGhost, BtnPrimary } from "../components/Buttons";
 import { Card } from "../components/Card";
 import { Input, Label, Select } from "../components/Forms";
 import Modal from "../components/Modal";
+import { Chip } from "../components/Typography";
+import { PageHeader } from "../components/ui/PageHeader";
+import { StatGroup } from "../components/ui/StatGroup";
+import { Segmented } from "../components/ui/Segmented";
 import { Spinner } from "../components/Spinner";
 import { beginGoogleMailConnection } from "../services/googleMailAuth";
 import { mailService } from "../services/mail";
@@ -47,7 +51,7 @@ function refreshCreditTag(data, movementId) {
   if (outstanding > 0) movement.tags.push(`Da prendere ${amountLabel(outstanding)} euro`);
 }
 
-export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user, sendDebtReminderBatch, openSettings }) {
+export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtReminderBatch, openSettings }) {
   const contacts = data.contacts || [];
   const [editing, setEditing] = useState(null);
   const [collecting, setCollecting] = useState(null);
@@ -79,17 +83,6 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
     return () => { active = false; };
   }, [userId]);
 
-  useEffect(() => {
-    if (quickCreate?.type !== "credito") return;
-    const timer = setTimeout(() => {
-      if (quickCreate.creditId) {
-        setEditing(data.credits.find((credit) => credit.id === quickCreate.creditId) || {});
-      } else {
-        setEditing({});
-      }
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [quickCreate, data.credits]);
   const expenses = useMemo(
     () => (data.transactions || []).filter((transaction) => transaction.tipo === "spesa" && !transaction.deletedAt),
     [data.transactions]
@@ -97,6 +90,11 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
   const credits = useMemo(
     () => [...(data.credits || [])].sort((a, b) => (a.scadenza || "9999-12-31").localeCompare(b.scadenza || "9999-12-31")),
     [data.credits]
+  );
+  const initial = (name) => (
+    <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-field-muted font-display text-ink">
+      {String(name || "?").trim().slice(0, 1).toUpperCase()}
+    </span>
   );
   const openCredits = credits.filter((credit) => credit.importo > credit.riscosso);
   const archivedCredits = credits.filter((credit) => credit.importo <= credit.riscosso);
@@ -335,7 +333,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
     }
   };
 
-  const renderCreditCards = (entries) => entries.map((credit, index) => {
+  const renderCreditCards = (entries) => entries.map((credit) => {
     const remaining = Math.max(0, credit.importo - credit.riscosso);
     const excessReceived = Math.max(0, credit.riscosso - credit.importo);
     const paid = remaining === 0;
@@ -343,41 +341,39 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
       ? [...credit.remindersSent].sort((a, b) => String(b.sentAt || "").localeCompare(String(a.sentAt || "")))
       : [];
     return (
-      <Card key={credit.id} className="p-5 relative overflow-hidden" delay={60 + index * 50}>
+      <Card key={credit.id} className="p-4">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-9 h-9 rounded-xl grid place-items-center bg-amber-300/10 text-amber-200 shrink-0"><UserRound className="w-4 h-4" /></span>
+          <div className="flex min-w-0 items-center gap-2.5">
+            {initial(credit.persona)}
             <div className="min-w-0">
-              <p className="text-white truncate">{credit.persona}</p>
-              <p className="text-xs text-slate-500 truncate">{credit.descrizione || "Credito personale"}</p>
+              <h3 className="truncate text-[15px] font-semibold text-ink">{credit.persona}</h3>
+              <p className="truncate text-sm text-muted">{credit.descrizione || "Credito personale"}</p>
             </div>
           </div>
-          <span className={`text-[10px] uppercase tracking-wider rounded-full px-2 py-1 shrink-0 ${paid ? "bg-emerald-400/10 text-emerald-300" : "bg-amber-400/10 text-amber-200"}`}>
-            {paid ? "Saldato" : "Aperto"}
-          </span>
+          <Chip tone={paid ? "up" : "muted"}>{paid ? "Saldato" : "Aperto"}</Chip>
         </div>
-        <div className="mt-4 flex items-end justify-between gap-3">
+        <div className="mt-3 flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs text-slate-500">{excessReceived > 0 ? "Eccedenza ricevuta" : "Da ricevere"}</p>
-            <p className={`font-display text-2xl tabular-nums ${paid ? "text-emerald-200" : "text-white"}`}>{eur(excessReceived || remaining)}</p>
+            <p className="text-sm text-muted">{excessReceived > 0 ? "Eccedenza ricevuta" : "Da ricevere"}</p>
+            <p className={`font-display text-2xl tabular-nums ${paid ? "text-up" : "text-ink"}`}>{eur(excessReceived || remaining)}</p>
           </div>
-          <p className="text-xs text-slate-500 text-right">Totale {eur(credit.importo)}<br />Ricevuto {eur(credit.riscosso)}</p>
+          <p className="text-right text-xs text-muted">Totale {eur(credit.importo)}<br />Ricevuto {eur(credit.riscosso)}</p>
         </div>
-        {credit.scadenza && <p className="text-xs text-slate-500 mt-3">Scadenza · {fmtDate(credit.scadenza)}</p>}
+        {credit.scadenza && <p className="text-xs text-muted mt-3">Scadenza {fmtDate(credit.scadenza)}</p>}
         {credit.movimentoId && (
-          <p className="text-xs text-indigo-300 mt-2 truncate">
-            Movimento · {data.transactions.find((transaction) => transaction.id === credit.movimentoId)?.note || "Spesa collegata"}
+          <p className="mt-2 truncate text-xs text-muted">
+            Spesa collegata: {data.transactions.find((transaction) => transaction.id === credit.movimentoId)?.note || "Spesa collegata"}
           </p>
         )}
-        {credit.email && <p className="text-xs text-slate-500 mt-2 truncate">{credit.email}</p>}
+        {credit.email && <p className="text-xs text-muted mt-2 truncate">{credit.email}</p>}
         {reminderHistory.length > 0 && (
-          <div className="mt-3 rounded-xl border border-white/6 bg-white/[0.025] p-3">
-            <p className="mb-1.5 text-[11px] uppercase tracking-wider text-slate-500">
-              Promemoria inviati · {reminderHistory.length}
+          <div className="mt-3 rounded-[10px] border border-line bg-raised p-3">
+            <p className="mb-1.5 text-xs text-muted">
+              Promemoria inviati: {reminderHistory.length}
             </p>
             <ul className="space-y-1">
               {reminderHistory.slice(0, 4).map((entry, historyIndex) => (
-                <li key={entry.id || `${entry.sentAt}-${historyIndex}`} className="text-[11px] text-slate-400">
+                <li key={entry.id || `${entry.sentAt}-${historyIndex}`} className="text-xs text-muted">
                   {entry.sentAt ? new Date(entry.sentAt).toLocaleString("it-IT") : "Data non disponibile"}
                   {" · "}
                   {entry.provider === "gmail" ? "Gmail" : entry.provider === "smtp" ? "SMTP" : "Altro"}
@@ -389,17 +385,17 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
         )}
         <div className="flex flex-wrap gap-2 mt-4">
           {(!paid || credit.movimentoId) && (!credit.movimentoId || data.transactions.some((transaction) => transaction.id === credit.movimentoId && transaction.tipo === "spesa")) && (
-            <BtnPrimary onClick={() => setCollecting(credit)} className="px-3! py-1.5! text-xs!">
-              <ArrowDownRight className="w-3.5 h-3.5 inline mr-1" />Registra rimborso
+            <BtnPrimary onClick={() => setCollecting(credit)}>
+              <ArrowDownRight className="h-4 w-4" aria-hidden="true" />Registra rimborso
             </BtnPrimary>
           )}
           {!paid && credit.movimentoId && !data.transactions.some((transaction) => transaction.id === credit.movimentoId && transaction.tipo === "spesa") && (
-            <span className="text-xs text-rose-300 px-2 py-2">Movimento non disponibile</span>
+            <span className="text-xs text-down px-2 py-2">Movimento non disponibile</span>
           )}
-          {paid && <span className="text-xs text-emerald-300 px-2 py-2"><CircleCheck className="w-3.5 h-3.5 inline mr-1" />Credito saldato</span>}
-          <BtnGhost onClick={() => setEditing(credit)} className="px-3! py-1.5! text-xs!">Modifica</BtnGhost>
-          <button onClick={() => deleteCredit(credit)} aria-label={`Elimina credito di ${credit.persona}`} className="ml-auto text-slate-600 hover:text-rose-300 p-1">
-            <Trash2 className="w-4 h-4" />
+          {paid && <span className="text-xs text-up px-2 py-2"><CircleCheck className="w-3.5 h-3.5 inline mr-1" />Credito saldato</span>}
+          <BtnGhost onClick={() => setEditing(credit)}>Modifica</BtnGhost>
+          <button onClick={() => deleteCredit(credit)} aria-label={`Elimina credito di ${credit.persona}`} className="ml-auto grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down">
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </Card>
@@ -408,95 +404,80 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
 
   return (
     <div className="w-full max-w-[2400px] mx-auto">
-      <header className="page-header mb-5" style={{ animation: "fadeUp .5s both" }}>
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Soldi da ricevere</p>
-          <h1 className="font-display text-xl sm:text-2xl text-white mt-1">Crediti</h1>
-        </div>
-        <BtnPrimary onClick={() => setEditing({})}><Plus className="w-4 h-4 inline mr-1" />Nuovo</BtnPrimary>
-      </header>
+      <PageHeader title="Crediti">
+        <BtnPrimary onClick={() => setEditing({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo</BtnPrimary>
+      </PageHeader>
       {(gmailReconnectNeeded || gmailStatus === "expired") && (
-        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-400/[0.07] p-3 text-xs text-amber-100">
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-warn/40 bg-warn/10 p-3 text-xs text-warn">
           <span>Il token Gmail è scaduto. Ricollega Google per continuare a inviare da quell’account oppure configura SMTP.</span>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={reconnectGoogle} disabled={reconnectingGoogle} className="rounded-lg border border-amber-300/30 px-3 py-1.5 font-medium hover:bg-amber-300/10 disabled:opacity-50">
+            <button type="button" onClick={reconnectGoogle} disabled={reconnectingGoogle} className="rounded-full border border-warn/40 px-3 py-1.5 font-medium hover:bg-warn/10 disabled:opacity-50">
               {reconnectingGoogle ? "Ricollegamento…" : "Ricollega account Google"}
             </button>
-            <button type="button" onClick={openSettings} className="rounded-lg border border-white/10 px-3 py-1.5 text-slate-200 hover:bg-white/5">
+            <button type="button" onClick={openSettings} className="rounded-full border border-line px-3 py-1.5 text-ink hover:bg-field-muted">
               Impostazioni email
             </button>
           </div>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3 mb-5">
-        <Card className="p-4" hover={false}>
-          <p className="text-xs text-slate-400">Ancora da ricevere</p>
-          <p className="font-display text-xl text-amber-200 mt-1 tabular-nums">{eur(outstanding)}</p>
-        </Card>
-        <Card className="p-4" hover={false}>
-          <p className="text-xs text-slate-400">Già ricevuti</p>
-          <p className="font-display text-xl text-emerald-200 mt-1 tabular-nums">{eur(collected)}</p>
-        </Card>
+      <div className="mb-5">
+        <StatGroup
+          className="grid-cols-1 min-[360px]:grid-cols-2"
+          items={[
+            { label: "Ancora da ricevere", value: eur(outstanding), tone: "text-warn" },
+            { label: "Già ricevuti", value: eur(collected), tone: "text-up" },
+          ]}
+        />
       </div>
-      <section className="mb-8 rounded-2xl border border-indigo-300/15 bg-indigo-400/[0.035] p-4 sm:p-5" aria-label="Riepilogo crediti per persona">
-        <div className="mb-4">
-          <h2 className="text-sm font-medium text-white">Totale da ricevere per persona</h2>
-          <p className="text-xs text-slate-400 mt-1">Somma dei crediti ancora aperti per ciascuna persona.</p>
-        </div>
+      <section className="mb-8" aria-label="Riepilogo crediti per persona">
+        <h2 className="mb-3 font-display text-lg text-ink">Per persona</h2>
         {personSummaries.length ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
             {personSummaries.map((person) => (
-              <Card key={person.key} className="p-4" hover={false}>
+              <Card key={person.key} className="p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-[9rem] flex-1 items-center gap-2.5">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-300/10 text-amber-200"><UserRound className="h-4 w-4" /></span>
+                    {initial(person.name)}
                     <div className="min-w-0">
-                      <p className="truncate text-white">{person.name}</p>
-                      <p className="text-xs text-slate-500">{person.count} {person.count === 1 ? "credito aperto" : "crediti aperti"}</p>
-                      <p className="truncate text-[11px] text-slate-500">{person.email || "Email non indicata"}</p>
+                      <h3 className="truncate text-[15px] font-semibold text-ink">{person.name}</h3>
+                      <p className="text-xs text-muted">{person.count} {person.count === 1 ? "credito aperto" : "crediti aperti"}</p>
+                      <p className="truncate text-xs text-muted">{person.email || "Email non indicata"}</p>
                     </div>
                   </div>
-                  <p className="shrink-0 font-display text-lg tabular-nums text-amber-200">{eur(person.amount)}</p>
+                  <p className="shrink-0 font-display text-lg tabular-nums text-ink">{eur(person.amount)}</p>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   {person.count > 1 && (
                     <BtnGhost
                       type="button"
                       onClick={() => setBulkCollecting(person)}
-                      className="px-3! py-1.5! text-xs!"
+                     
                     >
                       Registra tutti come rimborsati
                     </BtnGhost>
                   )}
                   {person.email && (
                     !user ? (
-                      <span className="text-[11px] text-slate-500">Accedi a un account Supabase per inviare il promemoria.</span>
+                      <span className="text-xs text-muted">Accedi a un account Supabase per inviare il promemoria.</span>
                     ) : !hasReminderIban ? (
-                      <span className="text-[11px] text-slate-500">Aggiungi un IBAN ai conti per preparare l’email</span>
+                      <span className="text-xs text-muted">Aggiungi un IBAN ai conti per preparare l’email</span>
                     ) : mailSettingsLoading ? (
-                      <button type="button" disabled className="rounded-xl border border-white/10 px-3 py-1.5 text-xs text-slate-400 opacity-60">
-                        <Spinner /><span className="ml-1">Verifica metodo email…</span>
-                      </button>
+                      <BtnGhost type="button" disabled><Spinner />Verifica metodo email…</BtnGhost>
                     ) : mailReady ? (
-                      <button
+                      <BtnGhost
                         type="button"
                         onClick={() => sendPersonReminder(person)}
                         disabled={Boolean(sendingReminderKey)}
                         aria-busy={sendingReminderKey === person.key}
-                        className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-200 transition-all hover:border-white/20 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {sendingReminderKey === person.key
-                          ? <><Spinner /><span className="ml-1">Invio riepilogo…</span></>
-                          : <><Mail className="mr-1 inline h-3.5 w-3.5" />Invia promemoria</>}
-                      </button>
+                          ? <><Spinner />Invio riepilogo…</>
+                          : <><Mail className="h-4 w-4" aria-hidden="true" />Invia promemoria</>}
+                      </BtnGhost>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={openSettings}
-                        className="rounded-xl border border-indigo-300/20 bg-indigo-400/10 px-3 py-1.5 text-xs text-indigo-100 hover:bg-indigo-400/15"
-                      >
+                      <BtnGhost type="button" onClick={openSettings}>
                         {mailSettingsError ? "Verifica/configura email" : "Configura email per inviare"}
-                      </button>
+                      </BtnGhost>
                     )
                   )}
                 </div>
@@ -504,7 +485,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
             ))}
           </div>
         ) : (
-          <Card className="p-4 text-sm text-slate-500" hover={false}>Non ci sono crediti aperti.</Card>
+          <Card className="p-4 text-sm text-muted">Non ci sono crediti aperti.</Card>
         )}
       </section>
       <section className="mb-8" aria-label="Crediti aperti">
@@ -513,21 +494,21 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
           aria-expanded={openCreditsOpen}
           aria-controls="open-credit-list"
           onClick={() => setOpenCreditsOpen((open) => !open)}
-          className="w-full flex items-center justify-between gap-3 rounded-xl p-3 -mx-3 text-left hover:bg-white/[0.03] transition-colors"
+          className="w-full flex items-center justify-between gap-3 rounded-[10px] p-3 -mx-3 text-left hover:bg-field-muted transition-colors"
         >
           <div>
-            <h2 className="font-display text-lg text-white">Crediti aperti</h2>
+            <h2 className="font-display text-lg text-ink">Crediti aperti</h2>
           </div>
           <span className="flex items-center gap-2 shrink-0">
-            <span className="text-xs text-amber-200 bg-amber-400/10 rounded-full px-2.5 py-1">{openCredits.length}</span>
-            <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${openCreditsOpen ? "rotate-180" : ""}`} />
+            <Chip>{openCredits.length}</Chip>
+            <ChevronDown className={`w-4 h-4 text-muted transition-transform ${openCreditsOpen ? "rotate-180" : ""}`} />
           </span>
         </button>
         <div id="open-credit-list" hidden={!openCreditsOpen} className="mt-3">
           {openCredits.length ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{renderCreditCards(openCredits)}</div>
           ) : (
-            <Card className="p-5 text-sm text-slate-500" hover={false}>Non ci sono crediti aperti.</Card>
+            <Card className="p-5 text-sm text-muted">Non ci sono crediti aperti.</Card>
           )}
         </div>
       </section>
@@ -537,21 +518,21 @@ export function Crediti({ data, update, notify, setConfirmDlg, quickCreate, user
           aria-expanded={archivedOpen}
           aria-controls="archived-credit-list"
           onClick={() => setArchivedOpen((open) => !open)}
-          className="w-full flex items-center justify-between gap-3 rounded-xl p-3 -mx-3 text-left hover:bg-white/[0.03] transition-colors"
+          className="w-full flex items-center justify-between gap-3 rounded-[10px] p-3 -mx-3 text-left hover:bg-field-muted transition-colors"
         >
           <div>
-            <h2 className="font-display text-lg text-white">Crediti archiviati</h2>
+            <h2 className="font-display text-lg text-ink">Crediti archiviati</h2>
           </div>
           <span className="flex items-center gap-2 shrink-0">
-            <span className="text-xs text-emerald-200 bg-emerald-400/10 rounded-full px-2.5 py-1">{archivedCredits.length}</span>
-            <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${archivedOpen ? "rotate-180" : ""}`} />
+            <Chip>{archivedCredits.length}</Chip>
+            <ChevronDown className={`w-4 h-4 text-muted transition-transform ${archivedOpen ? "rotate-180" : ""}`} />
           </span>
         </button>
         <div id="archived-credit-list" hidden={!archivedOpen} className="mt-3">
           {archivedCredits.length ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{renderCreditCards(archivedCredits)}</div>
           ) : (
-            <Card className="p-5 text-sm text-slate-500" hover={false}>Non ci sono crediti archiviati.</Card>
+            <Card className="p-5 text-sm text-muted">Non ci sono crediti archiviati.</Card>
           )}
         </div>
       </section>
@@ -727,24 +708,23 @@ function CreditModal({ entry, expenses, accounts, contacts, onClose, onSave }) {
           <div>
             <Label>Persone e importi</Label>
             {!entry.id && (
-              <div className="flex gap-2 rounded-xl bg-white/[0.03] p-1">
-                <button type="button" aria-pressed={amountMode === "individual"} onClick={() => setAmountModeAndValues("individual")} className={`flex-1 rounded-lg px-3 py-2 text-xs transition-colors ${amountMode === "individual" ? "bg-indigo-400/20 text-indigo-100" : "text-slate-400 hover:text-white"}`}>
-                  Importo per persona
-                </button>
-                <button type="button" aria-pressed={amountMode === "equal"} onClick={() => setAmountModeAndValues("equal")} className={`flex-1 rounded-lg px-3 py-2 text-xs transition-colors ${amountMode === "equal" ? "bg-indigo-400/20 text-indigo-100" : "text-slate-400 hover:text-white"}`}>
-                  Dividi il totale
-                </button>
-              </div>
+              <Segmented
+                block
+                label="Come dividere"
+                value={amountMode}
+                onChange={setAmountModeAndValues}
+                options={[{ value: "individual", label: "Importo per persona" }, { value: "equal", label: "Dividi il totale" }]}
+              />
             )}
             {!entry.id && amountMode === "equal" && (
               <div className="mt-3">
                 <Label>Importo totale €</Label>
                 <Input required data-modal-invalid={String(splitIsInvalid)} type="number" min={(people.length / 100).toFixed(2)} step="0.01" value={totalAmount} onChange={(event) => setTotalAmount(event.target.value)} />
-                <p className="text-[11px] text-slate-500 mt-1">Le quote automatiche si dividono equamente il residuo; gli eventuali centesimi residui vengono distribuiti per mantenere il totale esatto.</p>
+                <p className="text-xs text-muted mt-1">Le quote automatiche si dividono equamente il residuo; gli eventuali centesimi residui vengono distribuiti per mantenere il totale esatto.</p>
               </div>
             )}
             {people.map((person, index) => (
-              <div key={index} className="mt-2 rounded-xl border border-white/10 bg-white/[0.025] p-3">
+              <div key={index} className="mt-2 rounded-[10px] border border-line bg-raised p-3">
                 <div className="mb-3">
                   <Label>Contatto in Rubrica (facoltativo)</Label>
                   <Select
@@ -762,7 +742,7 @@ function CreditModal({ entry, expenses, accounts, contacts, onClose, onSave }) {
                       );
                     })}
                   </Select>
-                  {!availableContacts.length && <p className="mt-1 text-[11px] text-slate-500">Aggiungi prima un contatto nella Rubrica.</p>}
+                  {!availableContacts.length && <p className="mt-1 text-xs text-muted">Aggiungi prima un contatto nella Rubrica.</p>}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div><Label>Persona</Label><Input required data-modal-invalid={String(!person.persona.trim())} value={person.persona} onChange={(event) => setPerson(index, "persona", event.target.value)} placeholder="Es. Marco" /></div>
@@ -773,7 +753,7 @@ function CreditModal({ entry, expenses, accounts, contacts, onClose, onSave }) {
                       <div className="flex items-center justify-between">
                         <Label>Quota €</Label>
                         {person.manualAmount && (
-                          <button type="button" onClick={() => resetPersonAmount(index)} className="mb-1 text-[11px] text-indigo-300 hover:text-indigo-200">
+                          <button type="button" onClick={() => resetPersonAmount(index)} className="mb-1 text-xs text-accent-ink hover:text-accent-ink">
                             Reset
                           </button>
                         )}
@@ -793,7 +773,7 @@ function CreditModal({ entry, expenses, accounts, contacts, onClose, onSave }) {
                 <div className="flex items-end gap-2 mt-3">
                   <div className="flex-1"><Label>Email (facoltativa)</Label><Input type="email" autoComplete="email" value={person.email} onChange={(event) => setPerson(index, "email", event.target.value)} placeholder="nome@esempio.it" /></div>
                   {!entry.id && people.length > 1 && (
-                    <button type="button" onClick={() => setPeople((current) => current.filter((_, personIndex) => personIndex !== index))} aria-label={`Rimuovi ${person.persona || "persona"}`} className="mb-0.5 rounded-xl border border-white/10 p-2 text-slate-400 hover:text-rose-300">
+                    <button type="button" onClick={() => setPeople((current) => current.filter((_, personIndex) => personIndex !== index))} aria-label={`Rimuovi ${person.persona || "persona"}`} className="mb-0.5 rounded-full border border-line p-2 text-muted hover:text-down">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}
@@ -803,11 +783,11 @@ function CreditModal({ entry, expenses, accounts, contacts, onClose, onSave }) {
           </div>
           {!entry.id && (
             <BtnGhost type="button" onClick={() => setPeople((current) => [...current, { persona: "", importo: "", email: "" }])} className="w-full">
-              <Plus className="w-4 h-4 inline mr-1" />Aggiungi persona
+              <Plus className="h-4 w-4" aria-hidden="true" />Aggiungi persona
             </BtnGhost>
           )}
           {!entry.id && amountMode === "equal" && splitIsInvalid && (
-            <p className="text-[11px] text-rose-300">
+            <p className="text-xs text-down">
               {split.unallocatedCents < 0
                 ? `Gli importi impostati superano il totale di ${eur(-split.unallocatedCents / 100)}.`
                 : split.automaticCount > 0
@@ -815,7 +795,7 @@ function CreditModal({ entry, expenses, accounts, contacts, onClose, onSave }) {
                   : `Restano ${eur(split.unallocatedCents / 100)} da assegnare. Ripristina una quota automatica o modifica gli importi.`}
             </p>
           )}
-          {!entry.id && <p className="text-[11px] text-slate-500">Motivo, scadenza, note e spesa collegata saranno condivisi; l’email è specifica per ogni persona.</p>}
+          {!entry.id && <p className="text-xs text-muted">Motivo, scadenza, note e spesa collegata saranno condivisi; l’email è specifica per ogni persona.</p>}
         </div>
         <div><Label>Motivo</Label><Input value={form.descrizione} onChange={(event) => set("descrizione", event.target.value)} placeholder="Es. Cena, viaggio, prestito…" /></div>
         <div>
@@ -826,7 +806,7 @@ function CreditModal({ entry, expenses, accounts, contacts, onClose, onSave }) {
               <option key={account.id} value={account.id}>{account.nome} · {account.iban}</option>
             ))}
           </Select>
-          {!accounts.some((account) => account.iban?.trim()) && <p className="text-[11px] text-slate-500 mt-1">Inserisci prima l’IBAN nelle impostazioni di un conto per includerlo nell’email.</p>}
+          {!accounts.some((account) => account.iban?.trim()) && <p className="text-xs text-muted mt-1">Inserisci prima l’IBAN nelle impostazioni di un conto per includerlo nell’email.</p>}
         </div>
         <div>
           <Label>Collega a una spesa (facoltativo)</Label>
@@ -843,8 +823,8 @@ function CreditModal({ entry, expenses, accounts, contacts, onClose, onSave }) {
               <option key={transaction.id} value={transaction.id}>{fmtDate(transaction.data)} · {transaction.note || "Spesa"} · {eur(transaction.importo)}</option>
             ))}
           </Select>
-          {form.movimentoId && <p className="text-[11px] text-slate-500 mt-1">I rimborsi ridurranno l'importo di questa spesa e aggiorneranno il tag “Da prendere”.</p>}
-          {!form.movimentoId && Number(entry?.riscosso) > 0 && <p className="text-[11px] text-slate-500 mt-1">Non puoi collegare una spesa dopo aver registrato rimborsi non collegati.</p>}
+          {form.movimentoId && <p className="text-xs text-muted mt-1">I rimborsi ridurranno l'importo di questa spesa e aggiorneranno il tag “Da prendere”.</p>}
+          {!form.movimentoId && Number(entry?.riscosso) > 0 && <p className="text-xs text-muted mt-1">Non puoi collegare una spesa dopo aver registrato rimborsi non collegati.</p>}
         </div>
         <div><Label>Scadenza (facoltativa)</Label><Input type="date" value={form.scadenza} onChange={(event) => set("scadenza", event.target.value)} /></div>
         <div><Label>Note (facoltative)</Label><Input value={form.note} onChange={(event) => set("note", event.target.value)} /></div>
@@ -876,11 +856,11 @@ function CollectionModal({ credit, accounts, onClose, onSave }) {
     <Modal open onClose={onClose} title={`Rimborso da ${credit.persona}`}>
       {credit.movimentoId || accounts.length ? (
         <form onSubmit={save} className="space-y-3">
-          <p className="text-xs text-slate-400">Residuo da ricevere: <span className="text-white">{eur(remaining)}</span></p>
+          <p className="text-xs text-muted">Residuo da ricevere: <span className="text-ink">{eur(remaining)}</span></p>
           <div><Label>Importo ricevuto €</Label><Input required type="number" min="0.01" step="0.01" value={form.importo} onChange={(event) => set("importo", event.target.value)} /></div>
           <div><Label>Data</Label><Input required type="date" value={form.data} onChange={(event) => set("data", event.target.value)} /></div>
           {credit.movimentoId
-            ? <p className="text-xs text-indigo-300">L'importo ridurrà la spesa collegata; l'eventuale eccedenza sarà registrata come entrata "Arrotondamento Credito".</p>
+            ? <p className="text-xs text-accent-ink">L'importo ridurrà la spesa collegata; l'eventuale eccedenza sarà registrata come entrata "Arrotondamento Credito".</p>
             : <div><Label>Accredita su</Label><Select required value={form.conto} onChange={(event) => set("conto", event.target.value)}>{accounts.map((account) => <option key={account.id} value={account.id}>{account.nome}</option>)}</Select></div>}
           <div className="modal-actions flex justify-end gap-2 pt-2">
             <BtnGhost type="button" onClick={onClose}>Annulla</BtnGhost>
@@ -889,7 +869,7 @@ function CollectionModal({ credit, accounts, onClose, onSave }) {
         </form>
       ) : (
         <div className="space-y-4">
-          <p className="text-sm text-slate-300">Aggiungi un conto prima di registrare il rimborso nei movimenti.</p>
+          <p className="text-sm text-ink">Aggiungi un conto prima di registrare il rimborso nei movimenti.</p>
           <div className="modal-actions flex justify-end"><BtnGhost onClick={onClose}>Chiudi</BtnGhost></div>
         </div>
       )}
@@ -916,26 +896,26 @@ function BulkCollectionModal({ person, accounts, onClose, onSave }) {
   };
 
   return (
-    <Modal open onClose={onClose} title={`Rimborsi · ${person.name}`}>
+    <Modal open onClose={onClose} title={`Rimborsi di ${person.name}`}>
       <form onSubmit={save} className="space-y-4">
         <div>
-          <p className="text-sm text-slate-300">
+          <p className="text-sm text-ink">
             Registra i {person.count} crediti aperti usando il residuo esatto di ciascuno.
           </p>
-          <p className="mt-1 text-xs text-slate-400">
-            Totale da registrare: <span className="font-medium text-amber-200">{eur(total)}</span>. Non verranno create eccedenze.
+          <p className="mt-1 text-xs text-muted">
+            Totale da registrare: <span className="font-semibold text-ink">{eur(total)}</span>. Non verranno create eccedenze.
           </p>
         </div>
-        <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.025] p-3">
+        <div className="space-y-2 rounded-[10px] border border-line bg-raised p-3">
           {person.credits.map((credit) => (
             <div key={credit.id} className="flex items-start justify-between gap-3 text-xs">
               <div className="min-w-0">
-                <p className="truncate text-slate-200">{credit.descrizione || "Credito personale"}</p>
-                <p className="text-[11px] text-slate-500">
+                <p className="truncate text-ink">{credit.descrizione || "Credito personale"}</p>
+                <p className="text-xs text-muted">
                   {credit.movimentoId ? "Riduce il movimento collegato" : "Registra un’entrata sul conto selezionato"}
                 </p>
               </div>
-              <p className="shrink-0 tabular-nums text-amber-200">
+              <p className="shrink-0 tabular-nums text-ink">
                 {eur(Math.max(0, credit.importo - credit.riscosso))}
               </p>
             </div>
@@ -957,7 +937,7 @@ function BulkCollectionModal({ person, accounts, onClose, onSave }) {
           </div>
         )}
         {hasUnlinkedCredits && !accounts.length && (
-          <p role="alert" className="text-sm text-rose-300">
+          <p role="alert" className="text-sm text-down">
             Aggiungi un conto prima di registrare i rimborsi non collegati.
           </p>
         )}

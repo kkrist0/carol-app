@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, Check, Pause, Play, Plus, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Check, Pause, Play, Plus, Trash2 } from "lucide-react";
 import { BtnGhost, BtnPrimary } from "../components/Buttons";
 import { Card } from "../components/Card";
 import { Input, Label, Select } from "../components/Forms";
+import { PageHeader } from "../components/ui/PageHeader";
+import { StatGroup } from "../components/ui/StatGroup";
 import Modal from "../components/Modal";
 import { CompanyAutocomplete } from "../components/shared/CompanyAutocomplete";
 import { eur, fmtDate, todayISO, uid } from "../utils/helpers";
@@ -25,13 +27,8 @@ function finalOccurrence(date, frequency, remainingRates, day) {
   return finalDate;
 }
 
-export function Ricorrenti({ data, update, notify, setConfirmDlg, quickCreate }) {
+export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
   const [editing, setEditing] = useState(null);
-  useEffect(() => {
-    if (quickCreate?.type !== "ricorrente") return;
-    const timer = setTimeout(() => setEditing({}), 0);
-    return () => clearTimeout(timer);
-  }, [quickCreate]);
   const items = useMemo(
     () => [...(data.recurringPayments || [])].sort((a, b) => a.prossimaData.localeCompare(b.prossimaData)),
     [data.recurringPayments]
@@ -115,84 +112,63 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg, quickCreate })
   });
 
   return (
-    <div className="w-full max-w-[2400px] mx-auto">
-      <header className="page-header mb-5" style={{ animation: "fadeUp .5s both" }}>
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Spese programmate</p>
-          <h1 className="font-display text-xl sm:text-2xl text-white mt-1">Pagamenti ricorrenti</h1>
-        </div>
-        <BtnPrimary onClick={() => setEditing({})}><Plus className="w-4 h-4 inline mr-1" />Nuovo</BtnPrimary>
-      </header>
-      <Card className="p-4 mb-5 flex items-center justify-between gap-3" hover={false}>
-        <div>
-          <p className="text-xs text-slate-400">Impegno mensile stimato</p>
-          <p className="font-display text-xl text-white mt-1">{eur(monthlyTotal)}</p>
-        </div>
-        <CalendarClock className="w-6 h-6 text-indigo-300" />
-      </Card>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        {items.map((item, index) => {
+    <div className="mx-auto w-full max-w-[2400px]">
+      <PageHeader title="Ricorrenti">
+        <BtnPrimary onClick={() => setEditing({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo</BtnPrimary>
+      </PageHeader>
+      <div className="mb-5">
+        <StatGroup className="grid-cols-1" items={[{ label: "Impegno mensile stimato", value: eur(monthlyTotal) }]} />
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {items.map((item) => {
           const overdue = item.attivo && item.prossimaData < todayISO();
           const completed = item.rateRimanenti === 0;
+          const hasRates = Number.isInteger(item.rateRimanenti) && item.rateRimanenti > 0;
           return (
-            <Card key={item.id} className="p-5 relative overflow-hidden flex flex-col" delay={60 + index * 50}>
+            <Card key={item.id} className="flex flex-col p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-white truncate">{item.nome}</p>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <h2 className="truncate text-[15px] font-semibold text-ink">{item.nome}</h2>
+                  <p className="mt-0.5 text-sm text-muted">
                     {FREQUENCIES.find((frequency) => frequency.value === item.frequenza)?.label || "Ogni mese"}
-                    {" · "}{data.accounts.find((account) => account.id === item.conto)?.nome || "Conto non disponibile"}
+                    {", "}{data.accounts.find((account) => account.id === item.conto)?.nome || "conto non disponibile"}
                   </p>
-                  {Number.isInteger(item.rateRimanenti) && item.rateRimanenti > 0 && (
-                    <>
-                      <div className="flex items-baseline gap-1 mt-1 text-xs">
-  <p className="text-indigo-300">
-    {item.rateRimanenti} {item.rateRimanenti === 1 ? "rata rimanente" : "rate rimanenti"}
-  </p>
-  <span className="text-slate-400">
-    · {eur(item.importo * item.rateRimanenti)}
-  </span>
-</div>
-                    </>
-                  )}
                 </div>
-                <p className="text-white tabular-nums font-medium shrink-0">{eur(item.importo)}</p>
+                <p className="shrink-0 font-display text-lg tabular-nums text-ink">{eur(item.importo)}</p>
               </div>
-              <div className="mt-auto pt-4 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <p className={`text-xs ${overdue ? "text-rose-300" : "text-slate-400"}`}>
-                    {item.attivo ? `${overdue ? "Scaduto · " : "Prossimo · "}${fmtDate(item.prossimaData)}` : completed ? "Finanziamento completato" : "In pausa"}
+              <div className="mt-auto pt-3 text-sm">
+                <p className={overdue ? "text-down" : "text-ink"}>
+                  {item.attivo ? `${overdue ? "Scaduto il " : "Prossimo il "}${fmtDate(item.prossimaData)}` : completed ? "Finanziamento completato" : "In pausa"}
+                </p>
+                {hasRates && (
+                  <p className="mt-0.5 text-xs text-muted">
+                    {item.rateRimanenti} {item.rateRimanenti === 1 ? "rata rimanente" : "rate rimanenti"} ({eur(item.importo * item.rateRimanenti)}), fino al {fmtDate(finalOccurrence(item.prossimaData, item.frequenza, item.rateRimanenti, item.giorno))}
                   </p>
-                  {Number.isInteger(item.rateRimanenti) && item.rateRimanenti > 0 && (
-                    <p className="text-xs text-slate-400">Termine · {fmtDate(finalOccurrence(item.prossimaData, item.frequenza, item.rateRimanenti, item.giorno))}</p>
-                  )}
-                </div>
-                {!item.attivo && <span className={`text-[10px] uppercase tracking-wider ${completed ? "text-emerald-300" : "text-slate-500"}`}>{completed ? "Completato" : "Sospeso"}</span>}
+                )}
               </div>
-              <div className="flex flex-wrap gap-2 mt-4">
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
                 {item.attivo && (
-                  <BtnPrimary onClick={() => recordPayment(item)} className="px-3! py-1.5! text-xs!">
-                    <Check className="w-3.5 h-3.5 inline mr-1" />Segna pagato
-                  </BtnPrimary>
+                  <BtnPrimary onClick={() => recordPayment(item)}><Check className="h-4 w-4" aria-hidden="true" />Segna pagato</BtnPrimary>
                 )}
-                <BtnGhost onClick={() => setEditing(item)} className="px-3! py-1.5! text-xs!">Modifica</BtnGhost>
-                {!completed && (
-                  <button onClick={() => toggleActive(item)} className="text-xs text-slate-500 hover:text-white px-2">
-                    {item.attivo ? <><Pause className="w-3.5 h-3.5 inline mr-1" />Pausa</> : <><Play className="w-3.5 h-3.5 inline mr-1" />Riattiva</>}
+                <BtnGhost onClick={() => setEditing(item)}>Modifica</BtnGhost>
+                <div className="ml-auto flex items-center">
+                  {!completed && (
+                    <button type="button" onClick={() => toggleActive(item)} aria-label={item.attivo ? `Metti in pausa ${item.nome}` : `Riattiva ${item.nome}`} title={item.attivo ? "Metti in pausa" : "Riattiva"} className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-field-muted hover:text-ink">
+                      {item.attivo ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => deleteItem(item)} aria-label={`Elimina ${item.nome}`} title="Elimina" className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down">
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
-                )}
-                <button onClick={() => deleteItem(item)} aria-label={`Elimina ${item.nome}`} className="ml-auto text-slate-600 hover:text-rose-300 p-1">
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                </div>
               </div>
             </Card>
           );
         })}
         {!items.length && (
-          <Card className="p-6 sm:col-span-2 xl:col-span-3 text-center" hover={false}>
-            <CalendarClock className="w-8 h-8 text-slate-500 mx-auto mb-2" />
-            <p className="text-sm text-slate-300">Nessun pagamento ricorrente</p>
-            <p className="text-xs text-slate-500 mt-1">Aggiungi abbonamenti, bollette o altre spese periodiche.</p>
+          <Card className="p-6 text-center sm:col-span-2 xl:col-span-3">
+            <p className="text-[15px] text-ink">Nessun pagamento ricorrente</p>
+            <p className="mt-1 text-sm text-muted">Aggiungi abbonamenti, bollette o altre spese periodiche.</p>
           </Card>
         )}
       </div>
@@ -273,7 +249,7 @@ function RecurringModal({ entry, categories, accounts, existingCompanies, onClos
         <div>
           <Label>Rate rimanenti (facoltativo)</Label>
           <Input type="number" min={entry.rateRimanenti === 0 ? "0" : "1"} step="1" value={form.rateRimanenti} onChange={(event) => set("rateRimanenti", event.target.value)} placeholder="Es. 24 · lascia vuoto per sempre" />
-          <p className="text-[11px] text-slate-500 mt-1">Il conteggio diminuisce a ogni pagamento; alla fine il finanziamento viene completato.</p>
+          <p className="text-xs text-muted mt-1">Il conteggio diminuisce a ogni pagamento; alla fine il finanziamento viene completato.</p>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div><Label>Categoria</Label><Select value={form.categoria} onChange={(event) => setForm((current) => ({ ...current, categoria: event.target.value, sottocategoria: "" }))}><option value="">Nessuna</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.nome}</option>)}</Select></div>
@@ -298,7 +274,7 @@ function RecurringModal({ entry, categories, accounts, existingCompanies, onClos
             />
           </div>
         )}
-        {!accounts.length && <p className="text-xs text-amber-300">Crea prima un conto per poter registrare il pagamento nei movimenti.</p>}
+        {!accounts.length && <p className="text-xs text-warn">Crea prima un conto per poter registrare il pagamento nei movimenti.</p>}
         <div className="modal-actions flex justify-end gap-2 pt-2">
           <BtnGhost type="button" onClick={onClose}>Annulla</BtnGhost>
           <BtnPrimary type="submit" disabled={!accounts.length}>Salva</BtnPrimary>
