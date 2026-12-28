@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { LogOut, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useBottomSheetDrag } from "../../hooks/useBottomSheetDrag";
-import { AccountIdentity } from "../auth/AccountIdentity";
 import { Logo } from "./Logo";
-import { PersistenceStatus } from "./PersistenceStatus";
+import { AccountPanel } from "./AccountPanel";
 
 /** Il menu a foglio del telefono: esiste solo mentre è aperto. */
 export function MobileMenu({ page, setPage, orderedNav, draggedNavId, mobile, gridRef, onClose, triggerRef, user, onSignOut, signOutError, status }) {
@@ -112,31 +111,25 @@ export function MobileMenu({ page, setPage, orderedNav, draggedNavId, mobile, gr
                 </button>
               </div>
             ))}
+            {/* con voci dispari la seconda colonna resterebbe monca; a una colonna non serve */}
+            {orderedNav.length % 2 === 1 && (
+              <div aria-hidden="true" className="hidden min-h-14 items-center justify-center rounded-full border border-dashed border-edge text-[15px] text-muted min-[360px]:flex">
+                In arrivo
+              </div>
+            )}
           </div>
         </nav>
 
-        <div className="shrink-0 border-t border-line px-4 pt-3">
-          {user && onSignOut && (
-            <div className="mb-2 border-b border-line pb-3">
-              <div className="flex items-center gap-3">
-                <AccountIdentity user={user} />
-                <button
-                  type="button"
-                  onClick={onSignOut}
-                  className="flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-edge px-4 text-sm text-ink active:text-down"
-                >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
-                  Esci
-                </button>
-              </div>
-              {signOutError && (
-                <p role="alert" className="mt-2 text-xs text-down">
-                  {signOutError}
-                </p>
-              )}
-            </div>
-          )}
-          <PersistenceStatus {...status} />
+        <div className="shrink-0 px-4 pt-1">
+          <AccountPanel
+            {...{ user, onSignOut, signOutError, status }}
+            touch
+            settingsActive={page === "impostazioni"}
+            onSettings={() => {
+              setPage("impostazioni");
+              onClose();
+            }}
+          />
         </div>
       </section>
     </div>

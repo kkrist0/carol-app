@@ -1,6 +1,6 @@
-import { BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, LayoutDashboard, Plane, Settings, Tags, Target, Trophy, UserRound, WalletCards } from "lucide-react";
+import { BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, LayoutDashboard, Plane, Tags, Target, Trophy, UserRound, WalletCards } from "lucide-react";
 
-/** Le sezioni dell'app, nell'ordine predefinito. */
+/** Le sezioni dell'app, nell'ordine predefinito. Le impostazioni si aprono dall'ingranaggio accanto all'account. */
 export const NAV = [
   { id: "dashboard", label: "Riepilogo", icon: <LayoutDashboard className="w-4 h-4"/> },
   { id: "movimenti", label: "Movimenti", icon: <HandCoins className="w-4 h-4"/> },
@@ -15,5 +15,4 @@ export const NAV = [
   { id: "carriera", label: "Lavoro", icon: <BriefcaseBusiness className="w-4 h-4"/> },
   { id: "report", label: "Report", icon: <ChartColumnBig className="w-4 h-4"/> },
   { id: "obiettivi", label: "Obiettivi", icon: <Trophy className="w-4 h-4"/> },
-  { id: "impostazioni", label: "Impostazioni", icon: <Settings className="w-4 h-4"/> },
 ];

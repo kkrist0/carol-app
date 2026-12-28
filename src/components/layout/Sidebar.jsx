@@ -1,7 +1,5 @@
-import { LogOut } from "lucide-react";
-import { AccountIdentity } from "../auth/AccountIdentity";
+import { AccountPanel } from "./AccountPanel";
 import { Logo } from "./Logo";
-import { PersistenceStatus } from "./PersistenceStatus";
 
 export function Sidebar({ page, setPage, orderedNav, draggedNavId, desktop, user, onSignOut, signOutError, status }) {
   return (
@@ -10,6 +8,7 @@ export function Sidebar({ page, setPage, orderedNav, draggedNavId, desktop, user
         <Logo size={32} />
         <span className="font-display text-xl text-ink leading-none">Carol</span>
       </div>
+      <div className="flex shrink-0 flex-col gap-1 [@media(min-height:640px)]:min-h-0 [@media(min-height:640px)]:shrink [@media(min-height:640px)]:overflow-y-auto">
       {orderedNav.map((n) => (
         <button
           key={n.id}
@@ -35,31 +34,9 @@ export function Sidebar({ page, setPage, orderedNav, draggedNavId, desktop, user
           {n.label}
         </button>
       ))}
-      <div className="mt-auto px-2">
-        {user && onSignOut && (
-          <div className="border-t border-line pt-3">
-            <div className="flex items-center gap-2">
-              <AccountIdentity user={user} />
-              <button
-                type="button"
-                onClick={onSignOut}
-                aria-label="Esci dall’account"
-                title="Esci dall’account"
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-field-muted hover:text-down"
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-            {signOutError && (
-              <p role="alert" className="mt-2 text-xs text-down">
-                {signOutError}
-              </p>
-            )}
-          </div>
-        )}
-        <div className="mt-3">
-          <PersistenceStatus {...status} />
-        </div>
+      </div>
+      <div className="mt-auto shrink-0 pt-3">
+        <AccountPanel {...{ user, onSignOut, signOutError, status }} settingsActive={page === "impostazioni"} onSettings={() => setPage("impostazioni")} />
       </div>
     </aside>
   );
