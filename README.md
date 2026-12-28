@@ -178,7 +178,7 @@ Alla fine elencami i file, con righe e totale di spese, entrate e trasferimenti 
 
 ### Movimenti e Report
 
-Lo storico è diviso per anno, ognuno con spese, entrate e saldo, e dentro l'anno per mese; in alternativa si legge come elenco. La ricerca è sempre a portata di mano e il pannello **Filtri** restringe per periodo, tipo, categoria e conto: i filtri attivi restano in vista e si tolgono con un tocco. I movimenti eliminati restano nel cestino e sono recuperabili. Un movimento con data futura entra nel saldo quel giorno, salvo scegliere **Conta già da oggi**.
+Lo storico è diviso per anno, ognuno con spese, entrate e saldo, e dentro l'anno per mese; in alternativa si legge come elenco. La ricerca è sempre a portata di mano e il pannello **Filtri** restringe per periodo, tipo, categoria e conto: i filtri attivi restano in vista e si tolgono con un tocco. Il logo dell’azienda si sceglie da solo dalla descrizione, e per i movimenti già presenti o importati l’app propone quali loghi aggiungere. I movimenti eliminati restano nel cestino e sono recuperabili. Un movimento con data futura entra nel saldo quel giorno, salvo scegliere **Conta già da oggi**.
 
 ![Movimenti: ricerca, filtri, totali e storico diviso per anno e mese](docs/screenshots/movimenti.png)
 

@@ -13,7 +13,7 @@ const VUOTO = { step: 0, file: null, error: "", scelte: { categorie: {}, conti: 
 const movimentiLabel = (n) => `${n} ${n === 1 ? "movimento" : "movimenti"}`;
 
 /** Import guidato del CSV. Resta montato: chiudendo per sbaglio le scelte fatte non si perdono. */
-export function ImportaMovimenti({ open, onClose, data, update, manualBackup, notify }) {
+export function ImportaMovimenti({ open, onClose, data, update, manualBackup, notify, onImported }) {
   const [state, setState] = useState(VUOTO);
   const [busy, setBusy] = useState(false);
   const topRef = useRef(null);
@@ -55,6 +55,7 @@ export function ImportaMovimenti({ open, onClose, data, update, manualBackup, no
       notify(`${movimentiLabel(scelti.length)} importati`);
       setState(VUOTO);
       onClose();
+      onImported?.(scelti);
     } finally {
       setBusy(false);
     }

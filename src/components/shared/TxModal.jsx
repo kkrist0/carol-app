@@ -5,10 +5,9 @@ import { Segmented } from "../ui/Segmented";
 import Modal from "../ui/Modal";
 import { BtnGhost, BtnPrimary, BtnDanger } from "../ui/Buttons";
 import { metodiEntrata, metodiSpesa } from "../../config/constants";
-import { CompanyAutocomplete } from "./CompanyAutocomplete";
+import { DescrizioneConLogo } from "./DescrizioneConLogo";
 import { ContaSubito } from "./ContaSubito";
 import { keptContaDal } from "../../utils/finance";
-import { hasLogoDevKey } from "../../utils/logoDev";
 
 export function TxModal(props) {
   // montato solo da aperto: i campi non si azzerano se i dati cambiano mentre si scrive
@@ -24,9 +23,8 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
     return `Trasferimento: ${nomeOrigine} ➔ ${nomeDestinazione}`;
   }, [data.accounts]);
 
-  const existingCompanies = useMemo(() => {
-    return [...new Set((data?.transactions || []).map((t) => t.compagnia).filter(Boolean))];
-  }, [data.transactions]);
+  // il movimento che si modifica non fa da esempio a se stesso
+  const history = useMemo(() => data.transactions.filter((t) => t.id !== tx?.id), [data.transactions, tx?.id]);
   const [form, setForm] = useState(() => {
     const initialTipo = tx?.tipo || "spesa";
     const initialConto = tx?.conto || data.accounts[0]?.id || "";
@@ -65,7 +63,6 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
   const catGroups = getCategoryGroups(selCat);
   const spendGroups = catGroups.filter((g) => g !== "Entrate");
   const showGroupSelect = !isTr && form.tipo !== "entrata" && spendGroups.length > 1;
-  const hasLogoDev = hasLogoDevKey();
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   let metodiAttuali = form.tipo === "entrata" ? [...metodiEntrata] : [...metodiSpesa];
@@ -136,10 +133,16 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
       {isTr && <p className="text-sm text-muted mb-3 -mt-1">Sposta denaro tra i tuoi conti: non conta come spesa né come entrata, e il patrimonio totale resta invariato.</p>}
       <div className="space-y-3">
         {/* DESCRIZIONE */}
-        <div>
-          <Label>Descrizione</Label>
-          <Input placeholder="Descrizione spesa…" value={form.note} onChange={(e) => set("note", e.target.value)} />
-        </div>
+        <DescrizioneConLogo
+          label="Descrizione"
+          placeholder={form.tipo === "entrata" ? "Descrizione entrata…" : "Descrizione spesa…"}
+          value={form.note}
+          onChange={(v) => set("note", v)}
+          compagnia={form.compagnia}
+          onCompagnia={(v) => set("compagnia", v)}
+          history={history}
+          semplice={isTr}
+        />
         
         {/* IMPORTO E DATA */}
         <div className="flex w-full gap-3">
@@ -280,17 +283,6 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
                   <option value="">Nessuna</option>
                   {selCat.sottocategorie.map((s) => <option key={s} value={s}>{s}</option>)}
                 </Select>
-              </div>
-            )}
-
-            {hasLogoDev && (
-              <div className="min-w-0">
-                <CompanyAutocomplete 
-                  value={form.compagnia} 
-                  onChange={(val) => set("compagnia", val)} 
-                  existingCompanies={existingCompanies} 
-                  categoryIcon={selCat?.icona || "•"}
-                />
               </div>
             )}
 

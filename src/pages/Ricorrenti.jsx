@@ -6,10 +6,9 @@ import { Input, Label, Select } from "../components/ui/Forms";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatGroup } from "../components/ui/StatGroup";
 import Modal from "../components/ui/Modal";
-import { CompanyAutocomplete } from "../components/shared/CompanyAutocomplete";
+import { DescrizioneConLogo } from "../components/shared/DescrizioneConLogo";
 import { eur, fmtDate, todayISO, uid } from "../utils/helpers";
 import { nextOccurrence } from "../utils/finance";
-import { hasLogoDevKey } from "../utils/logoDev";
 
 const FREQUENCIES = [
   { value: "weekly", label: "Ogni settimana" },
@@ -33,11 +32,9 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
     () => [...(data.recurringPayments || [])].sort((a, b) => a.prossimaData.localeCompare(b.prossimaData)),
     [data.recurringPayments]
   );
-  const existingCompanies = useMemo(
-    () => [...new Set([
-      ...(data.transactions || []).map((transaction) => transaction.compagnia),
-      ...items.map((item) => item.compagnia),
-    ].filter(Boolean))],
+  // da movimenti e ricorrenti si impara quale logo dare a un nome
+  const history = useMemo(
+    () => [...(data.transactions || []), ...items.map((item) => ({ id: item.id, note: item.nome, compagnia: item.compagnia }))],
     [data.transactions, items]
   );
   const activeItems = items.filter((item) => item.attivo);
@@ -178,7 +175,7 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
           entry={editing}
           categories={data.categories}
           accounts={data.accounts}
-          existingCompanies={existingCompanies}
+          history={history}
           onClose={() => setEditing(null)}
           onSave={(entry) => {
             update((d) => {
@@ -202,7 +199,7 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
   );
 }
 
-function RecurringModal({ entry, categories, accounts, existingCompanies, onClose, onSave }) {
+function RecurringModal({ entry, categories, accounts, history, onClose, onSave }) {
   const [form, setForm] = useState(() => ({
     nome: entry?.nome || "",
     importo: entry?.importo ?? "",
@@ -218,7 +215,6 @@ function RecurringModal({ entry, categories, accounts, existingCompanies, onClos
   if (!entry) return null;
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   const selectedCategory = categories.find((category) => category.id === form.categoria);
-  const hasLogoDev = hasLogoDevKey();
   const save = (event) => {
     event.preventDefault();
     if (!form.nome.trim() || Number(form.importo) <= 0 || !form.prossimaData || !form.conto) return;
@@ -240,7 +236,17 @@ function RecurringModal({ entry, categories, accounts, existingCompanies, onClos
   return (
     <Modal open onClose={onClose} title={entry.id ? "Modifica pagamento ricorrente" : "Nuovo pagamento ricorrente"}>
       <form onSubmit={save} className="space-y-3">
-        <div><Label>Nome</Label><Input required data-modal-invalid={String(!form.nome.trim())} value={form.nome} onChange={(event) => set("nome", event.target.value)} placeholder="Es. Abbonamento palestra" /></div>
+        <DescrizioneConLogo
+          label="Nome"
+          required
+          data-modal-invalid={String(!form.nome.trim())}
+          placeholder="Es. Abbonamento palestra"
+          value={form.nome}
+          onChange={(value) => set("nome", value)}
+          compagnia={form.compagnia}
+          onCompagnia={(value) => set("compagnia", value)}
+          history={history.filter((item) => item.id !== entry.id)}
+        />
         <div className="grid grid-cols-2 gap-3">
           <div><Label>Importo €</Label><Input required type="number" min="0.01" step="0.01" value={form.importo} onChange={(event) => set("importo", event.target.value)} /></div>
           <div><Label>Frequenza</Label><Select value={form.frequenza} onChange={(event) => set("frequenza", event.target.value)}>{FREQUENCIES.map((frequency) => <option key={frequency.value} value={frequency.value}>{frequency.label}</option>)}</Select></div>
@@ -262,16 +268,6 @@ function RecurringModal({ entry, categories, accounts, existingCompanies, onClos
               <option value="">Nessuna</option>
               {selectedCategory.sottocategorie.map((subcategory) => <option key={subcategory} value={subcategory}>{subcategory}</option>)}
             </Select>
-          </div>
-        )}
-        {hasLogoDev && (
-          <div className="min-w-0">
-            <CompanyAutocomplete
-              value={form.compagnia}
-              onChange={(value) => set("compagnia", value)}
-              existingCompanies={existingCompanies}
-              categoryIcon={selectedCategory?.icona || "•"}
-            />
           </div>
         )}
         {!accounts.length && <p className="text-xs text-warn">Crea prima un conto per poter registrare il pagamento nei movimenti.</p>}

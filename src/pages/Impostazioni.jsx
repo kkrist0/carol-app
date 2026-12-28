@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { eur } from "../utils/helpers";
 import { purgeableIds, withoutPurged } from "../utils/finance";
 import { hasLogoDevKey } from "../utils/logoDev";
@@ -10,6 +10,8 @@ import { PreferenzeSettings } from "./impostazioni/PreferenzeSettings";
 import { AccountSettings } from "./impostazioni/AccountSettings";
 import { MailSettings } from "./impostazioni/MailSettings";
 import { ImportaMovimenti } from "./impostazioni/ImportaMovimenti";
+import { CompletaLoghi } from "./impostazioni/CompletaLoghi";
+import { logoProposals } from "../utils/companies";
 
 export function Impostazioni({
   data,
@@ -43,6 +45,9 @@ export function Impostazioni({
   });
   const fileRef = useRef(null);
   const [importing, setImporting] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  const proposte = useMemo(() => (hasLogoDevKey() ? logoProposals(data.transactions) : []), [data.transactions]);
+  const senzaLogo = proposte.reduce((s, p) => s + p.ids.length, 0);
   const configuredServices = [
     user,
     hasLogoDevKey(),
@@ -134,8 +139,25 @@ export function Impostazioni({
             update={update}
             manualBackup={manualBackup}
             notify={notify}
+            onImported={(nuovi) => setCompleting(hasLogoDevKey() && logoProposals([...nuovi, ...data.transactions]).length > 0)}
           />
         </Card>
+
+        {hasLogoDevKey() && (
+          <Card className="mb-4 p-4 sm:p-5">
+            <h3 className="font-display text-lg text-ink">Loghi dei movimenti</h3>
+            <DataAction
+              title={senzaLogo ? `${senzaLogo} ${senzaLogo === 1 ? "movimento può avere" : "movimenti possono avere"} un logo` : "Nessun logo da aggiungere"}
+              description="L’app cerca il nome dell’azienda nella descrizione dei movimenti senza logo. Vedi la proposta e confermi tu."
+              action="Completa i loghi"
+              onClick={() => setCompleting(true)}
+              disabled={!senzaLogo}
+            />
+            {completing && proposte.length > 0 && (
+              <CompletaLoghi proposte={proposte} onClose={() => setCompleting(false)} update={update} manualBackup={manualBackup} notify={notify} />
+            )}
+          </Card>
+        )}
 
         <Card className="mb-4 p-4 sm:p-5">
           <div className="flex items-center justify-between mb-3">
@@ -261,14 +283,14 @@ export function Impostazioni({
   );
 }
 
-function DataAction({ title, description, action, onClick }) {
+function DataAction({ title, description, action, onClick, disabled }) {
   return (
     <div className="flex flex-col gap-2 py-3 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <div className="min-w-0">
         <h4 className="text-[15px] font-medium text-ink">{title}</h4>
         <p className="mt-0.5 text-sm text-muted">{description}</p>
       </div>
-      <BtnGhost onClick={onClick} className="shrink-0 whitespace-nowrap self-start sm:self-center">{action}</BtnGhost>
+      <BtnGhost onClick={onClick} disabled={disabled} className="shrink-0 whitespace-nowrap self-start sm:self-center">{action}</BtnGhost>
     </div>
   );
 }
