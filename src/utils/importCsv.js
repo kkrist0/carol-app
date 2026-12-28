@@ -192,7 +192,7 @@ export function preparaImport(righe, scelte, data) {
 
     const base = { riga: r.riga, tipo: r.tipo, importo: r.importo, data: r.data, conto: from };
     if (transfer) {
-      movimenti.push({ ...base, contoDest: to, categoria: null, sottocategoria: "", metodo: "Trasferimento", note: r.note || `Trasferimento: ${nomeConto(from)} ➔ ${nomeConto(to)}`, tags: [] });
+      movimenti.push({ ...base, contoDest: to, categoria: null, sottocategoria: "", metodo: "Trasferimento", note: `Trasferimento: ${nomeConto(from)} ➔ ${nomeConto(to)}`, tags: [] });
       continue;
     }
     let [categoria, gruppo] = scelta.split("::");

@@ -105,7 +105,7 @@ test("builds movements like the ones typed in the app", () => {
   const { righe } = read(
     "2026-01-02;spesa;Palestra;Banca;30;;iscrizione;sport;",
     "2026-01-03;entrata;Stipendio;Banca;1500;Bonifico;;;",
-    "2026-01-04;trasferimento;;Banca;100;;;;Contanti",
+    "2026-01-04;trasferimento;;Banca;100;;prelievo dal foglio;;Contanti",
   );
   const risultato = preparaImport(righe, scelte(righe, data, { categorie: { "spesa:palestra": "nuova::Wants" } }), data);
   const [spesa, entrata, giro] = risultato.movimenti;

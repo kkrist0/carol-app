@@ -129,7 +129,7 @@ Sotto, una riga per ogni movimento.
 | Conto | Da quale conto escono i soldi (spese e trasferimenti) o su quale entrano (entrate). Sempre obbligatorio. |
 | Importo | In euro, sempre maggiore di zero, senza il segno meno, con due decimali. Il verso lo indica `Tipo`. |
 | Metodo | Lascia vuoto: lo scelgo durante l'importazione. |
-| Note | La descrizione del movimento. Se c'è una sottocategoria, aggiungila qui. |
+| Note | La descrizione del movimento. Se c'è una sottocategoria, aggiungila qui. Vuota per i trasferimenti: la descrizione la mette l'app. |
 | Tag | Di solito vuoto. Se ci sono etichette, separale con una barra verticale. |
 | Conto destinazione | Solo per i trasferimenti: il conto che riceve i soldi. |
 
