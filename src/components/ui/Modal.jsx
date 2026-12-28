@@ -15,6 +15,32 @@ function focusWithoutScroll(element) {
   }
 }
 
+// finestre aperte, l'ultima è quella in primo piano: la pagina si blocca con la prima e si ripristina
+// con l'ultima chiusa, in qualunque ordine si chiudano
+const openModals = [];
+let unlockPage = null;
+
+function lockPage(modal) {
+  if (openModals.push(modal) === 1) {
+    const body = document.body;
+    const root = document.documentElement;
+    const scrollY = window.scrollY;
+    const bodyStyles = ["overflow", "position", "top", "left", "right", "width"].map((key) => [key, body.style[key]]);
+    const rootOverflow = root.style.overflow;
+    Object.assign(body.style, { overflow: "hidden", position: "fixed", top: `-${scrollY}px`, left: "0", right: "0", width: "100%" });
+    root.style.overflow = "hidden";
+    unlockPage = () => {
+      bodyStyles.forEach(([key, value]) => { body.style[key] = value; });
+      root.style.overflow = rootOverflow;
+      window.requestAnimationFrame(() => window.scrollTo(0, scrollY));
+    };
+  }
+  return () => {
+    openModals.splice(openModals.indexOf(modal), 1);
+    if (!openModals.length) unlockPage();
+  };
+}
+
 export default function Modal({
   open,
   onClose,
@@ -199,29 +225,11 @@ export default function Modal({
   useEffect(() => {
     if (!open) return undefined;
 
-    const body = document.body;
-    const root = document.documentElement;
-    const scrollY = window.scrollY;
-    const previousBodyStyles = {
-      overflow: body.style.overflow,
-      position: body.style.position,
-      top: body.style.top,
-      left: body.style.left,
-      right: body.style.right,
-      width: body.style.width,
-    };
-    const previousRootOverflow = root.style.overflow;
     const previousFocus = document.activeElement;
     const panel = panelRef.current;
     const isMobile = window.matchMedia("(max-width: 639px)").matches;
 
-    body.style.overflow = "hidden";
-    body.style.position = "fixed";
-    body.style.top = `-${scrollY}px`;
-    body.style.left = "0";
-    body.style.right = "0";
-    body.style.width = "100%";
-    root.style.overflow = "hidden";
+    const releasePage = lockPage(panel);
 
     const focusables = () => [...(panel?.querySelectorAll(
       'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
@@ -264,6 +272,7 @@ export default function Modal({
     };
 
     const handleKeyDown = (event) => {
+      if (openModals.at(-1) !== panel) return;
       if (event.key === "Escape") {
         closeModal();
         return;
@@ -296,12 +305,8 @@ export default function Modal({
       document.removeEventListener("keydown", handleKeyDown);
       window.visualViewport?.removeEventListener("resize", handleVisualViewportChange);
       window.visualViewport?.removeEventListener("scroll", handleVisualViewportChange);
-      Object.entries(previousBodyStyles).forEach(([key, value]) => {
-        body.style[key] = value;
-      });
-      root.style.overflow = previousRootOverflow;
+      releasePage();
       window.requestAnimationFrame(() => {
-        window.scrollTo(0, scrollY);
         if (previousFocus?.isConnected) focusWithoutScroll(previousFocus);
       });
     };

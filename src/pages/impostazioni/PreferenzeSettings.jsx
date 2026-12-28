@@ -8,15 +8,16 @@ export function PreferenzeSettings({ data, update, notify }) {
   const currentCurrency = data?.settings?.currency || "EUR";
 
   return (
-    <Card className="mb-4 p-4 sm:p-5">
+    <Card className="p-4 sm:p-5">
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-          <div>
-            <span className="block text-[15px] font-semibold text-ink">Tema</span>
-            <span className="text-sm text-muted">Scuro (consigliato) o chiaro.</span>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 border-b border-line pb-4">
+          <div className="min-w-0">
+            <h3 className="text-[15px] font-semibold text-ink">Tema</h3>
+            <p className="mt-0.5 text-sm text-muted">Scuro (consigliato) o chiaro.</p>
           </div>
           <Segmented
             label="Tema"
+            className="max-sm:w-full max-sm:[&_button]:flex-1"
             value={currentTheme}
             onChange={(theme) => {
               update((d) => {
@@ -33,14 +34,14 @@ export function PreferenzeSettings({ data, update, notify }) {
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <span className="block text-[15px] font-semibold text-ink">Valuta</span>
-            <span className="text-sm text-muted">I dati restano salvati in euro: cambia solo come li vedi.</span>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div className="min-w-0">
+            <h3 className="text-[15px] font-semibold text-ink">Valuta</h3>
+            <p className="mt-0.5 text-sm text-muted">I dati restano salvati in euro: cambia solo come li vedi.</p>
           </div>
           <Segmented
             label="Valuta di visualizzazione"
-            block
+            className="max-sm:w-full max-sm:[&_button]:flex-1"
             value={currentCurrency}
             onChange={(code) => {
               const chosen = SUPPORTED_CURRENCIES.find((c) => c.code === code);

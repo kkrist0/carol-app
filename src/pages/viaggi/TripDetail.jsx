@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { COUNTRY_PATHS, countryFlag, countryLabel, geoToXY, haversine, MAP_H, MAP_W } from "../../services/geo";
 import { dayCount, daysTo, ensureTravelCategory, eur, fmtDate, tripStatus, uid } from "../../utils/helpers";
-import { BtnGhost, BtnPrimary } from "../../components/ui/Buttons";
+import { BtnPrimary } from "../../components/ui/Buttons";
 import { keptContaDal } from "../../utils/finance";
 import { Card } from "../../components/ui/Card";
 import { HOME_BASE } from "../../config/constants";
 import { Chip, CountEur, EmptyState } from "../../components/ui/Typography";
 import { createPortal } from "react-dom";
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
-import { ChartTip } from "../../components/charts/ChartTip";
+import Modal from "../../components/ui/Modal";
 import { Segmented } from "../../components/ui/Segmented";
 import { StatGroup } from "../../components/ui/StatGroup";
 import { Meter } from "../../components/ui/Meter";
@@ -108,7 +107,7 @@ function MiniMap({ lat, lon, paese, colore = "#8B9DF9", height = 170 }) {
   );
 };
 
-/* ---- Dettaglio viaggio: hero, budget, spese, timeline, galleria ---- */
+/* ---- Dettaglio viaggio: foto, budget, spese, giorni, album ---- */
 export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClose, onEdit, onDelete }) {
   const [tab, setTab] = useState("panoramica");
   const [expModal, setExpModal] = useState(null);
@@ -129,7 +128,7 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
       current.value += expense.importo;
       m[category.nome] = current;
     });
-    return Object.values(m).map((category) => ({ ...category, value: Math.round(category.value) })).sort((a, b) => b.value - a.value);
+    return Object.values(m).sort((a, b) => b.value - a.value);
   }, [expenses, catById]);
 
   /* timeline: giorni del viaggio con le spese di quel giorno */
@@ -181,70 +180,48 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
     onOk: () => { update((d) => { const tx = d.transactions.find((transaction) => transaction.id === id); if (tx) tx.deletedAt = new Date().toISOString(); return d; }); notify("Spesa spostata nel cestino"); },
   });
 
-  return createPortal(
-  <div className="fixed inset-0 z-80 overflow-y-auto" style={{ animation: "fadeIn .2s both" }}>
-    <div className="fixed inset-0 bg-black/70 " onClick={onClose} />
-    <div
-      className="relative mx-auto min-h-full max-w-3xl overflow-hidden rounded-none border-0 border-line bg-card sm:my-8 sm:min-h-0 sm:rounded-3xl sm:border"
-      style={{
-        animation: "popIn .32s cubic-bezier(.22,1,.36,1) both",
-        paddingBottom: "env(safe-area-inset-bottom)",
-      }}
+  const roundButton = "grid h-11 w-11 place-items-center rounded-full bg-black/70 text-ink";
+
+  return (
+  <>
+    <Modal
+      open
+      wide
+      title={trip.nome}
+      // la foto ingrandita non è una Modal: Esc non deve chiudere il viaggio sotto di lei
+      onClose={() => { if (lightbox == null) onClose(); }}
+      sheetClassName="h-full sm:h-[88svh]"
+      contentClassName="flex flex-col"
     >
-      {/* hero - aggiunta safe area top dinamica per il mobile */}
-      <div
-        className="theme-dark-surface relative h-48 sm:h-52 md:h-56"
-        style={{
-          background: `linear-gradient(135deg, ${trip.colore}55, transparent), #1e1e21`,
-          paddingTop: "env(safe-area-inset-top, 0px)",
-        }}
-      >
-        {trip.cover && (
-          <img
-            src={trip.cover}
-            alt=""
-            className="absolute inset-0 w-full h-full object-cover opacity-75"
-            onError={(e) => (e.currentTarget.style.display = "none")}
-          />
-        )}
+      <div className="flex-1">
         <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "linear-gradient(180deg, rgba(0,0,0,.45) 0%, transparent 40%, rgba(30,30,33,.96))",
-          }}
-        />
-
-        {/* Pulsante di chiusura posizionato sotto la safe area */}
-        <button
-          onClick={onClose}
-          aria-label="Chiudi"
-          className="absolute right-3.5 z-10 grid h-11 w-11 place-items-center rounded-full bg-black/70 text-ink"
-          style={{ top: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}
+          className="theme-dark-surface relative mb-4 h-40 overflow-hidden rounded-2xl sm:h-48"
+          style={{ background: `linear-gradient(135deg, ${trip.colore}55, transparent), #1e1e21` }}
         >
-          <X className="h-5 w-5" aria-hidden="true" />
-        </button>
-
-        {/* Titolo e flag distanziati dalla topbar */}
-        <div className="absolute bottom-4 left-5 right-5 z-10">
-          <div className="flex items-center gap-2 mb-1">
-            {status === "corso" && <Chip tone="up">In corso</Chip>}
-            {status === "futuro" && (
-              <Chip tone="up">Tra {daysTo(trip.partenza)} giorni</Chip>
-            )}
+          {trip.cover && (
+            <img
+              src={trip.cover}
+              alt=""
+              className="absolute inset-0 w-full h-full object-cover opacity-75"
+              onError={(e) => (e.currentTarget.style.display = "none")}
+            />
+          )}
+          <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(0,0,0,.35) 0%, transparent 40%, rgba(30,30,33,.96))" }} />
+          <div className="absolute right-2 top-2 flex gap-2">
+            <button type="button" onClick={onEdit} aria-label="Modifica viaggio" className={roundButton}><Pencil className="h-4 w-4" aria-hidden="true" /></button>
+            <button type="button" onClick={onDelete} aria-label="Elimina viaggio" className={roundButton}><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
           </div>
-          <h2 className="font-display text-xl sm:text-2xl md:text-3xl text-ink truncate">
-            {trip.nome}
-          </h2>
-          <p className="text-xs sm:text-sm text-ink mt-0.5">
-            {countryFlag(trip.paese)} {trip.citta ? trip.citta + ", " : ""}
-            {countryLabel(trip.paese)}, dal {fmtDate(trip.partenza)} al{" "}
-            {fmtDate(trip.ritorno)}
-          </p>
+          <div className="absolute bottom-3 left-4 right-4">
+            {status === "corso" && <Chip tone="up">In corso</Chip>}
+            {status === "futuro" && <Chip tone="up">Tra {daysTo(trip.partenza)} giorni</Chip>}
+            <p className="mt-1 text-sm text-ink">
+              {countryFlag(trip.paese)} {trip.citta ? trip.citta + ", " : ""}
+              {countryLabel(trip.paese)}, dal {fmtDate(trip.partenza)} al{" "}
+              {fmtDate(trip.ritorno)}
+            </p>
+          </div>
         </div>
-      </div>
 
-      <div className="p-4 sm:p-5">
         <div className="mb-4">
           <StatGroup
             className="grid-cols-1 min-[360px]:grid-cols-3"
@@ -267,7 +244,7 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
         <Segmented
           block
           label="Sezioni del viaggio"
-          className="mb-4 overflow-x-auto"
+          className="mb-4 overflow-x-auto [&_button]:flex-auto max-[359px]:[&_button]:px-1"
           value={tab}
           onChange={setTab}
           options={[
@@ -285,46 +262,21 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
                 {trip.descrizione}
               </p>
             )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
               <Card className="p-4">
-                <h3 className="mb-2 text-sm font-semibold text-muted">Spese per categoria</h3>
+                <h3 className="mb-3 text-sm font-semibold text-muted">Spese per categoria</h3>
                 {byCat.length ? (
-                  <div className="flex items-center gap-3">
-                    <div className="w-20 h-20 sm:w-24 sm:h-24 shrink-0">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={byCat}
-                            dataKey="value"
-                            innerRadius="52%"
-                            outerRadius="88%"
-                            paddingAngle={3}
-                            animationDuration={900}
-                          >
-                            {byCat.map((e, i) => (
-                              <Cell key={i} fill={e.fill} stroke="transparent" />
-                            ))}
-                          </Pie>
-                          <Tooltip content={<ChartTip />} />
-                        </PieChart>
-                      </ResponsiveContainer>
-                    </div>
-                    <div className="flex-1 space-y-1 text-xs max-h-24 overflow-y-auto min-w-0">
-                      {byCat.slice(0, 6).map((c) => (
-                        <div
-                          key={c.name}
-                          className="flex justify-between gap-2"
-                        >
-                          <span className="text-ink truncate">
-                            <span aria-hidden="true" className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: c.fill }} />{c.name}
-                          </span>
-                          <span className="text-muted tabular-nums">
-                            {eur(c.value)}
-                          </span>
+                  <ul className="space-y-3">
+                    {byCat.map((c) => (
+                      <li key={c.name}>
+                        <div className="flex justify-between gap-2 text-sm">
+                          <span className="truncate text-ink">{c.name}</span>
+                          <span className="text-muted tabular-nums">{eur(c.value)}</span>
                         </div>
-                      ))}
-                    </div>
-                  </div>
+                        <Meter className="mt-1 h-1.5" label={`${c.name}: ${eur(c.value)}`} max={totale} segments={[{ key: c.name, value: c.value, color: trip.colore }]} />
+                      </li>
+                    ))}
+                  </ul>
                 ) : (
                   <EmptyState text="Nessuna spesa registrata." />
                 )}
@@ -369,14 +321,9 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
 
         {tab === "spese" && (
           <div>
-            <div className="flex justify-between items-center mb-3">
-              <p className="text-xs text-muted">
-                {expenses.length} spese, {eur(totale)}
-              </p>
-              <BtnPrimary onClick={() => setExpModal({})}>
-                <Plus className="h-4 w-4" aria-hidden="true" />Spesa
-              </BtnPrimary>
-            </div>
+            <p className="mb-1 text-xs text-muted">
+              {expenses.length} spese, {eur(totale)}
+            </p>
             <div className="divide-y divide-line">
               {expenses.map((e) => {
                 const c = travelExpenseCategory(e, catById);
@@ -482,27 +429,14 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
             )}
           </div>
         )}
-
-        <div className="modal-actions flex flex-wrap items-center gap-2 mt-5 pt-4 border-t border-line">
-          <BtnGhost onClick={onEdit}>Modifica</BtnGhost>
-          <button
-            onClick={onDelete}
-            className="min-h-11 px-2 text-sm text-down hover:underline"
-          >
-            Elimina
-          </button>
-          <div className="flex-1" />
-          <BtnPrimary
-            onClick={() => {
-              setTab("spese");
-              setExpModal({});
-            }}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />Spesa
-          </BtnPrimary>
-        </div>
       </div>
-    </div>
+
+      <div className="modal-actions mt-4 flex shrink-0 justify-end">
+        <BtnPrimary onClick={() => { setTab("spese"); setExpModal({}); }}>
+          <Plus className="h-4 w-4" aria-hidden="true" />Spesa
+        </BtnPrimary>
+      </div>
+    </Modal>
 
     <TripExpenseModal
       open={!!expModal}
@@ -513,7 +447,7 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
       onClose={() => setExpModal(null)}
       onSave={saveExp}
     />
-    {lightbox != null && (
+    {lightbox != null && createPortal(
       <div
         className="theme-dark-surface fixed inset-0 z-115 bg-black/95 flex items-center justify-center"
         style={{ animation: "fadeIn .2s both" }}
@@ -546,12 +480,13 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
         >
           <ChevronRight className="h-5 w-5" aria-hidden="true" />
         </button>
-        <span className="absolute bottom-6 text-xs text-muted">
+        <span className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] text-xs text-muted">
           {lightbox + 1} / {trip.foto.length}
         </span>
       </div>
+    ,
+      document.body
     )}
-  </div>,
-  document.body
-);
+  </>
+  );
 };

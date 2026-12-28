@@ -1,9 +1,7 @@
 import { authenticateRequest } from "../_shared/mail-auth.ts";
-import { decryptMailSecret, encryptMailSecret } from "../_shared/mail-crypto.ts";
 import { connectGoogleRefreshToken } from "../_shared/mail-gmail.ts";
 import { getMailConnection, updateMailConnection } from "../_shared/mail-db.ts";
 import { errorResponse, MailError, parseJson, respond, respondOptions } from "../_shared/mail-http.ts";
-import { sendSmtpEmail, validateSmtpConfig } from "../_shared/mail-smtp.ts";
 
 type SettingsPayload = Record<string, unknown> & { action?: string };
 
@@ -14,48 +12,13 @@ function requireRecord(value: unknown): SettingsPayload {
   return value as SettingsPayload;
 }
 
-function userName(user: { email?: string; user_metadata?: Record<string, unknown> }) {
-  const metadata = user.user_metadata || {};
-  const name = metadata.full_name || metadata.name;
-  return typeof name === "string" && name.trim()
-    ? name.trim()
-    : user.email?.split("@")[0] || "Utente";
-}
-
-async function savedSmtpConfig(admin: Parameters<typeof getMailConnection>[0], userId: string) {
-  const connection = await getMailConnection(admin, userId);
-  if (!connection?.smtp_config_ciphertext) return null;
-  const decrypted = await decryptMailSecret(userId, "smtp-config", connection.smtp_config_ciphertext);
-  try {
-    const config = JSON.parse(decrypted);
-    if (!config || typeof config !== "object" || typeof config.password !== "string") {
-      throw new Error("Invalid SMTP config");
-    }
-    return config as { password: string; host?: string; port?: number; secure?: boolean; username?: string; fromName?: string; fromEmail?: string };
-  } catch {
-    throw new MailError("SMTP_CONFIG_UNREADABLE", "Configurazione SMTP non leggibile. Riconfigura l’account.", 500);
-  }
-}
-
 async function statusResponse(admin: Parameters<typeof getMailConnection>[0], userId: string) {
   const connection = await getMailConnection(admin, userId);
-  const smtp = connection?.smtp_config_ciphertext
-    ? await savedSmtpConfig(admin, userId)
-    : null;
   return {
     ok: true,
     gmail: {
       status: connection?.gmail_status || "disconnected",
       email: connection?.gmail_email || null,
-    },
-    smtp: {
-      configured: Boolean(smtp),
-      host: smtp?.host || "",
-      port: smtp?.port || null,
-      secure: smtp?.secure ?? null,
-      username: smtp?.username || "",
-      fromName: smtp?.fromName || "",
-      fromEmail: smtp?.fromEmail || "",
     },
   };
 }
@@ -81,45 +44,14 @@ async function handleSettings(request: Request) {
     return respond({ ...status, google: result });
   }
 
-  if (action === "test-smtp" || action === "save-smtp") {
-    const stored = await savedSmtpConfig(admin, user.id);
-    const smtp = validateSmtpConfig(payload.config, user.email, stored?.password || "");
-
-    if (action === "test-smtp") {
-      const result = await sendSmtpEmail(smtp, {
-        to: user.email,
-        subject: "Test configurazione email C.A.R.O.L.",
-        text: "Questa è un’email di test della configurazione SMTP. Non è un promemoria per un credito.",
-      });
-      return respond({ ok: true, messageId: result.messageId, testRecipient: user.email });
-    }
-
-    const encryptedConfig = await encryptMailSecret(user.id, "smtp-config", JSON.stringify(smtp));
-    await updateMailConnection(admin, user.id, {
-      smtp_config_ciphertext: encryptedConfig,
-      smtp_status: "connected",
-      smtp_connected_at: new Date().toISOString(),
-    });
-    return respond(await statusResponse(admin, user.id));
-  }
-
   if (action === "disconnect") {
-    if (payload.provider === "gmail") {
-      await updateMailConnection(admin, user.id, {
-        gmail_email: null,
-        gmail_refresh_token_ciphertext: null,
-        gmail_status: "disconnected",
-        gmail_connected_at: null,
-      });
-    } else if (payload.provider === "smtp") {
-      await updateMailConnection(admin, user.id, {
-        smtp_config_ciphertext: null,
-        smtp_status: "disconnected",
-        smtp_connected_at: null,
-      });
-    } else {
-      throw new MailError("INVALID_PROVIDER", "Metodo email non valido.");
-    }
+    if (payload.provider !== "gmail") throw new MailError("INVALID_PROVIDER", "Metodo email non valido.");
+    await updateMailConnection(admin, user.id, {
+      gmail_email: null,
+      gmail_refresh_token_ciphertext: null,
+      gmail_status: "disconnected",
+      gmail_connected_at: null,
+    });
     return respond(await statusResponse(admin, user.id));
   }
 

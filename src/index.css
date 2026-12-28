@@ -8,6 +8,8 @@
 :root, html.dark-theme, .theme-dark-surface {
   color-scheme: dark;
   --safe-area-top: env(safe-area-inset-top, 0px);
+  /* iOS sfuma anche un tratto sotto la barra di stato: chi sta in alto parte da qui */
+  --clear-top: calc(var(--safe-area-top) + min(var(--safe-area-top), 2.5rem));
   --page: #1e1e21;
   --card: #29292d;
   --raised: #333338;
@@ -131,8 +133,8 @@ body { background-color: var(--page); color: var(--ink); }
 
 .modal-viewport { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .modal-sheet {
-  max-height: calc(100vh - var(--safe-area-top, 0px) - 0.75rem);
-  max-height: calc(100svh - var(--safe-area-top, 0px) - 0.75rem);
+  max-height: calc(100vh - max(0.75rem, var(--clear-top, 0px)));
+  max-height: calc(100svh - max(0.75rem, var(--clear-top, 0px)));
   transition: transform 180ms cubic-bezier(.22, 1, .36, 1);
 }
 @media (min-width: 640px) {
@@ -189,11 +191,6 @@ html, body { height: 100%; height: 100dvh; touch-action: manipulation; }
 /* sotto i 16px iOS ingrandisce la pagina quando si tocca un campo */
 @media (pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea { font-size: 16px; }
-}
-
-/* iOS scrive orologio e batteria sempre in bianco: nel tema chiaro serve una fascia scura */
-@supports (-webkit-touch-callout: none) {
-  html.light-theme .status-scrim { background-color: rgba(30, 30, 33, 0.78) !important; z-index: 130; }
 }
 
 /* intestazioni di pagina: il titolo va a capo, i tasti restano a destra e su una riga */

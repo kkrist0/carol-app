@@ -1,10 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { getMailConnection } from "./mail-db.ts";
-import { decryptMailSecret } from "./mail-crypto.ts";
 import { MailError } from "./mail-http.ts";
 import { buildReminderBatchContent, buildReminderContent, validEmail } from "./mail-content.js";
 import { sendGmailReminder } from "./mail-gmail.ts";
-import { sendSmtpEmail, validateSmtpConfig } from "./mail-smtp.ts";
 
 type UserIdentity = {
   id: string;
@@ -73,60 +70,6 @@ function parseClaim(value: unknown): ClaimResult {
   return value as ClaimResult;
 }
 
-async function selectProvider(admin: SupabaseClient, userId: string) {
-  const connection = await getMailConnection(admin, userId);
-  if (connection?.gmail_status === "expired") {
-    throw new MailError("GMAIL_TOKEN_EXPIRED", "Accesso Gmail scaduto. Ricollega l’account Google o configura SMTP.", 401);
-  }
-  if (connection?.gmail_status === "connected") {
-    if (!connection.gmail_refresh_token_ciphertext) {
-      throw new MailError("GMAIL_CONFIGURATION_INVALID", "Configurazione Gmail incompleta. Ricollega l’account Google.", 500);
-    }
-    return { provider: "gmail" as const, connection };
-  }
-  if (connection?.smtp_status === "connected") {
-    if (!connection.smtp_config_ciphertext) {
-      throw new MailError("SMTP_CONFIGURATION_INVALID", "Configurazione SMTP incompleta. Salvala di nuovo dalle Impostazioni.", 500);
-    }
-    return { provider: "smtp" as const, connection };
-  }
-  throw new MailError("NO_EMAIL_PROVIDER", "Configura un account Google o SMTP nelle Impostazioni per inviare i promemoria.", 503);
-}
-
-async function sendWithProvider(
-  admin: SupabaseClient,
-  user: UserIdentity,
-  provider: "gmail" | "smtp",
-  connection: Record<string, unknown> | null,
-  message: { to: string; subject: string; text: string }
-) {
-  const email = user.email;
-  if (!email || !validEmail(email)) {
-    throw new MailError("MISSING_ACCOUNT_EMAIL", "L’account C.A.R.O.L. non ha un indirizzo email valido.", 422);
-  }
-  const name = userName(user);
-
-  if (provider === "gmail") {
-    return sendGmailReminder(admin, user.id, name, message);
-  }
-  if (provider === "smtp") {
-    const encrypted = connection?.smtp_config_ciphertext;
-    if (typeof encrypted !== "string") {
-      throw new MailError("SMTP_CONFIGURATION_INVALID", "Configurazione SMTP incompleta.", 500);
-    }
-    const decrypted = await decryptMailSecret(user.id, "smtp-config", encrypted);
-    let savedConfig: unknown;
-    try {
-      savedConfig = JSON.parse(decrypted);
-    } catch {
-      throw new MailError("SMTP_CONFIG_UNREADABLE", "Configurazione SMTP non leggibile. Riconfigura l’account.", 500);
-    }
-    const config = validateSmtpConfig(savedConfig, email);
-    return sendSmtpEmail(config, message);
-  }
-  throw new MailError("INVALID_PROVIDER", "Metodo email non supportato.", 500);
-}
-
 export async function sendDebtReminder(
   admin: SupabaseClient,
   user: UserIdentity,
@@ -193,8 +136,7 @@ export async function sendDebtReminder(
       remaining,
       iban,
     });
-    const { provider, connection } = await selectProvider(admin, user.id);
-    const result = await sendWithProvider(admin, user, provider, connection, {
+    const result = await sendGmailReminder(admin, user.id, userName(user), {
       to: recipient,
       subject: message.subject,
       text: message.text,
@@ -203,7 +145,7 @@ export async function sendDebtReminder(
     const { data: finished, error: finishError } = await admin.rpc("finish_debt_reminder", {
       p_user_id: user.id,
       p_log_id: claim.logId,
-      p_provider: provider,
+      p_provider: "gmail",
       p_message_id: result.messageId,
       p_sent_at: sentAt,
     });
@@ -217,7 +159,7 @@ export async function sendDebtReminder(
     return {
       ok: true,
       historyId: claim.logId,
-      providerUsed: provider,
+      providerUsed: "gmail",
       sentAt: finished.sentAt || sentAt,
       messageId: finished.messageId || result.messageId,
       recipient,
@@ -311,8 +253,7 @@ export async function sendDebtReminderBatch(
       person: typeof claim.person === "string" ? claim.person : "",
       credits,
     });
-    const { provider, connection } = await selectProvider(admin, user.id);
-    const result = await sendWithProvider(admin, user, provider, connection, {
+    const result = await sendGmailReminder(admin, user.id, userName(user), {
       to: recipient,
       subject: message.subject,
       text: message.text,
@@ -321,7 +262,7 @@ export async function sendDebtReminderBatch(
     const { data: finished, error: finishError } = await admin.rpc("finish_debt_reminder_batch", {
       p_user_id: user.id,
       p_batch_id: claim.batchId,
-      p_provider: provider,
+      p_provider: "gmail",
       p_message_id: result.messageId,
       p_sent_at: sentAt,
     });
@@ -335,7 +276,7 @@ export async function sendDebtReminderBatch(
     return {
       ok: true,
       historyId: claim.batchId,
-      providerUsed: provider,
+      providerUsed: "gmail",
       sentAt: finished.sentAt || sentAt,
       messageId: finished.messageId || result.messageId,
       recipient,

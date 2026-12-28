@@ -1,3 +1,4 @@
+import { hasGoogleIdentity } from "../../services/googleMailAuth";
 import { LogOut, RefreshCw, Settings } from "lucide-react";
 import { GoogleMark } from "../auth/GoogleMark";
 import { Spinner } from "../ui/Spinner";
@@ -16,7 +17,7 @@ function dataStatus({ saveState, syncState, pendingPush, lastSync, hasRemote }) 
 }
 
 function Avatar({ user }) {
-  const isGoogleUser = user.app_metadata?.provider === "google" || user.app_metadata?.providers?.includes("google");
+  const isGoogleUser = hasGoogleIdentity(user);
   return (
     <span aria-hidden="true" className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${isGoogleUser ? "bg-white" : "bg-field-muted text-ink"}`}>
       {isGoogleUser ? <GoogleMark className="h-4 w-4" /> : (user.email || "A").charAt(0).toUpperCase()}

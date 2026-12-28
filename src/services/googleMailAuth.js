@@ -43,13 +43,25 @@ export function rememberGoogleMailConsent() {
   }
 }
 
+export function forgetGoogleMailConsent() {
+  try {
+    window.localStorage.removeItem(consentStorageKey);
+  } catch {
+    // la disattivazione sul server vale anche senza memoria del browser
+  }
+}
+
+export function hasGoogleIdentity(user) {
+  return Boolean(user?.app_metadata?.provider === "google" ||
+    user?.app_metadata?.providers?.includes("google") ||
+    user?.identities?.some((identity) => identity.provider === "google"));
+}
+
 export async function beginGoogleMailConnection(user, { preferredGoogleEmail } = {}) {
   if (!supabase || !user?.id) {
     throw new Error("Accedi a un account Supabase prima di collegare Google.");
   }
-  const googleIdentity = user.app_metadata?.provider === "google" ||
-    user.app_metadata?.providers?.includes("google") ||
-    user.identities?.some((identity) => identity.provider === "google");
+  const googleIdentity = hasGoogleIdentity(user);
   const linkedGoogleEmail = user.identities?.find((identity) => identity.provider === "google")?.identity_data?.email;
   const loginHint = googleIdentity
     ? (preferredGoogleEmail || linkedGoogleEmail || undefined)

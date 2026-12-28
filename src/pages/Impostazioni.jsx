@@ -8,7 +8,6 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { freshData } from "../config/constants";
 import { PreferenzeSettings } from "./impostazioni/PreferenzeSettings";
 import { AccountSettings } from "./impostazioni/AccountSettings";
-import { MailSettings } from "./impostazioni/MailSettings";
 import { ImportaMovimenti } from "./impostazioni/ImportaMovimenti";
 import { CompletaLoghi } from "./impostazioni/CompletaLoghi";
 import { logoProposals } from "../utils/companies";
@@ -48,24 +47,10 @@ export function Impostazioni({
   const [completing, setCompleting] = useState(false);
   const proposte = useMemo(() => (hasLogoDevKey() ? logoProposals(data.transactions) : []), [data.transactions]);
   const senzaLogo = proposte.reduce((s, p) => s + p.ids.length, 0);
-  const configuredServices = [
-    user,
-    hasLogoDevKey(),
-  ].filter(Boolean).length;
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
       <PageHeader title="Impostazioni" />
-
-      <nav
-        aria-label="Indice delle impostazioni"
-        className="sticky -top-4 z-20 mb-7 grid grid-cols-2 gap-2 rounded-2xl border border-line bg-card p-2 sm:grid-cols-4 md:-top-6"
-      >
-        <SettingsJump href="#settings-preferences" title="Preferenze" summary={`${data.settings?.theme === "light" ? "Chiaro" : "Scuro"}, ${data.settings?.currency || "EUR"}`} />
-        <SettingsJump href="#settings-services" title="Collegamenti" summary={`${configuredServices}/2 configurati`} />
-        <SettingsJump href="#settings-data" title="Dati e backup" summary={`${backups.length} backup`} />
-        <SettingsJump href="#settings-maintenance" title="Manutenzione" summary={`${trash.length} nel cestino`} />
-      </nav>
 
       <SettingsSection
         id="settings-preferences"
@@ -77,15 +62,13 @@ export function Impostazioni({
 
       <SettingsSection
         id="settings-services"
-        title="Collegamenti e servizi"
-        description="Configura account, accesso Google e invio email."
+        title="Account"
+        description="Come accedi e da dove partono i promemoria."
       >
         {user ? (
-          <AccountSettings user={user} onSignOut={onSignOut} signOutError={signOutError}>
-            <MailSettings user={user} connectionError={mailConnectionError} settingsRevision={mailSettingsRevision} />
-          </AccountSettings>
+          <AccountSettings user={user} onSignOut={onSignOut} signOutError={signOutError} connectionError={mailConnectionError} settingsRevision={mailSettingsRevision} />
         ) : (
-          <p className="text-sm text-muted">Modalità locale: i dati restano in questo browser.</p>
+          <Card className="p-4 text-sm text-muted sm:p-5">Modalità locale: i dati restano in questo browser.</Card>
         )}
       </SettingsSection>
 
@@ -94,12 +77,8 @@ export function Impostazioni({
         title="Dati e backup"
         description="Esporta i tuoi dati, importa un archivio o ripristina una copia."
       >
-        <Card className="mb-4 p-4 sm:p-5">
-          <h3 className="font-display text-lg text-ink">Esporta e importa</h3>
-          <p className="mt-0.5 text-sm text-muted">
-            I dati si salvano da soli: qui li porti fuori dall’app o dentro.
-          </p>
-          <div className="mt-3 divide-y divide-line">
+        <Card className="p-4 sm:p-5">
+          <div className="divide-y divide-line">
             <DataAction
               title="Esporta i movimenti"
               description="Un file CSV con tutti i movimenti, da aprire in Excel o Google Fogli. Non contiene il cestino né gli altri dati."
@@ -124,6 +103,15 @@ export function Impostazioni({
               action="Importa JSON"
               onClick={() => fileRef.current?.click()}
             />
+            {hasLogoDevKey() && (
+              <DataAction
+                title="Completa i loghi"
+                description={`L’app cerca il nome dell’azienda nella descrizione dei movimenti senza logo; vedi la proposta e confermi tu. ${senzaLogo ? `Oggi: ${senzaLogo} ${senzaLogo === 1 ? "movimento" : "movimenti"}.` : "Oggi non ce ne sono."}`}
+                action="Completa i loghi"
+                onClick={() => setCompleting(true)}
+                disabled={!senzaLogo}
+              />
+            )}
           </div>
           <input
             ref={fileRef}
@@ -141,39 +129,23 @@ export function Impostazioni({
             notify={notify}
             onImported={(nuovi) => setCompleting(hasLogoDevKey() && logoProposals([...nuovi, ...data.transactions]).length > 0)}
           />
+          {completing && proposte.length > 0 && (
+            <CompletaLoghi proposte={proposte} onClose={() => setCompleting(false)} update={update} manualBackup={manualBackup} notify={notify} />
+          )}
         </Card>
 
-        {hasLogoDevKey() && (
-          <Card className="mb-4 p-4 sm:p-5">
-            <h3 className="font-display text-lg text-ink">Loghi dei movimenti</h3>
-            <DataAction
-              title={senzaLogo ? `${senzaLogo} ${senzaLogo === 1 ? "movimento può avere" : "movimenti possono avere"} un logo` : "Nessun logo da aggiungere"}
-              description="L’app cerca il nome dell’azienda nella descrizione dei movimenti senza logo. Vedi la proposta e confermi tu."
-              action="Completa i loghi"
-              onClick={() => setCompleting(true)}
-              disabled={!senzaLogo}
-            />
-            {completing && proposte.length > 0 && (
-              <CompletaLoghi proposte={proposte} onClose={() => setCompleting(false)} update={update} manualBackup={manualBackup} notify={notify} />
-            )}
-          </Card>
-        )}
-
-        <Card className="mb-4 p-4 sm:p-5">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h3 className="font-display text-lg text-ink">Backup automatici</h3>
-              <p className="mt-0.5 text-sm text-muted">
-                Creati periodicamente durante l'uso. Ripristino con un clic.
-              </p>
-            </div>
-            <BtnGhost onClick={manualBackup} className="shrink-0 whitespace-nowrap">Crea ora</BtnGhost>
-          </div>
-          <div className="space-y-2">
+        <Card className="p-4 sm:p-5">
+          <DataAction
+            title="Backup automatici"
+            description="Creati periodicamente durante l’uso: si ripristinano con un clic."
+            action="Crea ora"
+            onClick={manualBackup}
+          />
+          <div className="mt-3 space-y-2">
             {backups.map((b) => (
               <div
                 key={b.slot}
-                className="flex items-center justify-between p-3 rounded-[10px] bg-raised border border-line"
+                className="flex items-center justify-between gap-3 p-3 rounded-[10px] bg-raised border border-line"
               >
                 <div>
                   <p className="text-sm text-ink">
@@ -189,7 +161,7 @@ export function Impostazioni({
               </div>
             ))}
             {backups.length === 0 && (
-              <p className="text-xs text-muted">
+              <p className="text-sm text-muted">
                 Nessun backup ancora: verranno creati automaticamente mentre usi
                 l'app.
               </p>
@@ -203,23 +175,23 @@ export function Impostazioni({
         title="Manutenzione"
         description="Recupera o elimina definitivamente i dati."
       >
-        <Card className="mb-4 p-4 sm:p-5">
-          <h3 className="font-display text-lg text-ink mb-1">Cestino</h3>
-          <p className="mb-3 text-sm text-muted">
+        <Card className="p-4 sm:p-5">
+          <h3 className="text-[15px] font-semibold text-ink">Cestino</h3>
+          <p className="mt-0.5 mb-3 text-sm text-muted">
             I movimenti eliminati restano qui finché non decidi tu.
           </p>
           <div className="space-y-2">
             {trash.map((t) => (
               <div
                 key={t.id}
-                className="flex items-center justify-between p-3 rounded-[10px] bg-raised border border-line"
+                className="flex flex-col gap-2 p-3 rounded-[10px] bg-raised border border-line sm:flex-row sm:items-center sm:justify-between sm:gap-3"
               >
                 <div className="min-w-0">
                   <p className="text-sm text-ink truncate">
-                    {t.note || catById[t.categoria]?.nome} ({eur(t.importo)})
+                    {t.note || catById[t.categoria]?.nome}
                   </p>
                   <p className="text-xs text-muted">
-                    Eliminato il{" "}
+                    {eur(t.importo)}, eliminato il{" "}
                     {new Date(t.deletedAt).toLocaleDateString("it-IT")}
                   </p>
                 </div>
@@ -239,7 +211,7 @@ export function Impostazioni({
               </div>
             ))}
             {trash.length === 0 && (
-              <p className="text-xs text-muted">Il cestino è vuoto.</p>
+              <p className="text-sm text-muted">Il cestino è vuoto.</p>
             )}
           </div>
           {trash.length > purgeable.size && (
@@ -255,11 +227,11 @@ export function Impostazioni({
         </Card>
 
         <Card className="p-4 sm:p-5">
-          <h3 className="font-display text-lg text-ink mb-1">Azzera tutto</h3>
-          <p className="mb-3 text-sm text-muted">
-            Azioni irreversibili, con doppia conferma.
-          </p>
-          <BtnDanger
+          <DataAction
+            title="Azzera tutti i dati"
+            description="Cancella tutto e riparte da zero. Chiede due conferme e prima crea un backup."
+            action="Azzera tutto"
+            Button={BtnDanger}
             onClick={() =>
               setConfirmDlg({
                 msg: "Azzerare TUTTI i dati e ripartire da zero? Viene creato un backup automatico prima dell'azzeramento.",
@@ -274,51 +246,34 @@ export function Impostazioni({
                 }),
               })
             }
-          >
-            Azzera tutti i dati
-          </BtnDanger>
+          />
         </Card>
       </SettingsSection>
     </div>
   );
 }
 
-function DataAction({ title, description, action, onClick, disabled }) {
+function DataAction({ title, description, action, onClick, disabled, Button = BtnGhost }) {
   return (
-    <div className="flex flex-col gap-2 py-3 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+    <div className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <div className="min-w-0">
-        <h4 className="text-[15px] font-medium text-ink">{title}</h4>
+        <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
         <p className="mt-0.5 text-sm text-muted">{description}</p>
       </div>
-      <BtnGhost onClick={onClick} disabled={disabled} className="shrink-0 whitespace-nowrap self-start sm:self-center">{action}</BtnGhost>
+      <Button onClick={onClick} disabled={disabled} className="shrink-0 whitespace-nowrap self-start sm:self-center">{action}</Button>
     </div>
   );
 }
 
-function SettingsJump({ href, title, summary }) {
-  return (
-    <a
-      href={href}
-      className="rounded-full border border-line px-3 py-2 transition-colors hover:bg-field-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-    >
-      <span className="block text-sm font-medium text-ink">{title}</span>
-      <span className="mt-0.5 block text-xs text-muted">{summary}</span>
-    </a>
-  );
-}
-
+// sugli schermi larghi il titolo della sezione sta a sinistra, così le righe non si allargano troppo
 function SettingsSection({ id, title, description, children }) {
   return (
-    <section
-      id={id}
-      aria-labelledby={`${id}-title`}
-      className="mb-8 last:mb-0 scroll-mt-28"
-    >
+    <section aria-labelledby={id} className="mb-8 last:mb-0 xl:grid xl:grid-cols-[15rem_minmax(0,48rem)] xl:gap-8">
       <div className="mb-3">
-        <h2 id={`${id}-title`} className="font-display text-2xl text-ink">{title}</h2>
+        <h2 id={id} className="font-display text-xl text-ink">{title}</h2>
         <p className="mt-0.5 text-sm text-muted">{description}</p>
       </div>
-      {children}
+      <div className="min-w-0 max-w-3xl space-y-4">{children}</div>
     </section>
   );
 }

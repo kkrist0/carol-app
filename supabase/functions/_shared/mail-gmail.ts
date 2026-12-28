@@ -44,7 +44,7 @@ async function exchangeRefreshToken(refreshToken: string) {
   const payload = await parseGoogleResponse(response);
   if (!response.ok) {
     if (payload?.error === "invalid_grant") {
-      throw new MailError("GMAIL_TOKEN_EXPIRED", "Accesso Gmail scaduto. Ricollega l’account Google o configura SMTP.", 401);
+      throw new MailError("GMAIL_TOKEN_EXPIRED", "Accesso Gmail scaduto. Ricollega l’account Google.", 401);
     }
     throw new MailError("GOOGLE_TOKEN_REFRESH_FAILED", "Impossibile rinnovare il token Google.", 502);
   }
@@ -108,11 +108,11 @@ export async function sendGmailReminder(admin: SupabaseClient, userId: string, u
   const connection = await getMailConnection(admin, userId);
   if (!connection?.gmail_refresh_token_ciphertext || connection.gmail_status !== "connected") {
     throw new MailError(
-      connection?.gmail_status === "expired" ? "GMAIL_TOKEN_EXPIRED" : "GMAIL_NOT_CONNECTED",
+      connection?.gmail_status === "expired" ? "GMAIL_TOKEN_EXPIRED" : "NO_EMAIL_PROVIDER",
       connection?.gmail_status === "expired"
-        ? "Accesso Gmail scaduto. Ricollega l’account Google o configura SMTP."
-        : "Account Google non collegato.",
-      connection?.gmail_status === "expired" ? 401 : 409
+        ? "Accesso Gmail scaduto. Ricollega l’account Google."
+        : "Collega Google nelle Impostazioni per inviare i promemoria.",
+      connection?.gmail_status === "expired" ? 401 : 503
     );
   }
   let gmailEmail: string;
@@ -168,7 +168,7 @@ export async function sendGmailReminder(admin: SupabaseClient, userId: string, u
   if (!response.ok) {
     if (response.status === 401) {
       await markGmailExpired(admin, userId);
-      throw new MailError("GMAIL_TOKEN_EXPIRED", "Accesso Gmail scaduto. Ricollega l’account Google o configura SMTP.", 401);
+      throw new MailError("GMAIL_TOKEN_EXPIRED", "Accesso Gmail scaduto. Ricollega l’account Google.", 401);
     }
     if (response.status === 403) {
       throw new MailError("GMAIL_SCOPE_MISSING", "Google non ha autorizzato l’invio Gmail. Ricollega l’account e concedi gmail.send.", 403);

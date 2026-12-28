@@ -56,13 +56,11 @@ Logo.dev fornisce una **publishable key** da usare direttamente nel client: non 
 
 L'invio manuale parte dal riepilogo **Totale da ricevere per persona** in Crediti e invia una sola email consolidata per il gruppo aperto con lo stesso nome ed email, elencando il residuo e l'IBAN di ciascun credito. I crediti senza email non hanno l'azione di invio. Non sono attivi scheduler, `pg_cron` o invii automatici.
 
-`send-debt-reminder` verifica il JWT e usa RPC autenticate per leggere crediti e conti dalle tabelle tipizzate. `reminder_logs` è l'unico registro dei promemoria: una riga per richiesta, con `credit_ids` per un invio singolo o consolidato e stato/idempotenza del provider. La cronologia mostrata per ogni credito è derivata dai log inviati; non ci sono tabelle separate per batch o storico. Il percorso singolo resta disponibile per i promemoria schedulati. Le tabelle `user_mail_connections` e `reminder_logs` hanno RLS; il client non può leggere i token o le password SMTP.
+`send-debt-reminder` verifica il JWT e usa RPC autenticate per leggere crediti e conti dalle tabelle tipizzate. `reminder_logs` è l'unico registro dei promemoria: una riga per richiesta, con `credit_ids` per un invio singolo o consolidato e stato/idempotenza del provider. La cronologia mostrata per ogni credito è derivata dai log inviati; non ci sono tabelle separate per batch o storico. Il percorso singolo resta disponibile per i promemoria schedulati. Le tabelle `user_mail_connections` e `reminder_logs` hanno RLS; il client non può leggere i token.
 
-### Provider email
+### Invio
 
-L'ordine è Gmail → SMTP, scegliendo il primo metodo configurato. Se il metodo scelto fallisce, l'invio si ferma e mostra un errore: non viene usato silenziosamente un mittente diverso. Se nessun metodo è configurato, il pulsante di invio non è disponibile e la UI porta alle Impostazioni.
-
-Supabase Edge Functions non consentono connessioni SMTP in uscita sulle porte **25** e **587**. Il form rifiuta tali porte; usa una porta supportata dal provider, per esempio **465 con SSL/TLS**. Mittente SMTP e account C.A.R.O.L. devono coincidere. Il test SMTP invia un messaggio all'email registrata dell'utente.
+I promemoria partono solo da Gmail, con l'account Google che l'utente ha collegato. Se l'invio non è attivo, il pulsante in Crediti porta alle Impostazioni.
 
 ### Google Gmail
 

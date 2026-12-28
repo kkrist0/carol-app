@@ -50,7 +50,7 @@ L'app si può aggiungere alla schermata Home del telefono (**Condividi → Aggiu
 
 ## Importare i movimenti da un foglio di calcolo
 
-Chi tiene già i conti su Google Fogli o Excel non deve ricopiarli uno a uno: in **Impostazioni → Esporta e importa → Importa CSV** l'app li legge da un file e chiede come abbinare categorie, conti e metodi.
+Chi tiene già i conti su Google Fogli o Excel non deve ricopiarli uno a uno: in **Impostazioni → Dati e backup → Importa CSV** l'app li legge da un file e chiede come abbinare categorie, conti e metodi.
 
 Il file si può far preparare a un assistente AI (Claude, ChatGPT, Gemini o altri):
 
@@ -194,7 +194,7 @@ Il Report confronta entrate e uscite, scompone le spese per categoria e per gior
 
 ### Crediti e Rubrica
 
-Tengono traccia di chi deve restituire cosa, anche dividendo un importo tra più persone, e dei rimborsi ricevuti. Collegando Gmail o un server di posta è possibile inviare manualmente un **promemoria email** con importo e IBAN. La Rubrica raccoglie i contatti.
+Tengono traccia di chi deve restituire cosa, anche dividendo un importo tra più persone, e dei rimborsi ricevuti. Collegando Gmail è possibile inviare manualmente un **promemoria email** con importo e IBAN. La Rubrica raccoglie i contatti.
 
 ![Crediti: chi deve cosa e da quando](docs/screenshots/crediti.png)
 

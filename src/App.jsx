@@ -85,14 +85,8 @@ import { AuthScreen } from "./components/auth/AuthScreen";
 import { AccountSetup } from "./components/auth/AccountSetup";
 
 import { MailServiceError, mailService } from "./services/mail";
-import { rememberGoogleMailConsent } from "./services/googleMailAuth";
+import { hasGoogleIdentity, rememberGoogleMailConsent } from "./services/googleMailAuth";
 import { SyncConflictDialog } from "./components/layout/SyncConflictDialog";
-
-function hasGoogleIdentity(user) {
-  return user?.app_metadata?.provider === "google" ||
-    user?.app_metadata?.providers?.includes("google") ||
-    user?.identities?.some((identity) => identity.provider === "google");
-}
 
 /* ============================================================
    APP PRINCIPALE
@@ -805,8 +799,6 @@ useEffect(() => {
     <div className="app-height bg-page text-ink font-body overflow-hidden">
       <div className="relative flex h-full overflow-hidden">
         <Sidebar {...navProps} desktop={desktop} />
-        {/* Notch / Dynamic Island Blur Overlay */}
-        <div className="status-scrim fixed top-0 inset-x-0 h-[env(safe-area-inset-top,0px)] bg-page z-50 pointer-events-none" />
         {/* Main Content Area */}
         <main
           ref={mainRef}
@@ -1005,7 +997,7 @@ useEffect(() => {
       {/* Toast Notifiche */}
       {toast && (
         <div
-          className="fixed top-[max(1.25rem,calc(env(safe-area-inset-top,0px)+0.5rem))] left-1/2 w-max max-w-[calc(100vw-2rem)] z-120 rounded-full border border-edge bg-raised px-4 py-2.5 text-sm text-ink flex items-center gap-2 "
+          className="fixed top-[max(1.25rem,calc(var(--clear-top,0px)+0.25rem))] left-1/2 w-max max-w-[calc(100vw-2rem)] z-120 rounded-full border border-edge bg-raised px-4 py-2.5 text-sm text-ink flex items-center gap-2 "
           style={{
             animation: "slideDown .35s cubic-bezier(.22,1,.36,1) both",
           }}

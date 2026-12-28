@@ -41,8 +41,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
   const mailSettingsLoading = Boolean(userId && mailSettingsState.userId !== userId);
   const mailStatus = mailSettingsState.userId === userId ? mailSettingsState.status : null;
   const gmailStatus = mailStatus?.gmail?.status;
-  const mailReady = gmailStatus === "connected" ||
-    (gmailStatus !== "expired" && Boolean(mailStatus?.smtp?.configured));
+  const mailReady = gmailStatus === "connected";
   const mailSettingsError = mailSettingsState.userId === userId ? mailSettingsState.error : null;
 
   useEffect(() => {
@@ -271,8 +270,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
         return d;
       });
       setGmailReconnectNeeded(false);
-      const provider = result.providerUsed === "gmail" ? "Gmail" : "SMTP";
-      notify(`Riepilogo promemoria inviato via ${provider}`);
+      notify("Riepilogo promemoria inviato da Gmail");
     } catch (error) {
       if (error.code === "GMAIL_TOKEN_EXPIRED") {
         setGmailReconnectNeeded(true);
@@ -287,7 +285,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
           : current);
         notify("Accesso Gmail scaduto. Ricollega l’account dalle impostazioni.");
       } else if (error.code === "NO_EMAIL_PROVIDER") {
-        notify("Configura Google o SMTP nelle Impostazioni per inviare i promemoria.");
+        notify("Collega Google nelle Impostazioni per inviare i promemoria.");
         openSettings?.();
       } else {
         notify(error.message || "Invio del promemoria non riuscito");
@@ -351,7 +349,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
                 <li key={entry.id || `${entry.sentAt}-${historyIndex}`} className="text-xs text-muted">
                   {entry.sentAt ? new Date(entry.sentAt).toLocaleString("it-IT") : "Data non disponibile"}
                   {" · "}
-                  {entry.provider === "gmail" ? "Gmail" : entry.provider === "smtp" ? "SMTP" : "Altro"}
+                  {entry.provider === "gmail" ? "Gmail" : "Altro"}
                   {entry.recipient ? ` · ${entry.recipient}` : ""}
                 </li>
               ))}
@@ -382,7 +380,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
       <PageHeader title="Crediti" primary={<BtnPrimary onClick={() => setEditing({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo</BtnPrimary>} />
       {(gmailReconnectNeeded || gmailStatus === "expired") && (
         <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-warn/40 bg-warn/10 p-3 text-xs text-warn">
-          <span>Il token Gmail è scaduto. Ricollega Google per continuare a inviare da quell’account oppure configura SMTP.</span>
+          <span>Il token Gmail è scaduto. Ricollega Google per continuare a inviare i promemoria.</span>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={reconnectGoogle} disabled={reconnectingGoogle} className="rounded-full border border-warn/40 px-3 py-1.5 font-medium hover:bg-warn/10 disabled:opacity-50">
               {reconnectingGoogle ? "Ricollegamento…" : "Ricollega account Google"}
@@ -449,7 +447,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
                       </BtnGhost>
                     ) : (
                       <BtnGhost type="button" onClick={openSettings}>
-                        {mailSettingsError ? "Verifica/configura email" : "Configura email per inviare"}
+                        {mailSettingsError ? "Verifica il collegamento a Gmail" : "Collega Gmail per inviare"}
                       </BtnGhost>
                     )
                   )}

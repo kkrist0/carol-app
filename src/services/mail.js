@@ -38,14 +38,8 @@ export const mailService = {
   saveGoogleRefreshToken(refreshToken) {
     return invoke("mail-settings", { action: "save-google-token", refreshToken });
   },
-  testSmtp(config) {
-    return invoke("mail-settings", { action: "test-smtp", config });
-  },
-  saveSmtp(config) {
-    return invoke("mail-settings", { action: "save-smtp", config });
-  },
-  disconnect(provider) {
-    return invoke("mail-settings", { action: "disconnect", provider });
+  disconnectGmail() {
+    return invoke("mail-settings", { action: "disconnect", provider: "gmail" });
   },
   sendReminder(creditId, requestId) {
     return invoke("send-debt-reminder", { creditId, requestId });
