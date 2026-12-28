@@ -125,7 +125,7 @@ Sotto, una riga per ogni movimento.
 |---|---|
 | Data | `GG/MM/AAAA`, con l'anno di quattro cifre. |
 | Tipo | `spesa`, `entrata` oppure `trasferimento`. |
-| Categoria | La categoria del foglio. Vuota per i trasferimenti, obbligatoria per gli altri. |
+| Categoria | La categoria del foglio. Vuota per i trasferimenti, obbligatoria per gli altri. Per le spese, se il foglio segna anche il gruppo (Needs, Wants o Investimenti, o parole come necessità e desideri), aggiungilo dopo il nome con uno spazio: `Alimentari Needs`, `Alimentari Wants`. Se non è segnato, lascia solo il nome: non dedurlo. |
 | Conto | Da quale conto escono i soldi (spese e trasferimenti) o su quale entrano (entrate). Sempre obbligatorio. |
 | Importo | In euro, sempre maggiore di zero, senza il segno meno, con due decimali. Il verso lo indica `Tipo`. |
 | Metodo | Lascia vuoto: lo scelgo durante l'importazione. |

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applicaImport, CSV_COLUMNS, decodeCsv, preparaImport, readMovimenti, vociDaAbbinare } from "./importCsv.js";
+import { applicaImport, categoriaCsv, CSV_COLUMNS, decodeCsv, preparaImport, readMovimenti, vociDaAbbinare } from "./importCsv.js";
 import { balancesAt, cents } from "./finance.js";
 import { firstYear, toCsv } from "./helpers.js";
 
@@ -191,4 +191,43 @@ test("reads back what the app exports", () => {
 test("starts the year pickers at the oldest movement, ignoring typos", () => {
   assert.equal(firstYear([]), 2024);
   assert.equal(firstYear([{ data: "2026-01-01" }, { data: "2019-05-05" }, { data: "0202-01-01" }]), 2019);
+});
+
+const conDueGruppi = () => {
+  const data = dati();
+  data.categories.push({ id: "alim", nome: "Alimentari", gruppo: "Needs|Wants", ordine: 2 });
+  return data;
+};
+const spese = (...categorie) => read(...categorie.map((c) => `2026-01-01;spesa;${c};Banca;1;;;;`)).righe;
+
+test("proposes a group only when the file or the category leaves no doubt", () => {
+  const { categorie } = vociDaAbbinare(spese("Alimentari", "alimentari wants", "Alimentari Needs", "Spesa Needs", "Spesa Wants"), conDueGruppi());
+  assert.deepEqual(categorie.map((c) => c.proposta), ["", "alim::Wants", "alim::Needs", "cibo::Needs", ""]);
+  // "Spesa" esiste già: quella nuova tiene il nome del file, per non avere due categorie uguali
+  assert.equal(categorie[4].nomeNuovo, "Spesa Wants");
+});
+
+test("keeps income names whole, since they have no group to add", () => {
+  const { righe } = read("2026-01-01;entrata;Altre Entrate;Banca;1;;;;");
+  assert.equal(vociDaAbbinare(righe, dati()).categorie[0].nomeNuovo, "Altre Entrate");
+});
+
+test("creates one category for the same new name in two groups", () => {
+  const data = dati();
+  const righe = spese("Palestra Needs", "Palestra Wants");
+  assert.deepEqual(vociDaAbbinare(righe, data).categorie.map((c) => c.nomeNuovo), ["Palestra", "Palestra"]);
+  const nuove = { "spesa:palestra needs": "nuova::Needs", "spesa:palestra wants": "nuova::Wants" };
+  const { categorie, movimenti } = preparaImport(righe, scelte(righe, data, { categorie: nuove }), data);
+  assert.deepEqual(categorie.map((c) => [c.nome, c.gruppo]), [["Palestra", "Needs|Wants"]]);
+  assert.deepEqual(movimenti.map((m) => [m.categoria === categorie[0].id, m.gruppo]), [[true, "Needs"], [true, "Wants"]]);
+});
+
+test("exports spending categories with their group, and reads them back onto the same one", () => {
+  const data = conDueGruppi();
+  const catById = Object.fromEntries(data.categories.map((c) => [c.id, c]));
+  const nomi = [{ categoria: "alim", gruppo: "Wants" }, { categoria: "cibo" }, { categoria: "stipendio", gruppo: "Entrate" }, { categoria: null }]
+    .map((t) => categoriaCsv(t, catById));
+  assert.deepEqual(nomi, ["Alimentari Wants", "Spesa Needs", "Stipendio", ""]);
+  const { righe } = read(`2026-01-01;entrata;${nomi[2]};Banca;1;;;;`, `2026-01-01;spesa;${nomi[0]};Banca;1;;;;`);
+  assert.deepEqual(vociDaAbbinare(righe, data).categorie.map((c) => c.proposta), ["stipendio::Entrate", "alim::Wants"]);
 });

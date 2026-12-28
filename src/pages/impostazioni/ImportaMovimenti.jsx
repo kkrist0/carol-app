@@ -105,7 +105,7 @@ function FileStep({ data, file, error, onFile }) {
       <ul className="list-disc space-y-1 pl-5">
         <li><b className="text-ink">Data</b>: GG/MM/AAAA oppure AAAA-MM-GG</li>
         <li><b className="text-ink">Tipo</b>: spesa, entrata o trasferimento</li>
-        <li><b className="text-ink">Categoria</b> e <b className="text-ink">Conto</b>: come li chiami nel tuo foglio, li abbini dopo</li>
+        <li><b className="text-ink">Categoria</b> e <b className="text-ink">Conto</b>: come li chiami nel tuo foglio, li abbini dopo. Il gruppo della categoria, se c’è, va dopo il nome (Alimentari Needs)</li>
         <li><b className="text-ink">Importo</b>: sempre positivo, per esempio 1.234,56</li>
         <li>Facoltative: <b className="text-ink">Metodo</b>, <b className="text-ink">Note</b>, <b className="text-ink">Tag</b> (separati da |), <b className="text-ink">Conto destinazione</b> (solo per i trasferimenti)</li>
       </ul>
@@ -152,7 +152,7 @@ function CategorieStep({ voci, categories, scelte, choose }) {
               <Select required aria-label={`Categoria per ${v.nome}`} value={scelte[v.key] || ""} onChange={(e) => choose("categorie", v.key, e.target.value)}>
                 <option value="">Scegli…</option>
                 {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                {newGroups.map((g) => <option key={g} value={`nuova::${g}`}>Crea “{v.nome}” in {g}</option>)}
+                {newGroups.map((g) => <option key={g} value={`nuova::${g}`}>Crea “{v.nomeNuovo}” in {g}</option>)}
                 <option value="skip">Non importare</option>
               </Select>
             </div>

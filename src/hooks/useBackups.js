@@ -3,7 +3,7 @@ import { BACKUP_PREFIX, DATA_VERSION, freshData } from "../config/constants";
 import { storage } from "../services/storage";
 import { convertTripExpenses, todayISO, toCsv } from "../utils/helpers";
 import { normalize } from "../utils/normalize";
-import { CSV_COLUMNS } from "../utils/importCsv";
+import { categoriaCsv, CSV_COLUMNS } from "../utils/importCsv";
 
 export function download(name, content, type) {
   const blob = content instanceof Blob ? content : new Blob([content], { type });
@@ -93,7 +93,7 @@ export function useBackups({ data, setData, page, txs, catById, accById, notify,
       rows.push([
         t.data,
         t.tipo,
-        catById[t.categoria]?.nome || "",
+        categoriaCsv(t, catById),
         accById[t.conto]?.nome || "",
         String(t.importo).replace(".", ","),
         t.metodo || "",

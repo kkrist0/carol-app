@@ -1,11 +1,18 @@
-import { metodiEntrata, metodiSpesa, PALETTE } from "../config/constants.js";
+import { CATEGORY_GROUPS, metodiEntrata, metodiSpesa, PALETTE } from "../config/constants.js";
 import { balancesAt, cents } from "./finance.js";
-import { getCategoryGroups, uid } from "./helpers.js";
+import { getCategoryGroups, getTxGroup, uid } from "./helpers.js";
 
 /** Colonne del CSV dei movimenti, le stesse per l'esportazione e l'importazione. */
 export const CSV_COLUMNS = ["Data", "Tipo", "Categoria", "Conto", "Importo", "Metodo", "Note", "Tag", "Conto destinazione"];
 const REQUIRED = CSV_COLUMNS.slice(0, 5);
 const TIPI = { spesa: "spesa", uscita: "spesa", entrata: "entrata", trasferimento: "trasferimento" };
+
+/** La colonna Categoria dell'esportazione: per le spese nome e gruppo, per esempio "Alimentari Needs". */
+export function categoriaCsv(tx, catById) {
+  const nome = catById[tx.categoria]?.nome;
+  const gruppo = getTxGroup(tx, catById);
+  return nome && gruppo && gruppo !== "Entrate" ? `${nome} ${gruppo}` : nome || "";
+}
 
 /** Per confrontare nomi: maiuscole, accenti e spazi non contano. */
 const norm = (text) => String(text || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -110,6 +117,28 @@ export function readMovimenti(text) {
 
 const categoryKey = (riga) => `${riga.tipo}:${norm(riga.categoria)}`;
 
+/**
+ * La categoria dell'app che corrisponde al nome nel file, che può finire con il gruppo ("Alimentari Needs").
+ * Il nome intero ha la precedenza; il gruppo resta vuoto quando bisogna sceglierlo a mano.
+ */
+function leggiCategoria({ tipo, categoria }, categories) {
+  const entrata = tipo === "entrata";
+  // come nel modulo del movimento: le entrate vedono le categorie "Entrate", le spese le altre
+  const cerca = (nome) => categories.find((c) => norm(c.nome) === norm(nome) && getCategoryGroups(c).includes("Entrate") === entrata);
+  const intera = cerca(categoria);
+  if (intera) {
+    const groups = entrata ? ["Entrate"] : getCategoryGroups(intera);
+    return { match: intera, gruppo: groups.length === 1 ? groups[0] : "", nomeNuovo: categoria };
+  }
+  const [, base, suffisso] = /^(.+?)\s+(\S+)$/.exec(categoria) || [];
+  const gruppo = !entrata && CATEGORY_GROUPS.find((g) => g !== "Entrate" && norm(g) === norm(suffisso));
+  if (!gruppo) return { nomeNuovo: categoria };
+  const match = cerca(base);
+  // se la categoria c'è già ma non in quel gruppo, una nuova tiene il nome del file per non sdoppiarla
+  if (!match) return { nomeNuovo: base };
+  return getCategoryGroups(match).includes(gruppo) ? { match, gruppo, nomeNuovo: categoria } : { nomeNuovo: categoria };
+}
+
 /** Le voci del file da abbinare a quelle dell'app, con la proposta quando il nome coincide. */
 export function vociDaAbbinare(righe, data) {
   const categorie = new Map(), conti = new Map();
@@ -128,11 +157,8 @@ export function vociDaAbbinare(righe, data) {
     if (!r.metodo) from[r.tipo] = true;
     const key = categoryKey(r);
     if (!categorie.has(key)) {
-      // come nel modulo del movimento: le entrate vedono le categorie "Entrate", le spese le altre
-      const match = data.categories.find((c) => norm(c.nome) === norm(r.categoria)
-        && getCategoryGroups(c).includes("Entrate") === (r.tipo === "entrata"));
-      const gruppo = match && (r.tipo === "entrata" ? "Entrate" : getCategoryGroups(match)[0]);
-      categorie.set(key, { key, nome: r.categoria, tipo: r.tipo, n: 0, proposta: match ? `${match.id}::${gruppo}` : "" });
+      const { match, gruppo, nomeNuovo } = leggiCategoria(r, data.categories);
+      categorie.set(key, { key, nome: r.categoria, nomeNuovo, tipo: r.tipo, n: 0, proposta: gruppo ? `${match.id}::${gruppo}` : "" });
     }
     categorie.get(key).n++;
   }
@@ -171,12 +197,16 @@ export function preparaImport(righe, scelte, data) {
     }
     let [categoria, gruppo] = scelta.split("::");
     if (categoria === "nuova") {
-      const key = categoryKey(r);
+      // "X Needs" e "X Wants" creati insieme sono una categoria sola in due gruppi
+      const { nomeNuovo } = leggiCategoria(r, data.categories);
+      const key = `${r.tipo}:${norm(nomeNuovo)}`;
       if (!nuove.has(key)) {
         ordine++;
-        nuove.set(key, { id: uid(), nome: r.categoria, gruppo, icona: "✨", colore: PALETTE[ordine % PALETTE.length], sottocategorie: [], ordine });
+        nuove.set(key, { id: uid(), nome: nomeNuovo, gruppo, icona: "✨", colore: PALETTE[ordine % PALETTE.length], sottocategorie: [], ordine });
       }
-      categoria = nuove.get(key).id;
+      const nuova = nuove.get(key);
+      if (!getCategoryGroups(nuova).includes(gruppo)) nuova.gruppo += `|${gruppo}`;
+      categoria = nuova.id;
     }
     const predefinito = (r.tipo === "entrata" ? metodiEntrata : metodiSpesa)[0];
     movimenti.push({ ...base, categoria, gruppo, sottocategoria: "", metodo: r.metodo || scelte.metodi[norm(r.conto)]?.[r.tipo] || predefinito, note: r.note, tags: r.tags });
