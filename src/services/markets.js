@@ -34,7 +34,7 @@ const sharedMarketRequest = async (body) => {
     const body = await errorBody(error);
     const messaggio = error.context?.status === 401
       ? "Sessione non valida: esci e accedi di nuovo."
-      : body?.error || error.message || "Servizio quotazioni non disponibile.";
+      : body?.error || "Il servizio quotazioni su Supabase non risponde.";
     throw new MarketError(body?.tipo || "rete", messaggio);
   }
   if (data?.error) throw new MarketError(data.tipo || "rete", data.error, { suggerimento: data.suggerimento || "" });
@@ -138,7 +138,8 @@ class MarketDataService {
         if (e.tipo === "limite" || e.tipo === "chiave") this._sospendi(p.id, e.tipo);
       }
     }
-    const dettaglio = errori[0] || (sospesiOra ? "Tutti i provider disponibili sono momentaneamente in pausa per aver superato il limite." : "Riprova più tardi o inserisci il prezzo manualmente.");
+    const dettaglio = errori[0] || (sospesiOra ? "Tutti i provider disponibili sono momentaneamente in pausa per aver superato il limite." : supabaseConfigured ? "Riprova più tardi o inserisci il prezzo manualmente."
+      : "Le quotazioni di ETF e azioni passano da Supabase, che qui non è collegato.");
     throw new MarketError("nessunProvider", "Nessun provider ha risposto.", { suggerimento: dettaglio });
   }
   async history(asset, giorni = 180) {

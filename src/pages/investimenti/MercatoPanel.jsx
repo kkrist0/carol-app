@@ -73,7 +73,7 @@ export function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
     if (!ok) {
       setErrore(primoErrore?.suggerimento || primoErrore?.message || "Nessuna fonte ha risposto.");
     } else {
-      setErrore(falliti ? `${falliti} strumenti non hanno un prezzo: ${primoErrore?.message || "fonte non disponibile"}` : null);
+      setErrore(falliti ? `${falliti} strumenti non hanno un prezzo: ${primoErrore?.suggerimento || "fonte non disponibile"}` : null);
       notify?.(`${ok} quotazioni caricate${falliti ? ` · ${falliti} senza prezzo` : ""}`);
     }
   }, [lista, notify]);
@@ -110,9 +110,8 @@ export function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
         )}
         {errore && (
           <div className="mt-3 rounded-[10px] border border-warn/40 bg-warn/10 p-3">
-            <p className="text-xs text-warn">Nessuna quotazione recuperata.</p>
+            <p className="text-xs text-warn">{Object.keys(dati).length ? "Alcune quotazioni non sono arrivate." : "Nessuna quotazione recuperata."}</p>
             <p className="text-xs text-muted mt-0.5">{errore}</p>
-            <p className="text-xs text-muted mt-1">Controlla il ponte in Impostazioni: dev'essere un indirizzo che inoltra le richieste, con <code className="text-accent-ink">{"{url}"}</code> al posto della destinazione.</p>
           </div>
         )}
       </Card>

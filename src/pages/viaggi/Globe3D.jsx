@@ -71,7 +71,17 @@ export function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, he
 
   const visibili = useMemo(() => (filtro.length ? trips.filter((t) => filtro.includes(countryRegion(t.paese))) : trips).filter((t) => t.lat || t.lon), [trips, filtro]);
 
-  const marker = useMemo(() => raggruppaViaggi(visibili).map((c) => ({ ...c, tipo: c.trips.every((t) => tripStatus(t) === "futuro") ? "next" : "done" })), [visibili]);
+  const continenti = useMemo(() => {
+    const visitati = new Set(trips.filter((t) => tripStatus(t) !== "futuro").map((t) => t.paese));
+    return CONTINENTS.map((nome) => ({ nome, ...avanzamentoContinente(nome, visitati) }));
+  }, [trips]);
+  const completi = useMemo(() => new Set(continenti.filter((c) => c.completo).map((c) => c.nome)), [continenti]);
+
+  const marker = useMemo(() => raggruppaViaggi(visibili).map((c) => ({
+    ...c,
+    tipo: c.trips.every((t) => tripStatus(t) === "futuro") ? "next" : "done",
+    oro: c.trips.every((t) => completi.has(countryRegion(t.paese))),
+  })), [visibili, completi]);
 
   const wishMarker = useMemo(() => wishlist.filter((w) => (w.lat || w.lon) && (!filtro.length || filtro.includes(countryRegion(w.paese)))).map((w) => ({ id: "w" + w.id, lat: w.lat, lng: w.lon, tipo: "wish", nome: w.nome })), [wishlist, filtro]);
   const allMarkers = useMemo(() => [...marker, ...wishMarker], [marker, wishMarker]);
@@ -141,18 +151,13 @@ export function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, he
     if (status === "ready" && g && el?.clientWidth) { g.width(el.clientWidth); g.height(el.clientHeight); }
   }, [status, height]);
 
-  const continenti = useMemo(() => {
-    const visitati = new Set(trips.filter((t) => tripStatus(t) !== "futuro").map((t) => t.paese));
-    return CONTINENTS.map((nome) => ({ nome, ...avanzamentoContinente(nome, visitati) }));
-  }, [trips]);
-
   /* ---- paesi visitati e in programma ---- */
   useEffect(() => {
     const g = globeRef.current;
     if (status !== "ready" || !g) return;
     const paesi = (futuro) => new Set(visibili.filter((t) => (tripStatus(t) === "futuro") === futuro).map((t) => t.paese));
-    g.globeImageUrl(paintGlobe(holder.current, paesi(false), paesi(true), new Set(continenti.filter((c) => c.completo).map((c) => c.nome))));
-  }, [visibili, continenti, status]);
+    g.globeImageUrl(paintGlobe(holder.current, paesi(false), paesi(true), completi));
+  }, [visibili, completi, status]);
 
   /* ---- segnaposto con il nome della meta ---- */
   useEffect(() => {
@@ -166,7 +171,7 @@ export function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, he
         const nome = d.tipo === "wish" ? d.nome : many ? `${d.trips.length} viaggi` : d.trips[0].citta || countryLabel(d.trips[0].paese);
         const el = document.createElement("div");
         el.style.cssText = "position:relative;width:0;height:0;pointer-events:auto;";
-        el.innerHTML = `<button type="button" class="gm gm-${d.tipo}${many ? " gm-many" : ""}${isSel ? " gm-sel" : ""}" aria-label="${escapeHtml(nome)}"><span class="gm-dot">${many ? d.trips.length : ""}</span><span class="gm-label">${escapeHtml(nome)}</span></button>`;
+        el.innerHTML = `<button type="button" class="gm gm-${d.tipo}${many ? " gm-many" : ""}${isSel ? " gm-sel" : ""}${d.oro ? " gm-oro" : ""}" aria-label="${escapeHtml(nome)}"><span class="gm-dot">${many ? d.trips.length : ""}</span><span class="gm-label">${escapeHtml(nome)}</span></button>`;
         el.firstElementChild.addEventListener("click", (ev) => {
           ev.stopPropagation();
           if (d.tipo === "wish") return;
