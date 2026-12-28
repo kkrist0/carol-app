@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { eur } from "../utils/helpers";
 import { purgeableIds, withoutPurged } from "../utils/finance";
 import { hasLogoDevKey } from "../utils/logoDev";
@@ -9,6 +9,7 @@ import { freshData } from "../config/constants";
 import { PreferenzeSettings } from "./impostazioni/PreferenzeSettings";
 import { AccountSettings } from "./impostazioni/AccountSettings";
 import { MailSettings } from "./impostazioni/MailSettings";
+import { ImportaMovimenti } from "./impostazioni/ImportaMovimenti";
 
 export function Impostazioni({
   data,
@@ -41,6 +42,7 @@ export function Impostazioni({
     },
   });
   const fileRef = useRef(null);
+  const [importing, setImporting] = useState(false);
   const configuredServices = [
     user,
     hasLogoDevKey(),
@@ -88,25 +90,51 @@ export function Impostazioni({
         description="Esporta i tuoi dati, importa un archivio o ripristina una copia."
       >
         <Card className="mb-4 p-4 sm:p-5">
-          <h3 className="font-display text-lg text-ink mb-1">Esporta e importa</h3>
-          <p className="mb-4 text-sm text-muted">
-            Tutti i tuoi dati, sempre tuoi. Il salvataggio è comunque automatico e
-            persistente.
+          <h3 className="font-display text-lg text-ink">Esporta e importa</h3>
+          <p className="mt-0.5 text-sm text-muted">
+            I dati si salvano da soli: qui li porti fuori dall’app o dentro.
           </p>
-          <div className="flex flex-wrap gap-3">
-            <BtnGhost onClick={exportCSV}>CSV</BtnGhost>
-            <BtnGhost onClick={exportJSON}>Backup JSON</BtnGhost>
-            <BtnGhost onClick={() => fileRef.current?.click()}>
-              Importa JSON
-            </BtnGhost>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".json"
-              className="hidden"
-              onChange={importJSON}
+          <div className="mt-3 divide-y divide-line">
+            <DataAction
+              title="Esporta i movimenti"
+              description="Un file CSV con tutti i movimenti, da aprire in Excel o Google Fogli. Non contiene il cestino né gli altri dati."
+              action="Esporta CSV"
+              onClick={exportCSV}
+            />
+            <DataAction
+              title="Importa i movimenti"
+              description="Porta nell’app i movimenti di un foglio Excel o Google. Si aggiungono a quelli che hai già: scegli tu come abbinare categorie, conti e metodi."
+              action="Importa CSV"
+              onClick={() => setImporting(true)}
+            />
+            <DataAction
+              title="Salva una copia completa"
+              description="Un file JSON con tutti i dati dell’app, da conservare o portare altrove. Gli allegati delle buste paga non sono inclusi."
+              action="Esporta JSON"
+              onClick={exportJSON}
+            />
+            <DataAction
+              title="Ripristina una copia completa"
+              description="Carica un file JSON salvato da qui. Sostituisce tutti i dati attuali; prima viene creato un backup."
+              action="Importa JSON"
+              onClick={() => fileRef.current?.click()}
             />
           </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".json"
+            className="hidden"
+            onChange={importJSON}
+          />
+          <ImportaMovimenti
+            open={importing}
+            onClose={() => setImporting(false)}
+            data={data}
+            update={update}
+            manualBackup={manualBackup}
+            notify={notify}
+          />
         </Card>
 
         <Card className="mb-4 p-4 sm:p-5">
@@ -229,6 +257,18 @@ export function Impostazioni({
           </BtnDanger>
         </Card>
       </SettingsSection>
+    </div>
+  );
+}
+
+function DataAction({ title, description, action, onClick }) {
+  return (
+    <div className="flex flex-col gap-2 py-3 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="min-w-0">
+        <h4 className="text-[15px] font-medium text-ink">{title}</h4>
+        <p className="mt-0.5 text-sm text-muted">{description}</p>
+      </div>
+      <BtnGhost onClick={onClick} className="shrink-0 whitespace-nowrap self-start sm:self-center">{action}</BtnGhost>
     </div>
   );
 }

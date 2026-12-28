@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, Flame, TrendingDown, TrendingUp, Trophy } from "lucide-react";
-import { addMonthsMk, endOfMonthIso, eur, labelMk, labelMkShort, mkOf, monthKey, parseMk, todayISO } from "../utils/helpers";
+import { addMonthsMk, endOfMonthIso, eur, firstYear, labelMk, labelMkShort, mkOf, monthKey, parseMk, todayISO } from "../utils/helpers";
 import { netWorthAt } from "../utils/finance";
-import { MESI, YEAR_MAX, YEAR_MIN, VIEW_PERIOD_KEY } from "../config/constants";
+import { MESI, YEAR_MAX, VIEW_PERIOD_KEY } from "../config/constants";
 import { storage } from "../services/storage";
 import { Card } from "../components/ui/Card";
 import { BtnGhost } from "../components/ui/Buttons";
@@ -36,6 +36,7 @@ export function Report({ txs, catById, monthStats, data }) {
   const [pTo, setPTo] = useState(saved.pTo || nowMk);
   const [year, setYear] = useState(saved.pYear || curYear); // sezione annuale
   const [compare, setCompare] = useState(false);
+  const minYear = useMemo(() => firstYear(txs), [txs]);
 
   /* memorizza l'ultimo periodo del report, su questo dispositivo */
   useEffect(() => {
@@ -56,7 +57,7 @@ export function Report({ txs, catById, monthStats, data }) {
     if (a > b) [a, b] = [b, a];
     const out = [];
     let mk = a;
-    while (mk <= b && out.length < 72) { out.push(mk); mk = addMonthsMk(mk, 1); }
+    while (mk <= b) { out.push(mk); mk = addMonthsMk(mk, 1); }
     return out;
   }, [mode, pMk, pYear, pFrom, pTo]);
   const periodSet = useMemo(() => new Set(periodMonths), [periodMonths]);
@@ -122,9 +123,9 @@ export function Report({ txs, catById, monthStats, data }) {
   /* ---- sezione annuale (come prima, con anni 2024-2028) ---- */
   const years = useMemo(() => {
     const ys = new Set(txs.map((t) => Number(t.data.slice(0, 4))));
-    for (let y = YEAR_MIN; y <= YEAR_MAX; y++) ys.add(y);
+    for (let y = minYear; y <= YEAR_MAX; y++) ys.add(y);
     return [...ys].sort((a, b) => b - a);
-  }, [txs]);
+  }, [txs, minYear]);
 
   const annual = useMemo(() => {
     const now = new Date();
@@ -177,21 +178,21 @@ export function Report({ txs, catById, monthStats, data }) {
       <Card className="mb-5 p-4">
         <div className="flex flex-wrap items-center gap-3">
           <Segmented label="Periodo" value={mode} onChange={setMode} options={[{ value: "mese", label: "Mese" }, { value: "anno", label: "Anno" }, { value: "intervallo", label: "Intervallo" }]} />
-          {mode === "mese" && <MonthNavigator value={pMk} onChange={setPMk} />}
+          {mode === "mese" && <MonthNavigator value={pMk} onChange={setPMk} minYear={minYear} />}
           {mode === "anno" && (
             <PeriodStepper
               label={pYear}
-              onPrev={() => setPYear((y) => Math.max(YEAR_MIN, y - 1))}
+              onPrev={() => setPYear((y) => Math.max(minYear, y - 1))}
               onNext={() => setPYear((y) => Math.min(YEAR_MAX, y + 1))}
-              prevDisabled={pYear <= YEAR_MIN}
+              prevDisabled={pYear <= minYear}
               nextDisabled={pYear >= YEAR_MAX}
             />
           )}
           {mode === "intervallo" && (
             <div className="flex flex-wrap items-center gap-2">
-              <MonthYearSelect value={pFrom} onChange={setPFrom} />
+              <MonthYearSelect value={pFrom} onChange={setPFrom} minYear={minYear} />
               <span className="text-sm text-muted">fino a</span>
-              <MonthYearSelect value={pTo} onChange={setPTo} />
+              <MonthYearSelect value={pTo} onChange={setPTo} minYear={minYear} />
             </div>
           )}
         </div>
@@ -282,7 +283,7 @@ export function Report({ txs, catById, monthStats, data }) {
       {/* ==================== VISTA ANNUALE ==================== */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-2xl text-ink">L’anno</h2>
-        <Segmented label="Anno" value={year} onChange={setYear} options={years.filter((y) => y >= YEAR_MIN && y <= YEAR_MAX).sort((a, b) => a - b).map((y) => ({ value: y, label: y }))} />
+        <Segmented label="Anno" value={year} onChange={setYear} options={years.filter((y) => y >= minYear && y <= YEAR_MAX).sort((a, b) => a - b).map((y) => ({ value: y, label: y }))} />
       </div>
 
       <div className="mb-4">

@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
-import { eur, fmtDate, monthKey, todayISO, addMonthsMk, labelMk, labelMkShort, parseBudgetKey } from "../utils/helpers";
+import { eur, firstYear, fmtDate, monthKey, todayISO, addMonthsMk, labelMk, labelMkShort, parseBudgetKey } from "../utils/helpers";
 import { countsFrom, applyQuotes } from "../utils/finance";
 import { Card } from "../components/ui/Card";
 import { ChartTip } from "../components/charts/ChartTip";
@@ -250,7 +250,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
   return (
     <div className="w-full max-w-[2400px] mx-auto">
       <PageHeader title="Riepilogo" wide>
-        <MonthNavigator value={selMonth} onChange={setSelMonth} max={monthKey(new Date())} />
+        <MonthNavigator value={selMonth} onChange={setSelMonth} max={monthKey(new Date())} minYear={firstYear(txs)} />
       </PageHeader>
 
       <Card className="p-5 sm:p-6 mb-4">

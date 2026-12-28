@@ -3,6 +3,16 @@ import { BACKUP_PREFIX, DATA_VERSION, freshData } from "../config/constants";
 import { storage } from "../services/storage";
 import { convertTripExpenses, todayISO, toCsv } from "../utils/helpers";
 import { normalize } from "../utils/normalize";
+import { CSV_COLUMNS } from "../utils/importCsv";
+
+export function download(name, content, type) {
+  const blob = content instanceof Blob ? content : new Blob([content], { type });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
 
 /** Backup nel browser, esportazione e importazione. */
 export function useBackups({ data, setData, page, txs, catById, accById, notify, setConfirmDlg, writeBackup }) {
@@ -70,16 +80,6 @@ export function useBackups({ data, setData, page, txs, catById, accById, notify,
       },
     });
 
-  const download = (name, content, type) => {
-    const blob =
-      content instanceof Blob ? content : new Blob([content], { type });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
-
   const exportJSON = () =>
     download(
       `C.A.R.O.L.-backup-${todayISO()}.json`,
@@ -88,19 +88,7 @@ export function useBackups({ data, setData, page, txs, catById, accById, notify,
     );
 
   const exportCSV = () => {
-    const rows = [
-      [
-        "Data",
-        "Tipo",
-        "Categoria",
-        "Conto",
-        "Importo",
-        "Metodo",
-        "Note",
-        "Tag",
-        "Conto destinazione",
-      ],
-    ];
+    const rows = [CSV_COLUMNS];
     txs.forEach((t) =>
       rows.push([
         t.data,

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PeriodStepper } from "../ui/PeriodStepper";
 
-export function MonthNavigator({ value, onChange, max }) {
+export function MonthNavigator({ value, onChange, max, minYear = YEAR_MIN }) {
   const [open, setOpen] = useState(false);
   const [viewY, setViewY] = useState(parseMk(value).y);
   const [pos, setPos] = useState({ top: 0, left: 0 });
@@ -52,9 +52,9 @@ export function MonthNavigator({ value, onChange, max }) {
       {open && createPortal(
         <div ref={panelRef} className="fixed z-[95] w-72 rounded-2xl border border-edge bg-card p-3 " style={{ top: pos.top, left: pos.left, animation: "popIn .2s cubic-bezier(.22,1,.36,1) both" }}>
           <div className="mb-3 flex items-center justify-between">
-            <button onClick={() => setViewY((y) => Math.max(YEAR_MIN, y - 1))} disabled={viewY <= YEAR_MIN} aria-label="Anno precedente" className="grid h-9 w-9 place-items-center rounded-full text-muted transition-colors hover:bg-field-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
+            <button onClick={() => setViewY((y) => Math.max(minYear, y - 1))} disabled={viewY <= minYear} aria-label="Anno precedente" className="grid h-9 w-9 place-items-center rounded-full text-muted transition-colors hover:bg-field-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
             <div className="flex gap-1">
-              {[viewY - 1, viewY, viewY + 1].filter((y) => y >= YEAR_MIN && y <= YEAR_MAX).map((y) => (
+              {[viewY - 1, viewY, viewY + 1].filter((y) => y >= minYear && y <= YEAR_MAX).map((y) => (
                 <button key={y} onClick={() => setViewY(y)} className={`rounded-full px-3 py-1 text-sm ${y === viewY ? "bg-field-muted font-semibold text-ink" : "text-muted hover:text-ink"}`}>{y}</button>
               ))}
             </div>

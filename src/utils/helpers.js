@@ -1,4 +1,4 @@
-import { DEFAULT_EXCHANGE_RATES, SUPPORTED_CURRENCIES } from "../config/constants.js";
+import { DEFAULT_EXCHANGE_RATES, SUPPORTED_CURRENCIES, YEAR_MIN } from "../config/constants.js";
 
 // "AAAA-MM-GG" è una data locale: new Date() la leggerebbe come mezzanotte UTC
 const toDate = (d) => (typeof d === "string" && d.length === 10 ? new Date(`${d}T00:00`) : new Date(d));
@@ -11,6 +11,11 @@ export const endOfMonthIso = (mk) => { const { y, m } = parseMk(mk); return `${y
 export const labelMk = (mk) => { const { y, m } = parseMk(mk); const s = new Date(y, m, 1).toLocaleDateString("it-IT", { month: "long", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
 export const labelMkShort = (mk) => { const { y, m } = parseMk(mk); return new Date(y, m, 1).toLocaleDateString("it-IT", { month: "short", year: "2-digit" }); };
 export const labelMkShortEn = (mk) => { const { y, m } = parseMk(mk); const s = new Date(y, m, 1).toLocaleDateString("en-US", { month: "short", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
+/** Primo anno dei selettori: quello del movimento più vecchio. Prima del 1970 è un refuso. */
+export const firstYear = (txs) => txs.reduce((min, t) => {
+  const year = Number(String(t.data).slice(0, 4));
+  return year >= 1970 && year < min ? year : min;
+}, YEAR_MIN);
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 export const todayISO = (d = new Date()) => `${monthKey(d)}-${String(d.getDate()).padStart(2, "0")}`;
 export const n = (v) => { const x = Number(String(v ?? "").replace(/\s/g, "").replace(",", ".")); return Number.isFinite(x) ? x : 0; };

@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { addMonthsMk, eur, labelMk, labelMkShort, mkOf, monthKey, parseMk, wordStartRegex } from "../utils/helpers";
-import { MESI, YEAR_MAX, YEAR_MIN } from "../config/constants";
+import { addMonthsMk, eur, firstYear, labelMk, labelMkShort, mkOf, monthKey, parseMk, wordStartRegex } from "../utils/helpers";
+import { MESI, YEAR_MAX } from "../config/constants";
 import { ChevronDown, ListFilter, Plus, X } from "lucide-react";
 import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
 import { Card } from "../components/ui/Card";
@@ -35,6 +35,7 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, softDelete 
   const [limit, setLimit] = useState(60);
   const [expandedGroups, setExpandedGroups] = useState(new Set([nowMk]));
   const [showFilters, setShowFilters] = useState(false);
+  const minYear = useMemo(() => firstYear(txs), [txs]);
 
   // Effetto che controlla il campo di ricerca
   useEffect(() => {
@@ -65,7 +66,7 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, softDelete 
       let a = pFrom, b = pTo;
       if (a > b) [a, b] = [b, a];
       const out = []; let mk = a;
-      while (mk <= b && out.length < 72) { out.push(mk); mk = addMonthsMk(mk, 1); }
+      while (mk <= b) { out.push(mk); mk = addMonthsMk(mk, 1); }
       return out;
     }
     return null;
@@ -150,21 +151,21 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, softDelete 
             onChange={setPmode}
             options={[{ value: "tutto", label: "Tutto" }, { value: "mese", label: "Mese" }, { value: "anno", label: "Anno" }, { value: "intervallo", label: "Intervallo" }]}
           />
-          {pmode === "mese" && <MonthNavigator value={pMk} onChange={setPMk} />}
+          {pmode === "mese" && <MonthNavigator value={pMk} onChange={setPMk} minYear={minYear} />}
           {pmode === "anno" && (
             <PeriodStepper
               label={pYear}
-              onPrev={() => setPYear((y) => Math.max(YEAR_MIN, y - 1))}
+              onPrev={() => setPYear((y) => Math.max(minYear, y - 1))}
               onNext={() => setPYear((y) => Math.min(YEAR_MAX, y + 1))}
-              prevDisabled={pYear <= YEAR_MIN}
+              prevDisabled={pYear <= minYear}
               nextDisabled={pYear >= YEAR_MAX}
             />
           )}
           {pmode === "intervallo" && (
             <div className="flex flex-wrap items-center gap-2">
-              <MonthYearSelect value={pFrom} onChange={setPFrom} />
+              <MonthYearSelect value={pFrom} onChange={setPFrom} minYear={minYear} />
               <span className="text-sm text-muted">fino a</span>
-              <MonthYearSelect value={pTo} onChange={setPTo} />
+              <MonthYearSelect value={pTo} onChange={setPTo} minYear={minYear} />
             </div>
           )}
 

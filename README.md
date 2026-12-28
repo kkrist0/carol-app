@@ -113,7 +113,7 @@ Sono disponibili tema scuro e chiaro e la visualizzazione in euro, dollaro, fran
 
 - **Salvataggio automatico** nel browser e sull'account, per ritrovare i dati su ogni dispositivo.
 - **Connessione assente:** se cade durante l'uso, le modifiche partono al ritorno della rete. In caso di modifiche in conflitto tra due dispositivi, l'app chiede quale tenere.
-- **Portabilità:** esportazione dei movimenti in CSV e copia completa in JSON, reimportabile.
+- **Portabilità:** movimenti esportabili e importabili in CSV (per esempio da un foglio Excel o Google, abbinando categorie e conti) e copia completa in JSON, reimportabile.
 - **Backup automatici** nel browser, ripristinabili dalle Impostazioni.
 - **Allegati delle buste paga:** restano solo sul dispositivo su cui sono stati caricati.
 - **Separazione degli account:** ciascuno accede solo ai propri dati. I dati **non sono però cifrati end-to-end** e chi gestisce il progetto ha accesso tecnico al database.
