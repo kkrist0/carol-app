@@ -6,7 +6,6 @@ export const APP_DATA_KEYS = [
   "goals",
   "recurringPayments",
   "credits",
-  "groups",
   "trips",
   "wishlist",
   "jobs",

@@ -11,7 +11,6 @@ const LABELS = {
   goals: "Obiettivo",
   recurringPayments: "Pagamento ricorrente",
   credits: "Credito",
-  groups: "Gruppo",
   trips: "Viaggio",
   wishlist: "Desiderio",
   jobs: "Contratto",

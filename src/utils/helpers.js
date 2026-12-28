@@ -25,7 +25,7 @@ export function ensureTravelCategory(data) {
     category = {
       id: uid(),
       nome: "Viaggi",
-      gruppo: data.groups?.includes("Wants") ? "Wants" : data.groups?.[0] || "Wants",
+      gruppo: "Wants",
       icona: "✈️",
       colore: "#FDBA74",
       sottocategorie: [],

@@ -23,6 +23,8 @@ export const ACCOUNT_ICON_BY_TYPE = {
 export const DEFAULT_ACCOUNTS = [];
 export const DEFAULT_CATEGORIES = [];
 
+export const CATEGORY_GROUPS = ["Needs", "Wants", "Investimenti", "Entrate"];
+
 export function freshData() {
   return {
     version: DATA_VERSION,
@@ -30,7 +32,6 @@ export function freshData() {
     transactions: [],
     accounts: DEFAULT_ACCOUNTS,
     categories: DEFAULT_CATEGORIES.map((c, i) => ({ ...c, ordine: i, sottocategorie: [] })),
-    groups: ["Needs", "Wants", "Investimenti", "Entrate"],
     budgets: {},
     goals: [],
     recurringPayments: [],

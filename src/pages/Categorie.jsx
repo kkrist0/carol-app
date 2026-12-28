@@ -1,7 +1,7 @@
 import { useState, useRef, useMemo } from "react";
 import { Copy, GripVertical, Plus, Trash2, X } from "lucide-react";
 import { dropCategory, eur, getCategoryGroups, uid } from "../utils/helpers";
-import { EMOJI_SET } from "../config/constants";
+import { CATEGORY_GROUPS, EMOJI_SET } from "../config/constants";
 import { Card } from "../components/ui/Card";
 import { BtnPrimary, BtnGhost } from "../components/ui/Buttons";
 import { Input, Label } from "../components/ui/Forms";
@@ -17,7 +17,6 @@ export function CategoriePage({
   txs,
   setCatEditor,
 }) {
-  const [newGroup, setNewGroup] = useState("");
   const dragId = useRef(null);
   const dragModeRef = useRef("move");
   const [dragOver, setDragOver] = useState(null);
@@ -32,7 +31,7 @@ export function CategoriePage({
 
   const byGroup = useMemo(() => {
     const m = {};
-    data.groups.forEach((g) => (m[g] = []));
+    CATEGORY_GROUPS.forEach((g) => (m[g] = []));
     [...data.categories]
       .sort((a, b) => a.ordine - b.ordine)
       .forEach((c) => {
@@ -103,21 +102,6 @@ export function CategoriePage({
     });
   };
 
-  const deleteGroup = (g) => {
-    if ((byGroup[g] || []).length) {
-      notify("Sposta o elimina prima le categorie del gruppo");
-      return;
-    }
-    setConfirmDlg({
-      msg: `Eliminare il gruppo vuoto "${g}"?`,
-      onOk: () =>
-        update((d) => {
-          d.groups = d.groups.filter((x) => x !== g);
-          return d;
-        }),
-    });
-  };
-
   return (
     <div className="mx-auto w-full max-w-[2400px]">
       <PageHeader title="Categorie">
@@ -127,19 +111,9 @@ export function CategoriePage({
         Tocca una categoria per modificarla. Con il mouse puoi trascinarla in un altro gruppo, o trascinare l’icona di copia per aggiungerla a un secondo gruppo.
       </p>
 
-      {data.groups.map((g) => (
+      {CATEGORY_GROUPS.map((g) => (
         <Card key={g} className="mb-4 p-4">
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="font-display text-lg text-ink">
-              {g}
-            </h2>
-            <button
-              onClick={() => deleteGroup(g)}
-              className="-my-3 -mr-2 min-h-11 px-2 text-sm text-muted hover:text-down"
-            >
-              Elimina gruppo
-            </button>
-          </div>
+          <h2 className="mb-2 font-display text-lg text-ink">{g}</h2>
           <div
             className="space-y-1"
             onDragOver={(e) => e.preventDefault()}
@@ -238,31 +212,6 @@ export function CategoriePage({
           </div>
         </Card>
       ))}
-
-      <Card className="p-4">
-        <h2 className="mb-3 font-display text-lg text-ink">Nuovo gruppo</h2>
-        <div className="flex gap-3">
-          <Input
-            placeholder="es. Famiglia, Auto, Business…"
-            value={newGroup}
-            onChange={(e) => setNewGroup(e.target.value)}
-          />
-          <BtnPrimary
-            onClick={() => {
-              const g = newGroup.trim();
-              if (!g || data.groups.includes(g)) return;
-              update((d) => {
-                d.groups.push(g);
-                return d;
-              });
-              setNewGroup("");
-              notify(`Gruppo "${g}" creato`);
-            }}
-          >
-            Crea
-          </BtnPrimary>
-        </div>
-      </Card>
     </div>
   );
 }
@@ -291,9 +240,7 @@ function CatForm({
       ? getCategoryGroups(cat)
       : prefillGroup
       ? [prefillGroup]
-      : data.groups[0]
-      ? [data.groups[0]]
-      : [];
+      : [CATEGORY_GROUPS[0]];
     return {
       nome: cat?.nome || prefillName || "",
       gruppi: initialGroups,
@@ -394,7 +341,7 @@ function CatForm({
             data-modal-invalid={String(f.gruppi.length === 0)}
             data-modal-message="Seleziona almeno un gruppo per la categoria."
           >
-            {data.groups.map((g) => (
+            {CATEGORY_GROUPS.map((g) => (
               <label
                 key={g}
                 className={`flex items-center gap-2 px-2.5 py-1.5 rounded-full border text-xs transition-all ${

@@ -1,4 +1,4 @@
-import { ACCOUNT_ICON_BY_TYPE } from "../config/constants.js";
+import { ACCOUNT_ICON_BY_TYPE, CATEGORY_GROUPS } from "../config/constants.js";
 import { cents } from "./finance.js";
 import { getCategoryGroups } from "./helpers.js";
 
@@ -11,10 +11,7 @@ import { getCategoryGroups } from "./helpers.js";
 export function normalize(d) {
   if (!d.trash) d.trash = [];
   if (!d.settings) d.settings = { theme: "dark", onboarded: false };
-  if (!d.groups || !d.groups.length)
-    d.groups = [
-      ...new Set((d.categories || []).flatMap((c) => getCategoryGroups(c))),
-    ];
+  delete d.groups;
   (d.categories || []).forEach((c, i) => {
     if (c.ordine == null) c.ordine = i;
     if (!c.sottocategorie) c.sottocategorie = [];
@@ -71,6 +68,14 @@ export function normalize(d) {
   d.credits = d.credits.map((credit) => (
     credit.contattoId && !contacts.has(credit.contattoId) ? { ...credit, contattoId: null } : credit
   ));
+  // backup o dati locali con gruppi inventati: la categoria sparirebbe dalla pagina
+  if (d.categories) {
+    d.categories = d.categories.map((c) => {
+      const groups = getCategoryGroups(c);
+      const known = groups.filter((g) => CATEGORY_GROUPS.includes(g));
+      return known.length && known.length === groups.length ? c : { ...c, gruppo: known.join("|") || "Wants" };
+    });
+  }
   if (d.transactions) {
     d.transactions = d.transactions.map((t) => {
       if (!t.tripId || trips.has(t.tripId)) return t;

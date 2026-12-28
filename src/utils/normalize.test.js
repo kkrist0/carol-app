@@ -47,3 +47,15 @@ test("impostazioni ritirate e portfolioSnapshots", () => {
   assert.deepEqual(out.portfolioSnapshots, []);
   assert.equal(settings.lastDashboardMonth, "2026-01");
 });
+
+test("i gruppi sono fissi: quelli inventati spariscono e la categoria non resta nascosta", () => {
+  const categories = [
+    { id: "a", gruppo: "Auto" },
+    { id: "b", gruppo: "Needs|Famiglia" },
+    { id: "c", gruppo: "Needs|Wants" },
+  ];
+  const out = normalize(state({ categories, groups: ["Needs", "Auto"] }));
+  assert.deepEqual(out.categories.map((c) => c.gruppo), ["Wants", "Needs", "Needs|Wants"]);
+  assert.equal(out.groups, undefined);
+  assert.equal(categories[0].gruppo, "Auto", "il record di partenza non va toccato");
+});

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { convertTripExpenses, ensureTravelCategory, monthKey, todayISO } from "./helpers.js";
 
 test("creates an empty travel category only when none exists", () => {
-  const data = { categories: [], groups: ["Needs", "Wants"] };
+  const data = { categories: [] };
   const category = ensureTravelCategory(data);
 
   assert.equal(category.nome, "Viaggi");
