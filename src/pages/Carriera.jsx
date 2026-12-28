@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { labelMk, mkOf, uid } from "../utils/helpers";
+import { labelMk, mkOf, todayISO, uid } from "../utils/helpers";
 import { cents } from "../utils/finance";
 import { cedoliniStore } from "../services/cedoliniStore";
-import { useCarrieraStats } from "../hooks/useCarriera";
+import { contrattoInCorso, useCarrieraStats } from "../hooks/useCarriera";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Segmented } from "../components/ui/Segmented";
 import { PeriodStepper } from "../components/ui/PeriodStepper";
@@ -22,7 +22,7 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
   const [tfrEdit, setTfrEdit] = useState(null);
   const [genOpen, setGenOpen] = useState(false);
   const st = useCarrieraStats(data, anno);
-  const jobAttivo = st.jobs.find((j) => !j.fine) || st.jobs[0];
+  const jobAttivo = contrattoInCorso(st.jobs, todayISO()) || st.jobs[0];
 
   const salvaBusta = async (b, allegato) => {
     const nomeMese = labelMk(b.mese).toLowerCase();
@@ -133,9 +133,11 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
-      <PageHeader title="Lavoro" wide aside={<PeriodStepper label={anno} onPrev={() => setAnno((y) => y - 1)} onNext={() => setAnno((y) => y + 1)} />}>
-        <Segmented label="Sezione" value={tab} onChange={setTab} options={[{ value: "stipendio", label: "Stipendio" }, { value: "tfr", label: "TFR" }, { value: "contratti", label: "Contratti" }]} />
-      </PageHeader>
+      <PageHeader
+        title="Lavoro"
+        tabs={<Segmented label="Sezione" value={tab} onChange={setTab} options={[{ value: "stipendio", label: "Stipendio" }, { value: "tfr", label: "TFR" }, { value: "contratti", label: "Contratti" }]} />}
+        secondary={tab !== "contratti" && <PeriodStepper label={anno} onPrev={() => setAnno((y) => y - 1)} onNext={() => setAnno((y) => y + 1)} />}
+      />
       <p className="mb-4 text-sm text-muted">Sezione informativa: non modifica conti e patrimonio.</p>
 
       {tab === "stipendio" && (
@@ -146,7 +148,6 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
             setBustaEdit,
             eliminaBusta,
             setGenOpen,
-            jobAttivo,
           }}
         />
       )}

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { ChevronDown } from "lucide-react";
-import { eur, labelMk, parseMk, mkOf, uid } from "../../utils/helpers";
+import { eur, labelMk, parseMk, mkOf, todayISO, uid } from "../../utils/helpers";
+import { contrattoDelMese } from "../../hooks/useCarriera";
 import { BtnPrimary, BtnGhost } from "../../components/ui/Buttons";
 import { Input, Select, Label } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
@@ -19,12 +20,14 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify })
   }
   const timer = setTimeout(() => {
     const b = busta || {};
-    
+    const mese = b.mese || mkOf(anno, new Date().getMonth());
+    // busta nuova: contratto e RAL si compilano da soli
+    const job = b.id ? null : contrattoDelMese(jobs, mese, todayISO());
     setF({
       id: b.id || uid(),
-      jobId: b.jobId || jobs[0]?.id || "",
-      mese: b.mese || mkOf(anno, new Date().getMonth()),
-      ral: b.ral ?? "",
+      jobId: b.jobId || job?.id || jobs[0]?.id || "",
+      mese,
+      ral: b.ral ?? (job?.ral || ""),
       tfr: b.tfr ?? "",
       cedolino: b.cedolino || null,
       lordo: b.lordo ?? "",
@@ -56,6 +59,9 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify })
   if (!open || !f) return null;
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const num = (v) => Number(v) || 0;
+  // cambiando contratto cambia anche la RAL
+  const conContratto = (x, job) => (job && job.id !== x.jobId ? { ...x, jobId: job.id, ral: job.ral || "" } : x);
+  const setMese = (mese) => setF((x) => (busta?.id ? { ...x, mese } : conContratto({ ...x, mese }, contrattoDelMese(jobs, mese, todayISO()))));
 
   const nettoCalcolato = num(f.lordo) - num(f.trattenute);
   const totale =
@@ -101,7 +107,7 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify })
             <Label>Mese</Label>
             <Select
               value={m}
-              onChange={(e) => set("mese", mkOf(y, Number(e.target.value)))}
+              onChange={(e) => setMese(mkOf(y, Number(e.target.value)))}
             >
               {MESI.map((l, i) => (
                 <option key={i} value={i}>
@@ -114,7 +120,7 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify })
             <Label>Anno</Label>
             <Select
               value={y}
-              onChange={(e) => set("mese", mkOf(Number(e.target.value), m))}
+              onChange={(e) => setMese(mkOf(Number(e.target.value), m))}
             >
               {Array.from(
                 { length: 12 },
@@ -132,7 +138,10 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify })
             <Label>Contratto</Label>
             <Select
               value={f.jobId}
-              onChange={(e) => set("jobId", e.target.value)}
+              onChange={(e) => {
+                const job = jobs.find((j) => j.id === e.target.value);
+                setF((x) => conContratto(x, job));
+              }}
             >
               {jobs.map((j) => (
                 <option key={j.id} value={j.id}>

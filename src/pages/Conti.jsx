@@ -28,10 +28,11 @@ export function Conti({ data, balances, update, onTransfer, notify, setConfirmDl
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
-      <PageHeader title="Conti">
-        <BtnGhost onClick={onTransfer}><ArrowLeftRight className="h-4 w-4" aria-hidden="true" />Trasferisci</BtnGhost>
-        <BtnPrimary onClick={() => setAccModal({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo</BtnPrimary>
-      </PageHeader>
+      <PageHeader
+        title="Conti"
+        secondary={<BtnGhost onClick={onTransfer}><ArrowLeftRight className="h-4 w-4" aria-hidden="true" />Trasferisci</BtnGhost>}
+        primary={<BtnPrimary onClick={() => setAccModal({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo</BtnPrimary>}
+      />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {data.accounts.map((a) => (
           <Card key={a.id} className="cursor-pointer p-4" hover>

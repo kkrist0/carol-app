@@ -1,3 +1,4 @@
+import { todayISO } from "./helpers.js";
 /** Arrotonda al centesimo: 0,8 - (0,7 + 0,1) non deve lasciare un residuo. */
 export const cents = (value) => Math.round(value * 100) / 100;
 
@@ -136,3 +137,9 @@ export function investedCost(trades) {
   return [...new Set(trades.map((t) => t.assetId))]
     .reduce((sum, id) => sum + positionOf(trades.filter((t) => t.assetId === id)).costo, 0);
 }
+
+/** MTD: si misura dalla chiusura del mese prima; nei primi giorni il grafico mostra comunque una settimana. */
+export const mtdWindow = (todayIso) => {
+  const [year, month, day] = todayIso.split("-").map(Number);
+  return { days: Math.max(day, 6), chiusura: todayISO(new Date(year, month - 1, 0)) };
+};

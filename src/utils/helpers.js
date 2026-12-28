@@ -11,6 +11,11 @@ export const endOfMonthIso = (mk) => { const { y, m } = parseMk(mk); return `${y
 export const labelMk = (mk) => { const { y, m } = parseMk(mk); const s = new Date(y, m, 1).toLocaleDateString("it-IT", { month: "long", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
 export const labelMkShort = (mk) => { const { y, m } = parseMk(mk); return new Date(y, m, 1).toLocaleDateString("it-IT", { month: "short", year: "2-digit" }); };
 export const labelMkShortEn = (mk) => { const { y, m } = parseMk(mk); const s = new Date(y, m, 1).toLocaleDateString("en-US", { month: "short", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
+/** Date sull'asse di un grafico: sotto i sei mesi giorno e mese, oltre mese e anno. */
+export const axisDate = (first, last) => {
+  const lungo = Date.parse(last) - Date.parse(first) > 183 * 86400000;
+  return (iso) => (lungo ? labelMkShort(monthKey(iso)) : toDate(iso).toLocaleDateString("it-IT", { day: "2-digit", month: "short" }));
+};
 /** Primo anno dei selettori: quello del movimento più vecchio. Prima del 1970 è un refuso. */
 export const firstYear = (txs) => txs.reduce((min, t) => {
   const year = Number(String(t.data).slice(0, 4));

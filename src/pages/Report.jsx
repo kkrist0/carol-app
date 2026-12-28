@@ -172,14 +172,12 @@ export function Report({ txs, catById, monthStats, data }) {
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
-      <PageHeader title="Report" />
-
-      {/* filtro periodo */}
-      <Card className="mb-5 p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <Segmented label="Periodo" value={mode} onChange={setMode} options={[{ value: "mese", label: "Mese" }, { value: "anno", label: "Anno" }, { value: "intervallo", label: "Intervallo" }]} />
-          {mode === "mese" && <MonthNavigator value={pMk} onChange={setPMk} minYear={minYear} />}
-          {mode === "anno" && (
+      <PageHeader
+        title="Report"
+        tabs={<Segmented label="Periodo" value={mode} onChange={setMode} options={[{ value: "mese", label: "Mese" }, { value: "anno", label: "Anno" }, { value: "intervallo", label: "Intervallo" }]} />}
+        secondary={
+          mode === "mese" ? <MonthNavigator value={pMk} onChange={setPMk} minYear={minYear} />
+          : mode === "anno" ? (
             <PeriodStepper
               label={pYear}
               onPrev={() => setPYear((y) => Math.max(minYear, y - 1))}
@@ -187,16 +185,18 @@ export function Report({ txs, catById, monthStats, data }) {
               prevDisabled={pYear <= minYear}
               nextDisabled={pYear >= YEAR_MAX}
             />
-          )}
-          {mode === "intervallo" && (
-            <div className="flex flex-wrap items-center gap-2">
+          ) : (
+            // sul telefono due righe, Da e A, con i menu larghi uguali
+            <div className="grid grid-cols-[1.5rem_1fr] items-center gap-2 sm:flex sm:flex-wrap max-sm:[&_select]:flex-1 [&_select]:min-h-[2.875rem]">
+              <span className="text-sm text-muted sm:hidden">Da</span>
               <MonthYearSelect value={pFrom} onChange={setPFrom} minYear={minYear} />
-              <span className="text-sm text-muted">fino a</span>
+              <span className="text-sm text-muted sm:hidden">A</span>
+              <span className="text-sm text-muted max-sm:hidden">fino a</span>
               <MonthYearSelect value={pTo} onChange={setPTo} minYear={minYear} />
             </div>
-          )}
-        </div>
-      </Card>
+          )
+        }
+      />
 
       {/* numeri del periodo */}
       <div className="mb-5">

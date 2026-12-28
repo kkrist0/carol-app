@@ -240,15 +240,16 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
-      <PageHeader title="Investimenti" wide>
-        <Segmented label="Vista" value={vista} onChange={setVista} options={[{ value: "portafoglio", label: "Portafoglio" }, { value: "mercato", label: "Mercato" }]} />
-        {vista === "portafoglio" && (
+      <PageHeader
+        title="Investimenti"
+        tabs={<Segmented label="Vista" value={vista} onChange={setVista} options={[{ value: "portafoglio", label: "Portafoglio" }, { value: "mercato", label: "Mercato" }]} />}
+        secondary={vista === "portafoglio" && (
           <BtnGhost onClick={aggiornaTutti} disabled={aggiornando || !pf?.aperte?.length}>
-            {aggiornando ? <><Spinner />Aggiorno…</> : <><RefreshCw className="h-4 w-4" aria-hidden="true" />Quotazioni</>}
+            {aggiornando ? <><Spinner />Aggiorno…</> : <><RefreshCw className="h-4 w-4" aria-hidden="true" /><span className="sm:hidden">Aggiorna quotazioni</span><span className="max-sm:hidden">Quotazioni</span></>}
           </BtnGhost>
         )}
-        <BtnPrimary onClick={() => setAssetModal({})}><Plus className="h-4 w-4" aria-hidden="true" />Strumento</BtnPrimary>
-      </PageHeader>
+        primary={<BtnPrimary onClick={() => setAssetModal({})}><Plus className="h-4 w-4" aria-hidden="true" /><span className="sm:hidden">Nuovo</span><span className="max-sm:hidden">Strumento</span></BtnPrimary>}
+      />
 
       {vista === "mercato" ? (
         <MercatoPanel 

@@ -110,9 +110,7 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
-      <PageHeader title="Ricorrenti">
-        <BtnPrimary onClick={() => setEditing({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo</BtnPrimary>
-      </PageHeader>
+      <PageHeader title="Ricorrenti" primary={<BtnPrimary onClick={() => setEditing({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo</BtnPrimary>} />
       <div className="mb-5">
         <StatGroup className="grid-cols-1" items={[{ label: "Impegno mensile stimato", value: eur(monthlyTotal) }]} />
       </div>

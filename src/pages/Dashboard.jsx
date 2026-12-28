@@ -1,10 +1,10 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
-import { eur, firstYear, fmtDate, monthKey, todayISO, addMonthsMk, labelMk, labelMkShort, parseBudgetKey } from "../utils/helpers";
-import { countsFrom, applyQuotes } from "../utils/finance";
+import { axisDate, eur, firstYear, fmtDate, monthKey, todayISO, addMonthsMk, labelMk, labelMkShort, parseBudgetKey } from "../utils/helpers";
+import { countsFrom, applyQuotes, mtdWindow } from "../utils/finance";
 import { Card } from "../components/ui/Card";
 import { ChartTip } from "../components/charts/ChartTip";
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContainer } from "recharts";
 import { usePortfolio } from "../hooks/usePortfolio";
 import { useCarrieraStats } from "../hooks/useCarriera";
 import { marketData } from "../services/markets";
@@ -222,12 +222,14 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
     };
   }), [series, patrimonioToggles, investimentiAt, tfrAt, creditsAtDate, interpolateMonthly]);
 
+  // in MTD il grafico può cominciare prima del mese: la variazione si misura dalla chiusura precedente
+  const chiusuraMtd = chartRange === "MTD" ? mtdWindow(today).chiusura : null;
   const deltaPatrimonio = useMemo(() => {
     if (seriePatrimonio.length < 2) return 0;
-    const first = seriePatrimonio[0].valore || 0;
+    const first = (seriePatrimonio.find((p) => p.iso === chiusuraMtd) || seriePatrimonio[0]).valore || 0;
     const last = seriePatrimonio[seriePatrimonio.length - 1].valore || 0;
     return last - first;
-  }, [seriePatrimonio]);
+  }, [seriePatrimonio, chiusuraMtd]);
 
 
   const patrimonioComponents = [
@@ -333,13 +335,19 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
               const short = (v) => v.toLocaleString("it-IT", { maximumFractionDigits: 2 });
               const fmtY = (v) => (v >= 1000000 ? `${short(v / 1000000)} M` : v >= 1000 ? `${short(v / 1000)}k` : String(Math.round(v)));
 
+              const primo = seriePatrimonio[0]?.iso;
+              const dataAsse = axisDate(primo, seriePatrimonio.at(-1)?.iso);
+
               return (
                 <div className="h-60 md:h-72 w-full lg:h-auto lg:min-h-72 lg:flex-1">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={seriePatrimonio} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
-                      <XAxis dataKey="giorno" {...AXIS} minTickGap={40} />
+                      <XAxis dataKey="iso" {...AXIS} minTickGap={40} tickFormatter={dataAsse} />
                       <YAxis {...AXIS} width={52} domain={[yMin, yMax]} ticks={yTicks} tickFormatter={fmtY} />
-                      <Tooltip content={<ChartTip />} />
+                      <Tooltip content={<ChartTip titolo={fmtDate} />} />
+                      {chiusuraMtd && primo < chiusuraMtd && (
+                        <ReferenceLine x={chiusuraMtd} stroke="var(--muted)" strokeDasharray="4 4" label={{ value: "inizio mese", position: "insideTopRight", fill: "var(--muted)", fontSize: 12 }} />
+                      )}
                       <Area type="monotone" dataKey="valore" name="Patrimonio" stroke="var(--accent)" strokeWidth={2.5} fill="var(--accent)" fillOpacity={0.12} animationDuration={600} activeDot={{ r: 5, fill: "var(--accent)", stroke: "var(--card)", strokeWidth: 2 }} />
                     </AreaChart>
                   </ResponsiveContainer>

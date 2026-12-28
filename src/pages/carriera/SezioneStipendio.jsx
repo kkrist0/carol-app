@@ -20,7 +20,6 @@ export function SezioneStipendio({
   setBustaEdit,
   eliminaBusta,
   setGenOpen,
-  jobAttivo,
 }) {
   const [vista, setVista] = useState("mensile");
   const [cedolinoAperto, setCedolinoAperto] = useState(null);
@@ -328,10 +327,7 @@ export function SezioneStipendio({
             </BtnGhost>
             <BtnPrimary
               onClick={() =>
-                setBustaEdit({
-                  mese: mkOf(anno, new Date().getMonth()),
-                  jobId: jobAttivo?.id || "",
-                })
+                setBustaEdit({ mese: mkOf(anno, new Date().getMonth()) })
               }
             >
               <Plus className="h-4 w-4" aria-hidden="true" />Mese
@@ -353,7 +349,7 @@ export function SezioneStipendio({
                 }`}
                 onClick={() =>
                   !m.futuro &&
-                  setBustaEdit(b || { mese: m.mk, jobId: st.jobs[0]?.id || "" })
+                  setBustaEdit(b || { mese: m.mk })
                 }
               >
                 <span className="w-16 sm:w-24 text-sm text-ink shrink-0">

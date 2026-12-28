@@ -5,7 +5,7 @@ import { eur, todayISO, monthKey, addMonthsMk, endOfMonthIso, getTxGroup, uid, a
 import { DEFAULT_EXCHANGE_RATES, VIEW_MONTH_KEY } from "./config/constants";
 
 // --- SERVIZI ---
-import { balancesAt, countsFrom, keptContaDal, netDelta, netWorthAt, purgeableIds } from "./utils/finance";
+import { balancesAt, countsFrom, keptContaDal, netDelta, netWorthAt, purgeableIds, mtdWindow } from "./utils/finance";
 import { repository } from "./services/repository";
 
 // --- COMPONENTI UI COMUNI ---
@@ -511,10 +511,6 @@ useEffect(() => {
         while (ei < events.length && events[ei].d <= iso)
           run += events[ei++].delta;
         out.push({
-          giorno: d.toLocaleDateString("it-IT", {
-            day: "2-digit",
-            month: "short",
-          }),
           iso,
           valore: Math.round(run),
         });
@@ -532,10 +528,7 @@ useEffect(() => {
   const [chartRange, setChartRange] = useState(isCurrentMonth ? "MTD" : 30);
 
   const actualDays = useMemo(() => {
-    if (chartRange === "MTD") {
-      const endDate = new Date(anchorIso + "T12:00:00");
-      return endDate.getDate() - 1;
-    }
+    if (chartRange === "MTD") return mtdWindow(anchorIso).days;
     if (chartRange === "all") {
       if (!txs || txs.length === 0) return 30;
       const oldestDate = new Date(txs[txs.length - 1].data);

@@ -104,9 +104,7 @@ export function CategoriePage({
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
-      <PageHeader title="Categorie">
-        <BtnPrimary onClick={() => setCatEditor({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuova</BtnPrimary>
-      </PageHeader>
+      <PageHeader title="Categorie" primary={<BtnPrimary onClick={() => setCatEditor({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuova</BtnPrimary>} />
       <p className="mb-4 text-sm text-muted">
         Tocca una categoria per modificarla. Con il mouse puoi trascinarla in un altro gruppo, o trascinare l’icona di copia per aggiungerla a un secondo gruppo.
       </p>

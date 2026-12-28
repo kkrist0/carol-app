@@ -64,11 +64,7 @@ export function Rubrica({ data, update, notify, setConfirmDlg }) {
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
-      <PageHeader title="Rubrica">
-        <BtnPrimary onClick={() => setEditing({})}>
-          <Plus className="h-4 w-4" aria-hidden="true" />Nuovo contatto
-        </BtnPrimary>
-      </PageHeader>
+      <PageHeader title="Rubrica" primary={<BtnPrimary onClick={() => setEditing({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo<span className="-ml-1 max-sm:hidden"> contatto</span></BtnPrimary>} />
 
       {contacts.length ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">

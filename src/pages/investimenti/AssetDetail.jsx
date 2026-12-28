@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { eur, fmtDate } from "../../utils/helpers";
+import { eur, fmtDate, axisDate } from "../../utils/helpers";
 import { ArrowDownLeft, ArrowUpRight, Coins, Plus, Trash2, X } from "lucide-react";
 import { AXIS } from "../../components/charts/chartTheme";
 import { BtnPrimary, BtnGhost } from "../../components/ui/Buttons";
@@ -84,9 +84,9 @@ export function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete,
             ) : serie?.length ? (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={serie}>
-                  <XAxis dataKey="data" {...AXIS} minTickGap={40} />
+                  <XAxis dataKey="data" {...AXIS} minTickGap={40} tickFormatter={axisDate(serie[0].data, serie.at(-1).data)} />
                   <YAxis domain={["dataMin", "dataMax"]} hide />
-                  <Tooltip content={<ChartTip />} />
+                  <Tooltip content={<ChartTip titolo={fmtDate} />} />
                   <Area type="monotone" dataKey="prezzo" name="Prezzo" stroke={linea} strokeWidth={2} fill={linea} fillOpacity={0.14} animationDuration={900} />
                 </AreaChart>
               </ResponsiveContainer>

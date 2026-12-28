@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyQuotes, balancesAt, cents, countsFrom, groupByYear, investedCost, keptContaDal, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
-import { dropCategory, escapeHtml, toCsv } from "./helpers.js";
+import { applyQuotes, balancesAt, cents, countsFrom, groupByYear, investedCost, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
+import { axisDate, dropCategory, escapeHtml, toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
 test("keeps the average cost after a partial sale", () => {
@@ -135,4 +135,18 @@ test("groups movements by year and month, newest first, leaving transfers out of
   assert.deepEqual(years.map((y) => [y.year, y.spese, y.entrate, y.saldo, y.count]), [[2026, 0, 100, 100, 2], [2025, 40.8, 0, -40.8, 3]]);
   assert.deepEqual(years[1].months.map((m) => [m.mk, m.spese, m.saldo, m.list.map((t) => t.id)]), [["2025-11", 40, -40, ["e"]], ["2025-03", 0.8, -0.8, ["a", "c"]]]);
   assert.deepEqual(groupByYear([]), []);
+});
+
+test("month to date starts at the previous month's close and never shows less than a week", () => {
+  assert.deepEqual(mtdWindow("2026-03-01"), { days: 6, chiusura: "2026-02-28" });
+  assert.deepEqual(mtdWindow("2026-03-02"), { days: 6, chiusura: "2026-02-28" });
+  assert.deepEqual(mtdWindow("2026-03-06"), { days: 6, chiusura: "2026-02-28" });
+  assert.deepEqual(mtdWindow("2026-03-07"), { days: 7, chiusura: "2026-02-28" });
+  assert.deepEqual(mtdWindow("2026-03-20"), { days: 20, chiusura: "2026-02-28" });
+  assert.deepEqual(mtdWindow("2027-01-01"), { days: 6, chiusura: "2026-12-31" });
+});
+
+test("chart dates show the day on short spans and month with year beyond six months", () => {
+  assert.equal(axisDate("2026-01-01", "2026-03-31")("2026-01-07"), "07 gen");
+  assert.equal(axisDate("2025-01-01", "2026-01-01")("2025-01-07"), "gen 25");
 });

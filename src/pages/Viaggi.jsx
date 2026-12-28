@@ -83,13 +83,16 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
-      <PageHeader title="Viaggi" wide>
-        <Segmented label="Vista" value={tab} onChange={setTab} options={[{ value: "mappa", label: "Mappa" }, { value: "statistiche", label: "Statistiche" }, { value: "wishlist", label: "Desideri" }]} />
-        <BtnGhost onClick={toggleTravelMode} aria-pressed={isTravelMode} title={`Modalità viaggio ${travelState}`} className={travelStyle}>
-          <Luggage className="h-4 w-4" aria-hidden="true" />{isTravelMode ? `Modalità ${travelState}` : "Modalità viaggio"}
-        </BtnGhost>
-        <BtnPrimary onClick={() => setEditTrip({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo viaggio</BtnPrimary>
-      </PageHeader>
+      <PageHeader
+        title="Viaggi"
+        tabs={<Segmented label="Vista" value={tab} onChange={setTab} options={[{ value: "mappa", label: "Mappa" }, { value: "statistiche", label: "Statistiche" }, { value: "wishlist", label: "Desideri" }]} />}
+        secondary={
+          <BtnGhost onClick={toggleTravelMode} aria-pressed={isTravelMode} title={`Modalità viaggio ${travelState}`} className={travelStyle}>
+            <Luggage className="h-4 w-4" aria-hidden="true" />{isTravelMode ? `Modalità ${travelState}` : "Modalità viaggio"}
+          </BtnGhost>
+        }
+        primary={<BtnPrimary onClick={() => setEditTrip({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo<span className="-ml-1 max-sm:hidden"> viaggio</span></BtnPrimary>}
+      />
 
       {tab === "mappa" && (
         <>

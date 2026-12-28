@@ -379,9 +379,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
 
   return (
     <div className="w-full max-w-[2400px] mx-auto">
-      <PageHeader title="Crediti">
-        <BtnPrimary onClick={() => setEditing({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo</BtnPrimary>
-      </PageHeader>
+      <PageHeader title="Crediti" primary={<BtnPrimary onClick={() => setEditing({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo</BtnPrimary>} />
       {(gmailReconnectNeeded || gmailStatus === "expired") && (
         <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-warn/40 bg-warn/10 p-3 text-xs text-warn">
           <span>Il token Gmail è scaduto. Ricollega Google per continuare a inviare da quell’account oppure configura SMTP.</span>

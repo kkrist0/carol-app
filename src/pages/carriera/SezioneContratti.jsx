@@ -1,10 +1,12 @@
 import { Plus } from "lucide-react";
-import { eur, fmtDate } from "../../utils/helpers";
+import { eur, fmtDate, todayISO } from "../../utils/helpers";
+import { contrattoInCorso } from "../../hooks/useCarriera";
 import { Card } from "../../components/ui/Card";
 import { BtnPrimary } from "../../components/ui/Buttons";
 import { Chip, EmptyState } from "../../components/ui/Typography";
 
 export function SezioneContratti({ st, setJobEdit, setConfirmDlg, update, notify }) {
+  const inCorsoId = contrattoInCorso(st.jobs, todayISO())?.id;
   return (
     <div>
       <div className="flex justify-between items-center mb-4">
@@ -25,7 +27,7 @@ export function SezioneContratti({ st, setJobEdit, setConfirmDlg, update, notify
                   {j.ccnl ? `, ${j.ccnl}` : ""}
                 </p>
               </div>
-              {!j.fine && <Chip tone="up">in corso</Chip>}
+              {j.id === inCorsoId && <Chip tone="up">in corso</Chip>}
             </div>
             <div className="grid grid-cols-3 gap-2 mt-3 text-xs">
               <div>

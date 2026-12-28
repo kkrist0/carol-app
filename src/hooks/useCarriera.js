@@ -18,9 +18,21 @@ export function confrontoAnnuo(payslips, anno) {
   return precedente ? { mesi: comuni.length, precedente, crescita: ((somma(questo) - precedente) / precedente) * 100 } : null;
 }
 
+/** Dal contratto più recente al più vecchio. */
+export const contrattiRecenti = (jobs) => [...jobs].sort((a, b) => (b.assunzione || "").localeCompare(a.assunzione || ""));
+
+// se nel periodo ne risultano più d'uno (manca una data di fine) vale l'ultimo iniziato
+const attivoTra = (jobs, da, a) => contrattiRecenti(jobs).find((j) => (j.assunzione || "") <= a && (!j.fine || j.fine >= da)) || null;
+
+export const contrattoInCorso = (jobs, oggi) => attivoTra(jobs, oggi, oggi);
+
+/** Il contratto da proporre per la busta paga di un mese (YYYY-MM). */
+export const contrattoDelMese = (jobs, mk, oggi) =>
+  attivoTra(jobs, `${mk}-01`, `${mk}-31`) || contrattoInCorso(jobs, oggi) || contrattiRecenti(jobs)[0] || null;
+
 export function useCarrieraStats(data, anno) {
   return useMemo(() => {
-    const jobs = data.jobs || [];
+    const jobs = contrattiRecenti(data.jobs || []);
     const payslips = [...(data.payslips || [])].sort((a, b) => a.mese.localeCompare(b.mese));
     const tfrManuali = data.tfrEntries || [];
     const jobById = Object.fromEntries(jobs.map((j) => [j.id, j]));

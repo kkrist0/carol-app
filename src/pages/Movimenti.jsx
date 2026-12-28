@@ -74,7 +74,8 @@ export function Movimenti({ txs, catById, accById, data, setTxModal }) {
     return periodMonths.map((mk) => {
       const mt = filtered.filter((t) => monthKey(t.data) === mk);
       return {
-        mese: periodMonths.length > 12 ? labelMkShort(mk) : MESI[parseMk(mk).m],
+        // a cavallo di due anni il solo mese non basta
+        mese: parseMk(periodMonths[0]).y !== parseMk(periodMonths.at(-1)).y ? labelMkShort(mk) : MESI[parseMk(mk).m],
         Spese: Math.round(mt.filter((t) => t.tipo === "spesa").reduce((s, t) => s + t.importo, 0)),
         Entrate: Math.round(mt.filter((t) => t.tipo === "entrata").reduce((s, t) => s + t.importo, 0)),
       };
@@ -99,9 +100,7 @@ export function Movimenti({ txs, catById, accById, data, setTxModal }) {
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
-      <PageHeader title="Movimenti">
-        <BtnPrimary onClick={() => setTxModal({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo</BtnPrimary>
-      </PageHeader>
+      <PageHeader title="Movimenti" primary={<BtnPrimary onClick={() => setTxModal({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo</BtnPrimary>} />
 
       <FiltriMovimenti {...{ q, setQ, filtri, set, azzera, data, minYear }} count={filtered.length} />
 
