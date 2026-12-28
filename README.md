@@ -55,7 +55,7 @@ Chi tiene già i conti su Google Fogli o Excel non deve ricopiarli uno a uno: in
 Il file si può far preparare a un assistente AI (Claude, ChatGPT, Gemini o altri):
 
 1. Copiare le istruzioni qui sotto.
-2. Compilare **Le mie scelte**: il periodo da estrarre e se avere un file unico o uno per mese.
+2. Compilare **Le mie scelte**: il periodo da estrarre, se avere un file unico o uno per mese e, se si vuole, due righe su come sono segnati i movimenti nel foglio.
 3. Dare all'assistente le istruzioni insieme al foglio, aperto nel browser o allegato.
 4. Controllare i totali che riporta e importare il file nell'app.
 
@@ -78,8 +78,10 @@ I file mensili si importano uno alla volta, scegliendo ogni volta i metodi e gli
   (per esempio: `tutto`, `2025`, `marzo 2026`, `da gennaio a giugno 2025`, `marzo e maggio 2026`)
 - **File:** ______
   (`unico`: un solo CSV con tutto il periodo; `mensili`: un CSV per ogni mese del periodo)
+- **Com'è fatto il mio foglio** (facoltativo): ______
+  (per esempio: `una scheda per mese; spese ed entrate in due colonne separate; il conto è scritto accanto a ogni riga; i giroconti occupano due righe`)
 
-Se una scelta è vuota o ambigua, chiedimela prima di iniziare.
+Se il periodo o il tipo di file sono vuoti o ambigui, chiedimeli prima di iniziare. La descrizione del foglio serve a orientarti: verificala, e se non corrisponde a quello che vedi dimmelo.
 
 ## Cosa devi fare
 
