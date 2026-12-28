@@ -2,7 +2,7 @@ import { supabase } from "./supabase";
 
 const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
 
-export function googleMailRedirectUrl() {
+function googleMailRedirectUrl() {
   const redirect = new URL(window.location.href);
   redirect.searchParams.set("page", "impostazioni");
   redirect.hash = "";

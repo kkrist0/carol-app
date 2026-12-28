@@ -4,7 +4,6 @@ import { GoogleMark } from "./GoogleMark";
 import { Logo } from "../layout/Logo";
 import { Input } from "../ui/Forms";
 import { BtnPrimary } from "../ui/Buttons";
-import { googleMailRedirectUrl } from "../../services/googleMailAuth";
 
 export function AuthScreen({ initialMode = "login", onPasswordUpdated }) {
   const [mode, setMode] = useState(initialMode);
@@ -52,7 +51,8 @@ export function AuthScreen({ initialMode = "login", onPasswordUpdated }) {
     try {
       const { error: authError } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: googleMailRedirectUrl() },
+        // senza ?page= l'app si apre sul Riepilogo
+        options: { redirectTo: window.location.origin + window.location.pathname },
       });
       if (authError) throw authError;
     } catch (authError) {
