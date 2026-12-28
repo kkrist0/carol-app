@@ -5,7 +5,7 @@ import { BtnGhost, BtnPrimary } from "../../components/ui/Buttons";
 import { Chip } from "../../components/ui/Typography";
 import { Spinner } from "../../components/ui/Spinner";
 import { GoogleMark } from "../../components/auth/GoogleMark";
-import { beginGoogleMailConnection, forgetGoogleMailConsent, hasGoogleIdentity } from "../../services/googleMailAuth";
+import { beginGoogleMailConnection, hasGoogleIdentity } from "../../services/googleMailAuth";
 import { mailService } from "../../services/mail";
 
 // Come si accede e da dove partono i promemoria: collegare Google vale per entrambe le cose.
@@ -49,7 +49,6 @@ export function AccountSettings({ user, onSignOut, signOutError, connectionError
     setActionError("");
     try {
       const result = await mailService.disconnectGmail();
-      forgetGoogleMailConsent();
       setMail({ key, gmail: result.gmail, error: "" });
     } catch (error) {
       setActionError(error.message || "Disattivazione non riuscita.");

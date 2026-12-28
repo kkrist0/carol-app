@@ -85,7 +85,7 @@ import { AuthScreen } from "./components/auth/AuthScreen";
 import { AccountSetup } from "./components/auth/AccountSetup";
 
 import { MailServiceError, mailService } from "./services/mail";
-import { hasGoogleIdentity, rememberGoogleMailConsent } from "./services/googleMailAuth";
+import { hasGoogleIdentity } from "./services/googleMailAuth";
 import { SyncConflictDialog } from "./components/layout/SyncConflictDialog";
 
 /* ============================================================
@@ -131,7 +131,6 @@ export default function App() {
     capturedGoogleRefreshToken.current = googleRefreshToken;
     mailService.saveGoogleRefreshToken(googleRefreshToken)
       .then(() => {
-        rememberGoogleMailConsent();
         if (active) {
           setMailConnectionError("");
           setMailSettingsRevision((revision) => revision + 1);

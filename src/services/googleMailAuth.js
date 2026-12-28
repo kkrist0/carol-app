@@ -1,7 +1,6 @@
 import { supabase } from "./supabase";
 
-export const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
-const consentStorageKey = "carol-google-mail-consent";
+const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
 
 export function googleMailRedirectUrl() {
   const redirect = new URL(window.location.href);
@@ -10,7 +9,8 @@ export function googleMailRedirectUrl() {
   return redirect.toString();
 }
 
-export function googleMailOAuthOptions({ loginHint, forceConsent = false, selectAccount = false } = {}) {
+// solo per attivare i promemoria: l'accesso con Google chiede nome ed email e nient'altro
+function googleMailOAuthOptions({ loginHint, forceConsent = false, selectAccount = false } = {}) {
   const prompt = [
     selectAccount ? "select_account" : "",
     forceConsent ? "consent" : "",
@@ -25,30 +25,6 @@ export function googleMailOAuthOptions({ loginHint, forceConsent = false, select
       ...(loginHint ? { login_hint: loginHint } : {}),
     },
   };
-}
-
-export function googleMailConsentNeeded() {
-  try {
-    return window.localStorage.getItem(consentStorageKey) !== "granted";
-  } catch {
-    return true;
-  }
-}
-
-export function rememberGoogleMailConsent() {
-  try {
-    window.localStorage.setItem(consentStorageKey, "granted");
-  } catch {
-    return;
-  }
-}
-
-export function forgetGoogleMailConsent() {
-  try {
-    window.localStorage.removeItem(consentStorageKey);
-  } catch {
-    // la disattivazione sul server vale anche senza memoria del browser
-  }
 }
 
 export function hasGoogleIdentity(user) {

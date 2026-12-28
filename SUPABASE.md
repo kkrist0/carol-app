@@ -67,8 +67,8 @@ I promemoria partono solo da Gmail, con l'account Google che l'utente ha collega
 In Google Cloud:
 
 1. Abilita Gmail API sul progetto e aggiungi lo scope sensibile `https://www.googleapis.com/auth/gmail.send` alla schermata OAuth.
-2. Usa lo stesso OAuth Web Client già configurato nel provider Google di Supabase. Il login Google chiede lo scope; un account Email/Password può collegare da Impostazioni un'identità Google anche con un indirizzo diverso. L'email principale C.A.R.O.L. resta invariata, mentre i promemoria Gmail vengono inviati dall'indirizzo Google verificato e collegato.
-3. Se l'app OAuth è in **Testing**, autorizza gli account come test user. Google limita questa lista a 100 account e i refresh token per autorizzazioni con scope aggiuntivi possono scadere dopo 7 giorni. Ricollega l'account per recuperare l'accesso; per eliminare i limiti serve la verifica OAuth, con branding, homepage pubblica, privacy policy e demo dello scope.
+2. Usa lo stesso OAuth Web Client già configurato nel provider Google di Supabase. Il login Google chiede solo nome ed email; lo scope viene chiesto solo quando si attivano i promemoria da Impostazioni → Account. Un account Email/Password può collegare da Impostazioni un'identità Google anche con un indirizzo diverso. L'email principale C.A.R.O.L. resta invariata, mentre i promemoria Gmail vengono inviati dall'indirizzo Google verificato e collegato.
+3. Se l'app OAuth è in **Testing**, autorizza come test user gli account che attivano i promemoria (per il solo accesso non serve). Google limita questa lista a 100 account e i refresh token per autorizzazioni con scope aggiuntivi possono scadere dopo 7 giorni. Ricollega l'account per recuperare l'accesso; per eliminare i limiti serve la verifica OAuth, con branding, homepage pubblica, privacy policy e demo dello scope.
 
 Google dichiara che l'uso standard di Gmail API non ha costo per richiesta, ma applica quote; gratuito non significa illimitato. Prima di aumentare i volumi o aggiungere invii schedulati, ricontrolla le quote e le tariffe aggiornate.
 
