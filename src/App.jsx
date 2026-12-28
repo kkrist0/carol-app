@@ -912,7 +912,7 @@ useEffect(() => {
             )}
             {page === "movimenti" && (
               <Movimenti
-                {...{ txs, catById, accById, data, setTxModal, softDelete }}
+                {...{ txs, catById, accById, data, setTxModal }}
               />
             )}
             {page === "ricorrenti" && (

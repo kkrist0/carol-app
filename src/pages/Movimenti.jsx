@@ -1,62 +1,42 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { addMonthsMk, eur, firstYear, labelMk, labelMkShort, mkOf, monthKey, parseMk, wordStartRegex } from "../utils/helpers";
-import { MESI, YEAR_MAX } from "../config/constants";
-import { ChevronDown, ListFilter, Plus, X } from "lucide-react";
+import { addMonthsMk, eur, firstYear, labelMkShort, mkOf, monthKey, parseMk, wordStartRegex } from "../utils/helpers";
+import { MESI } from "../config/constants";
+import { Plus } from "lucide-react";
 import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
 import { Card } from "../components/ui/Card";
-import { MonthNavigator } from "../components/shared/MonthNavigator";
-import { MonthYearSelect } from "../components/shared/MonthYearSelect";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartTip } from "../components/charts/ChartTip";
-import { Input, Select } from "../components/ui/Forms";
 import { CountEur, EmptyState } from "../components/ui/Typography";
-import { TxList } from "../components/shared/TxList";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Segmented } from "../components/ui/Segmented";
-import { PeriodStepper } from "../components/ui/PeriodStepper";
 import { StatGroup } from "../components/ui/StatGroup";
 import { Meter } from "../components/ui/Meter";
 import { AXIS, CURSOR, GRID } from "../components/charts/chartTheme";
+import { totals } from "../utils/finance";
+import { FiltriMovimenti } from "./movimenti/FiltriMovimenti";
+import { StoricoPerAnno } from "./movimenti/StoricoPerAnno";
 
-export function Movimenti({ txs, catById, accById, data, setTxModal, softDelete }) {
+export function Movimenti({ txs, catById, accById, data, setTxModal }) {
   const [nowMk] = useState(() => monthKey(new Date()));
-  const [curYear] = useState(() => new Date().getFullYear());
+  const [vuoto] = useState(() => {
+    const year = new Date().getFullYear();
+    // pmode: tutto | mese | anno | intervallo
+    return { pmode: "tutto", pMk: nowMk, pYear: year, pFrom: mkOf(year, 0), pTo: nowMk, fTipo: "", fCat: "", fConto: "" };
+  });
   const [q, setQ] = useState("");
   const dq = useDeferredValue(q);
-  const [fCat, setFCat] = useState("");
-  const [fConto, setFConto] = useState("");
-  const [fTipo, setFTipo] = useState("");
-  const [pmode, setPmode] = useState("tutto"); // tutto | mese | anno | intervallo
-  const [pMk, setPMk] = useState(nowMk);
-  const [pYear, setPYear] = useState(curYear);
-  const [pFrom, setPFrom] = useState(mkOf(curYear, 0));
-  const [pTo, setPTo] = useState(nowMk);
+  const [filtri, setFiltri] = useState(vuoto);
+  const { pmode, pMk, pYear, pFrom, pTo, fTipo, fCat, fConto } = filtri;
   const [view, setView] = useState("gruppi"); // gruppi | lista
   const [limit, setLimit] = useState(60);
-  const [expandedGroups, setExpandedGroups] = useState(new Set([nowMk]));
-  const [showFilters, setShowFilters] = useState(false);
   const minYear = useMemo(() => firstYear(txs), [txs]);
+  const set = (patch) => setFiltri((f) => ({ ...f, ...patch }));
+  const azzera = () => setFiltri(vuoto);
 
-  // Effetto che controlla il campo di ricerca
   useEffect(() => {
-    if (dq === "") {
-      const timer = setTimeout(() => setExpandedGroups(new Set([nowMk])), 0);
-      return () => clearTimeout(timer);
-    }
-  }, [dq, nowMk]);
-
-  const toggleGroup = (mk) => {
-    setExpandedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(mk)) next.delete(mk);
-      else next.add(mk);
-      return next;
-    });
-  };
-  useEffect(() => { 
     const timer = setTimeout(() => setLimit(60), 0);
     return () => clearTimeout(timer);
-  }, [dq, fCat, fConto, fTipo, pmode, pMk, pYear, pFrom, pTo]);
+  }, [dq, filtri]);
 
   /* mesi del periodo (null = nessun filtro temporale) */
   const periodMonths = useMemo(() => {
@@ -86,23 +66,7 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, softDelete 
   }), [txs, dq, fCat, fConto, fTipo, periodSet, catById, accById]);
 
   /* totali del set filtrato */
-  const tot = useMemo(() => {
-    const spese = filtered.filter((t) => t.tipo === "spesa").reduce((s, t) => s + t.importo, 0);
-    const entrate = filtered.filter((t) => t.tipo === "entrata").reduce((s, t) => s + t.importo, 0);
-    return { spese, entrate };
-  }, [filtered]);
-
-  /* raggruppamento per mese (desc) */
-  const groups = useMemo(() => {
-    const m = new Map();
-    filtered.forEach((t) => { const mk = monthKey(t.data); if (!m.has(mk)) m.set(mk, []); m.get(mk).push(t); });
-    return [...m.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([mk, list]) => ({
-      mk, list,
-      spese: list.filter((t) => t.tipo === "spesa").reduce((s, t) => s + t.importo, 0),
-      entrate: list.filter((t) => t.tipo === "entrata").reduce((s, t) => s + t.importo, 0),
-      saldo: list.filter((t) => t.tipo === "entrata").reduce((s, t) => s + t.importo, 0) - list.filter((t) => t.tipo === "spesa").reduce((s, t) => s + t.importo, 0),
-    }));
-  }, [filtered]);
+  const tot = useMemo(() => totals(filtered), [filtered]);
 
   /* grafico spese mese per mese sul periodo (anno o intervallo) */
   const chartData = useMemo(() => {
@@ -131,10 +95,7 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, softDelete 
     return { entries, max };
   }, [filtered]);
 
-  const visible = filtered.slice(0, limit);
-  const hasFilters = Boolean(q || fTipo || fCat || fConto);
-  const clearFilters = () => { setQ(""); setFTipo(""); setFCat(""); setFConto(""); };
-  const saldo = tot.entrate - tot.spese;
+  const hasFilters = Boolean(q) || pmode !== "tutto" || Boolean(fTipo || fCat || fConto);
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
@@ -142,50 +103,7 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, softDelete 
         <BtnPrimary onClick={() => setTxModal({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo</BtnPrimary>
       </PageHeader>
 
-      {/* periodo e filtri */}
-      <Card className="mb-4 p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <Segmented
-            label="Periodo"
-            value={pmode}
-            onChange={setPmode}
-            options={[{ value: "tutto", label: "Tutto" }, { value: "mese", label: "Mese" }, { value: "anno", label: "Anno" }, { value: "intervallo", label: "Intervallo" }]}
-          />
-          {pmode === "mese" && <MonthNavigator value={pMk} onChange={setPMk} minYear={minYear} />}
-          {pmode === "anno" && (
-            <PeriodStepper
-              label={pYear}
-              onPrev={() => setPYear((y) => Math.max(minYear, y - 1))}
-              onNext={() => setPYear((y) => Math.min(YEAR_MAX, y + 1))}
-              prevDisabled={pYear <= minYear}
-              nextDisabled={pYear >= YEAR_MAX}
-            />
-          )}
-          {pmode === "intervallo" && (
-            <div className="flex flex-wrap items-center gap-2">
-              <MonthYearSelect value={pFrom} onChange={setPFrom} minYear={minYear} />
-              <span className="text-sm text-muted">fino a</span>
-              <MonthYearSelect value={pTo} onChange={setPTo} minYear={minYear} />
-            </div>
-          )}
-
-          <BtnGhost onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters} className={`ml-auto md:hidden ${hasFilters ? "!border-accent !text-accent-ink" : ""}`}>
-            <ListFilter className="h-4 w-4" aria-hidden="true" />Filtri
-          </BtnGhost>
-        </div>
-
-        <div className={`${showFilters ? "grid" : "hidden"} mt-3 grid-cols-1 gap-3 sm:grid-cols-2 md:grid lg:grid-cols-4`}>
-          <Input placeholder="Cerca note, categorie, tag…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <Select value={fTipo} onChange={(e) => setFTipo(e.target.value)}><option value="">Tutti i tipi</option><option value="spesa">Spese</option><option value="entrata">Entrate</option><option value="trasferimento">Trasferimenti</option></Select>
-          <Select value={fCat} onChange={(e) => setFCat(e.target.value)}><option value="">Tutte le categorie</option>{[...data.categories].sort((a, b) => a.ordine - b.ordine).map((c) => <option key={c.id} value={c.id}>{c.icona} {c.nome}</option>)}</Select>
-          <Select value={fConto} onChange={(e) => setFConto(e.target.value)}><option value="">Tutti i conti</option>{data.accounts.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select>
-        </div>
-        {hasFilters && (
-          <div className="mt-3 flex justify-end">
-            <BtnGhost onClick={clearFilters}><X className="h-4 w-4" aria-hidden="true" />Azzera filtri</BtnGhost>
-          </div>
-        )}
-      </Card>
+      <FiltriMovimenti {...{ q, setQ, filtri, set, azzera, data, minYear }} count={filtered.length} />
 
       <div className="mb-4">
         <StatGroup
@@ -193,13 +111,13 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, softDelete 
           items={[
             { label: "Spese", value: <CountEur value={tot.spese} />, tone: "text-down" },
             { label: "Entrate", value: <CountEur value={tot.entrate} />, tone: "text-up" },
-            { label: "Saldo", value: <CountEur value={saldo} />, tone: saldo >= 0 ? "text-ink" : "text-down" },
+            { label: "Saldo", value: <CountEur value={tot.saldo} />, tone: tot.saldo >= 0 ? "text-ink" : "text-down" },
           ]}
         />
       </div>
 
       {/* grafici del periodo (anno / intervallo) */}
-      {chartData && (
+      {chartAvg > 0 && (
         <Card className="mb-4 p-4 sm:p-5">
           <h2 className="mb-3 font-display text-lg text-ink">Spese mese per mese</h2>
           <div className="h-52">
@@ -213,7 +131,7 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, softDelete 
               </BarChart>
             </ResponsiveContainer>
           </div>
-          {chartAvg > 0 && <p className="mt-2 text-sm text-muted">Media dei mesi con spese: <b className="text-ink">{eur(chartAvg)}</b></p>}
+          <p className="mt-2 text-sm text-muted">Media dei mesi con spese: <b className="text-ink">{eur(chartAvg)}</b></p>
           {catDist.entries.length > 0 && (
             <div className="mt-5 space-y-3">
               <h3 className="text-sm font-semibold text-muted">Spese per categoria</h3>
@@ -235,47 +153,15 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, softDelete 
         </Card>
       )}
 
-      {/* vista: raggruppata / lista */}
       <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-sm text-muted">{filtered.length} movimenti</p>
+        <p className="text-sm text-muted">{filtered.length} {filtered.length === 1 ? "movimento" : "movimenti"}</p>
         <Segmented label="Vista" value={view} onChange={setView} options={[{ value: "gruppi", label: "Per mese" }, { value: "lista", label: "Elenco" }]} />
       </div>
-      {view === "gruppi" ? (
-        <div className="space-y-4">
-          {groups.map((g) => {
-            // È espanso se c'è del testo nella ricerca, OPPURE se l'utente/il default lo ha espanso
-            const isExpanded = dq !== "" ? true : expandedGroups.has(g.mk);
-
-            return (
-              <Card key={g.mk} className="p-4">
-                {/* si apre e chiude solo se non si sta cercando */}
-                <button type="button" aria-expanded={isExpanded} disabled={dq !== ""} onClick={() => toggleGroup(g.mk)} className="flex w-full flex-wrap items-center justify-between gap-2 text-left">
-                  <span className="flex items-center gap-2 font-display text-lg text-ink">
-                    <ChevronDown className={`h-4 w-4 text-muted transition-transform ${isExpanded ? "" : "-rotate-90"}`} aria-hidden="true" />
-                    {labelMk(g.mk)}
-                  </span>
-                  <span className={`mr-1 shrink-0 text-[15px] font-semibold tabular-nums ${g.saldo >= 0 ? "text-up" : "text-down"}`}>
-                    {g.saldo > 0 ? "+" : g.saldo < 0 ? "−" : ""}{eur(Math.abs(g.saldo))}
-                  </span>
-                </button>
-                {isExpanded && (
-                  <div className="mt-2" style={{ animation: "fadeIn .2s ease-out" }}>
-                    <TxList txs={g.list} catById={catById} accById={accById} onEdit={setTxModal} onDelete={softDelete} />
-                    <p className="mt-2 border-t border-line pt-2 text-right text-xs text-muted">Totale {MESI[parseMk(g.mk).m]}: <b className="text-ink">{eur(g.spese)}</b> di spese{g.entrate > 0 ? ` e ${eur(g.entrate)} di entrate` : ""}</p>
-                  </div>
-                )}
-              </Card>
-            );
-          })}
-          {groups.length === 0 && <Card className="p-4"><EmptyState text="Nessun movimento con questi filtri." /></Card>}
-        </div>
-      ) : (
-        <Card className="p-4">
-          <TxList txs={visible} catById={catById} accById={accById} onEdit={setTxModal} onDelete={softDelete} />
-          {filtered.length === 0 && <EmptyState text="Nessun risultato con questi filtri." />}
-          {filtered.length > visible.length && (
-            <BtnGhost onClick={() => setLimit((l) => l + 100)} className="mt-3 w-full">Mostra altri {Math.min(100, filtered.length - visible.length)}</BtnGhost>
-          )}
+      <StoricoPerAnno {...{ view, filtered, nowMk, limit, catById, accById }} searching={dq !== ""} onMore={() => setLimit((l) => l + 100)} onEdit={setTxModal} />
+      {filtered.length === 0 && (
+        <Card className="p-4 text-center">
+          <EmptyState text={hasFilters ? "Nessun movimento con questi filtri." : "Nessun movimento."} />
+          {hasFilters && <BtnGhost onClick={() => { setQ(""); azzera(); }} className="mb-2">Azzera filtri</BtnGhost>}
         </Card>
       )}
     </div>

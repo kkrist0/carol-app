@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyQuotes, balancesAt, cents, countsFrom, investedCost, keptContaDal, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
+import { applyQuotes, balancesAt, cents, countsFrom, groupByYear, investedCost, keptContaDal, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
 import { dropCategory, escapeHtml, toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
@@ -121,4 +121,18 @@ test("la quotazione di oggi sostituisce quella già salvata oggi nello storico",
   applyQuotes(d, { a: { prezzo: 3 }, b: { prezzo: 9 } }, "2026-01-02");
   assert.deepEqual(d.quotes.a, { prezzo: 3, storico: [{ data: "2026-01-01", prezzo: 1 }, { data: "2026-01-02", prezzo: 3 }] });
   assert.deepEqual(d.quotes.b.storico, [{ data: "2026-01-02", prezzo: 9 }]);
+});
+
+test("groups movements by year and month, newest first, leaving transfers out of the totals", () => {
+  const years = groupByYear([
+    { id: "a", tipo: "spesa", importo: 0.7, data: "2025-03-02" },
+    { id: "b", tipo: "entrata", importo: 100, data: "2026-01-05" },
+    { id: "c", tipo: "spesa", importo: 0.1, data: "2025-03-09" },
+    { id: "d", tipo: "trasferimento", importo: 500, data: "2026-02-01" },
+    { id: "e", tipo: "spesa", importo: 40, data: "2025-11-20" },
+  ]);
+
+  assert.deepEqual(years.map((y) => [y.year, y.spese, y.entrate, y.saldo, y.count]), [[2026, 0, 100, 100, 2], [2025, 40.8, 0, -40.8, 3]]);
+  assert.deepEqual(years[1].months.map((m) => [m.mk, m.spese, m.saldo, m.list.map((t) => t.id)]), [["2025-11", 40, -40, ["e"]], ["2025-03", 0.8, -0.8, ["a", "c"]]]);
+  assert.deepEqual(groupByYear([]), []);
 });

@@ -178,9 +178,9 @@ Alla fine elencami i file, con righe e totale di spese, entrate e trasferimenti 
 
 ### Movimenti e Report
 
-Lo storico completo si cerca e si filtra per periodo, tipo, categoria e conto; i movimenti eliminati restano nel cestino e sono recuperabili. Un movimento con data futura entra nel saldo quel giorno, salvo scegliere **Conta già da oggi**.
+Lo storico è diviso per anno, ognuno con spese, entrate e saldo, e dentro l'anno per mese; in alternativa si legge come elenco. La ricerca è sempre a portata di mano e il pannello **Filtri** restringe per periodo, tipo, categoria e conto: i filtri attivi restano in vista e si tolgono con un tocco. I movimenti eliminati restano nel cestino e sono recuperabili. Un movimento con data futura entra nel saldo quel giorno, salvo scegliere **Conta già da oggi**.
 
-![Movimenti: ricerca, filtri e storico per mese](docs/screenshots/movimenti.png)
+![Movimenti: ricerca, filtri, totali e storico diviso per anno e mese](docs/screenshots/movimenti.png)
 
 Il Report confronta entrate e uscite, scompone le spese per categoria e per giorno e riassume l'anno. I trasferimenti tra conti propri non contano come entrate né come uscite.
 
@@ -227,8 +227,9 @@ Ogni continente mostra la **percentuale di Stati visitati**. Al **100%** diventa
 L'interfaccia si adatta allo schermo, con barra in basso sul telefono e menu laterale sul computer. L'ordine delle sezioni è personalizzabile.
 
 <p>
-  <img src="docs/screenshots/mobile-riepilogo.png" alt="Il Riepilogo su telefono" width="270">
-  <img src="docs/screenshots/mobile-movimenti.png" alt="I Movimenti su telefono" width="270">
+  <img src="docs/screenshots/mobile-riepilogo.png" alt="Il Riepilogo su telefono" width="260">
+  <img src="docs/screenshots/mobile-movimenti.png" alt="I Movimenti su telefono" width="260">
+  <img src="docs/screenshots/mobile-viaggi.png" alt="I Viaggi su telefono, con il mappamondo" width="260">
 </p>
 
 Sono disponibili tema scuro e chiaro e la visualizzazione in euro, dollaro, franco svizzero o sterlina.

@@ -1,6 +1,36 @@
 /** Arrotonda al centesimo: 0,8 - (0,7 + 0,1) non deve lasciare un residuo. */
 export const cents = (value) => Math.round(value * 100) / 100;
 
+/** Totali di un gruppo di movimenti: i trasferimenti non sono né spese né entrate. */
+export function totals(list) {
+  let spese = 0, entrate = 0;
+  for (const t of list) {
+    if (t.tipo === "spesa") spese += t.importo;
+    else if (t.tipo === "entrata") entrate += t.importo;
+  }
+  return { spese: cents(spese), entrate: cents(entrate), saldo: cents(entrate - spese) };
+}
+
+/** Movimenti per anno e mese, dal più recente; dentro il mese restano nell'ordine ricevuto. */
+export function groupByYear(txs) {
+  const months = new Map();
+  for (const t of txs) {
+    const mk = t.data.slice(0, 7);
+    if (!months.has(mk)) months.set(mk, []);
+    months.get(mk).push(t);
+  }
+  const years = new Map();
+  for (const mk of [...months.keys()].sort().reverse()) {
+    const year = Number(mk.slice(0, 4));
+    if (!years.has(year)) years.set(year, []);
+    years.get(year).push({ mk, list: months.get(mk), ...totals(months.get(mk)) });
+  }
+  return [...years].map(([year, list]) => {
+    const all = list.flatMap((m) => m.list);
+    return { year, months: list, count: all.length, ...totals(all) };
+  });
+}
+
 /** Quantità, costo medio e risultato di un titolo a partire dalle sue operazioni. */
 export function positionOf(trades) {
   const ops = [...trades].sort((x, y) => x.data.localeCompare(y.data));
