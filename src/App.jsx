@@ -851,6 +851,9 @@ useEffect(() => {
                   <p className="text-sm text-down">
                     Non è stato possibile aprire questa sezione.
                   </p>
+                  <BtnGhost type="button" onClick={() => window.location.reload()}>
+                    Ricarica l’app
+                  </BtnGhost>
                   <BtnGhost type="button" onClick={() => setPage("dashboard")}>
                     Torna al Riepilogo
                   </BtnGhost>
