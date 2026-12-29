@@ -6,7 +6,7 @@ import { BtnGhost, BtnPrimary } from "../../components/ui/Buttons";
 import { HOME_BASE } from "../../config/constants";
 import Modal from "../../components/ui/Modal";
 import { ColorPicker } from "../../components/ui/SwatchPicker";
-import { Input, Label, Select } from "../../components/ui/Forms";
+import { Input, Label } from "../../components/ui/Forms";
 import { Spinner } from "../../components/ui/Spinner";
 import { useAutoCover, usePlaceSearch } from "./luoghi";
 
@@ -36,12 +36,10 @@ export function TripModal({ open, trip, onClose, onSave }) {
           persone: t.persone || 1, 
           descrizione: t.descrizione || "",
           colore: t.colore || "#8B9DF9", 
-          icona: t.icona || "🗺️", // non si vede più, ma la colonna resta
           cover: t.cover || "", 
           coverAuto: t.coverAuto ?? false,
           foto: [...(t.foto || [])],
           budget: t.budget ?? "", 
-          valuta: t.valuta || "EUR", 
           note: t.note || "" 
         });
         setCityQ(t.citta || ""); 
@@ -105,10 +103,7 @@ export function TripModal({ open, trip, onClose, onSave }) {
         </div>
         {gg > 0 && <p className="text-xs text-muted -mt-1">{gg} {gg === 1 ? "giorno" : "giorni"} di viaggio</p>}
 
-        <div className="grid grid-cols-2 gap-4">
-          <div><Label>Budget previsto</Label><Input type="number" inputMode="decimal" placeholder="es. 1200" value={f.budget} onChange={(e) => set("budget", e.target.value)} /></div>
-          <div><Label>Valuta</Label><Select value={f.valuta} onChange={(e) => set("valuta", e.target.value)}>{["EUR", "USD", "GBP", "CHF", "JPY", "THB", "Altro"].map((v) => <option key={v}>{v}</option>)}</Select></div>
-        </div>
+        <div><Label>Budget previsto</Label><Input type="number" inputMode="decimal" placeholder="es. 1200" value={f.budget} onChange={(e) => set("budget", e.target.value)} /></div>
 
         <details open={!!f.id || undefined}>
         <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted hover:text-ink">Altri dettagli: colore, foto, descrizione</summary>

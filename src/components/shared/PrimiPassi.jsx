@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { ACCOUNT_ICON_BY_TYPE, ACCOUNT_TYPES, COLOR_SET, STARTER_CATEGORIES } from "../../config/constants";
+import { ACCOUNT_TYPES, COLOR_SET, STARTER_CATEGORIES } from "../../config/constants";
 import { n, uid } from "../../utils/helpers";
 import { BtnGhost, BtnPrimary } from "../ui/Buttons";
 import { Input, Label, Select } from "../ui/Forms";
@@ -27,7 +27,7 @@ export function PrimiPassi({ data, update }) {
     e.preventDefault();
     if (!f.nome.trim()) return;
     update((d) => {
-      d.accounts.push({ id: uid(), nome: f.nome.trim(), tipo: f.tipo, saldoIniziale: n(f.saldo), colore: COLOR_SET[0], icona: ACCOUNT_ICON_BY_TYPE[f.tipo] });
+      d.accounts.push({ id: uid(), nome: f.nome.trim(), tipo: f.tipo, saldoIniziale: n(f.saldo), colore: COLOR_SET[0] });
       return d;
     });
   };

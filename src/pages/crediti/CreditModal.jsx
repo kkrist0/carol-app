@@ -118,7 +118,6 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
     const credits = people.map((person, index) => ({
       ...entry,
       id: entry.id || uid(),
-      reminderSchedule: entry.reminderSchedule ?? null,
       ...form,
       persona: person.persona.trim(),
       descrizione: form.descrizione.trim(),

@@ -12,14 +12,6 @@ export const ACCOUNT_TYPES = [
   "Buoni pasto",
   "Altro",
 ];
-export const ACCOUNT_ICON_BY_TYPE = {
-  "Conto corrente": "🏦",
-  "Conto virtuale": "📲",
-  Contanti: "💵",
-  "Carta di credito": "💳",
-  "Buoni pasto": "🍱",
-  Altro: "💼",
-};
 // nota dei valori di fine mese salvati dall'app: distingue quelli scritti a mano
 export const SNAPSHOT_AUTO = "Autosalvataggio chiusura mercati";
 export const DEFAULT_ACCOUNTS = [];
@@ -27,11 +19,11 @@ export const DEFAULT_CATEGORIES = [];
 
 export const CATEGORY_GROUPS = ["Needs", "Wants", "Investimenti", "Entrate"];
 export const STARTER_CATEGORIES = [
-  ["Stipendio", "Entrate", "💼", "#86EFAC"], ["Altre entrate", "Entrate", "🎁", "#5EEAD4"],
-  ["Casa", "Needs", "🏠", "#8B9DF9"], ["Spesa", "Needs", "🛒", "#93C5FD"], ["Trasporti", "Needs", "🚆", "#67E8F9"], ["Salute", "Needs", "💊", "#FCA5A5"],
-  ["Ristoranti", "Wants", "🍜", "#FDBA74"], ["Svago", "Wants", "🎬", "#F9A8D4"], ["Shopping", "Wants", "🛍️", "#C4B5FD"], ["Viaggi", "Wants", "✈️", "#FDE68A"],
-  ["Investimenti", "Investimenti", "📈", "#2DD4BF"],
-].map(([nome, gruppo, icona, colore]) => ({ nome, gruppo, icona, colore }));
+  ["Stipendio", "Entrate", "#86EFAC"], ["Altre entrate", "Entrate", "#5EEAD4"],
+  ["Casa", "Needs", "#8B9DF9"], ["Spesa", "Needs", "#93C5FD"], ["Trasporti", "Needs", "#67E8F9"], ["Salute", "Needs", "#FCA5A5"],
+  ["Ristoranti", "Wants", "#FDBA74"], ["Svago", "Wants", "#F9A8D4"], ["Shopping", "Wants", "#C4B5FD"], ["Viaggi", "Wants", "#FDE68A"],
+  ["Investimenti", "Investimenti", "#2DD4BF"],
+].map(([nome, gruppo, colore]) => ({ nome, gruppo, colore }));
 
 export function freshData() {
   return {
@@ -48,19 +40,16 @@ export function freshData() {
     trips: [],
     wishlist: [],
     jobs: [],
-    salaryEvents: [],
     payslips: [],
     tfrEntries: [],
     assets: [],
     trades: [],
     quotes: {},
     portfolioSnapshots: [],
-    trash: [],
-    settings: { theme: "dark", onboarded: false, patrimonioToggles: { liquidi: true, investimenti: false, tfr: false } },
+    settings: { theme: "dark", patrimonioToggles: { liquidi: true, investimenti: false, tfr: false } },
     saveCount: 0,
   };
 };
-export const CEDOLINO_PREFIX = "C.A.R.O.L.:cedolino:";
 
 export const SYNC_CFG_KEY = "C.A.R.O.L.:sync";
 // ciò che si sta guardando resta sul dispositivo: non è un dato da sincronizzare

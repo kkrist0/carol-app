@@ -14,7 +14,6 @@ const LABELS = {
   trips: "Viaggio",
   wishlist: "Desiderio",
   jobs: "Contratto",
-  salaryEvents: "Evento di carriera",
   payslips: "Busta paga",
   tfrEntries: "Voce TFR",
   assets: "Strumento",
@@ -22,7 +21,6 @@ const LABELS = {
   portfolioSnapshots: "Andamento del portafoglio",
   quotes: "Quotazione",
   contacts: "Contatto",
-  trash: "Cestino",
   settings: "Impostazione",
 };
 
@@ -33,7 +31,7 @@ const CAMPI = {
   metodo: "metodo", note: "descrizione", deletedAt: "eliminato il", tripId: "viaggio", contaDal: "conta dal", compagnia: "logo",
   saldoIniziale: "saldo iniziale", iban: "IBAN", salvato: "messo da parte", target: "traguardo", riscosso: "ricevuto", movimentoId: "spesa collegata",
   contattoId: "contatto", contoRimborso: "conto del rimborso", prossimaData: "prossima scadenza", rateRimanenti: "rate rimanenti",
-  citta: "città", quantita: "quantità", ral: "RAL", remindersSent: "promemoria inviati", icona: "icona", colore: "colore",
+  citta: "città", quantita: "quantità", ral: "RAL", remindersSent: "promemoria inviati", colore: "colore",
 };
 
 /** Nomi leggibili degli id citati dai record. */

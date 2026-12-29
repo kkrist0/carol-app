@@ -11,7 +11,6 @@ export const APP_DATA_KEYS = [
   "trips",
   "wishlist",
   "jobs",
-  "salaryEvents",
   "payslips",
   "tfrEntries",
   "assets",
@@ -19,7 +18,6 @@ export const APP_DATA_KEYS = [
   "portfolioSnapshots",
   "quotes",
   "contacts",
-  "trash",
   "settings",
 ];
 
@@ -192,17 +190,9 @@ export function resolveAppStateConflicts(state, conflicts, choices) {
 }
 
 export function syncableState(data) {
-  const state = Object.fromEntries(APP_DATA_KEYS
+  return Object.fromEntries(APP_DATA_KEYS
     .filter((key) => data?.[key] !== undefined)
     .map((key) => [key, data[key]]));
-  if (state.payslips) {
-    state.payslips = state.payslips.map((payslip) => (
-      payslip.cedolino?.tipo === "drive" || payslip.cedolino?.driveFileId
-        ? { ...payslip, cedolino: null }
-        : payslip
-    ));
-  }
-  return state;
 }
 
 export function equalAppStates(left, right) {

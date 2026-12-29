@@ -27,7 +27,7 @@ test("riferimenti a titoli e contatti mancanti", () => {
 });
 
 test("la valuta nella quotazione, che il database non salva, si toglie senza toccare l'originale", () => {
-  const quote = { prezzo: 1, valuta: "EUR" };
+  const quote = { prezzo: 1, valuta: "EUR", fonte: "manuale" };
   const out = normalize(state({ assets: [{ id: "a" }], quotes: { a: quote } }));
   assert.deepEqual(out.quotes.a, { prezzo: 1 });
   assert.equal(quote.valuta, "EUR");

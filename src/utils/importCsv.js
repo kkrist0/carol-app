@@ -202,7 +202,7 @@ export function preparaImport(righe, scelte, data) {
       const key = `${r.tipo}:${norm(nomeNuovo)}`;
       if (!nuove.has(key)) {
         ordine++;
-        nuove.set(key, { id: uid(), nome: nomeNuovo, gruppo, icona: "✨", colore: PALETTE[ordine % PALETTE.length], sottocategorie: [], ordine });
+        nuove.set(key, { id: uid(), nome: nomeNuovo, gruppo, colore: PALETTE[ordine % PALETTE.length], sottocategorie: [], ordine });
       }
       const nuova = nuove.get(key);
       if (!getCategoryGroups(nuova).includes(gruppo)) nuova.gruppo += `|${gruppo}`;

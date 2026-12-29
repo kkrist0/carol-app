@@ -1,8 +1,7 @@
 import { useState, useMemo } from "react";
-import { Check, ChevronRight, Plus, Zap } from "lucide-react";
+import { ChevronRight, Plus, Zap } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip } from "recharts";
 import { eur, labelMk, mkOf, pct } from "../../utils/helpers";
-import { cedoliniStore } from "../../services/cedoliniStore";
 import { Card } from "../../components/ui/Card";
 import { BtnPrimary, BtnGhost } from "../../components/ui/Buttons";
 import { EmptyState } from "../../components/ui/Typography";
@@ -12,7 +11,6 @@ import { Segmented } from "../../components/ui/Segmented";
 import { StatGroup } from "../../components/ui/StatGroup";
 import { Meter } from "../../components/ui/Meter";
 import { AXIS, CURSOR, GRID } from "../../components/charts/chartTheme";
-import { VisoreCedolino } from "./Cedolino";
 
 const SERIE = [
   ["nettoBase", "Netto base", "var(--up)"],
@@ -28,19 +26,6 @@ export function SezioneStipendio({
   setGenOpen,
 }) {
   const [vista, setVista] = useState("mensile");
-  const [cedolinoAperto, setCedolinoAperto] = useState(null);
-
-  const apriCedolino = async (b) => {
-    const dati =
-      b.cedolino?.tipo === "file" ? await cedoliniStore.leggi(b.id) : null;
-    setCedolinoAperto({
-      valore: {
-        ...b.cedolino,
-        nome: b.cedolino?.nome || `Cedolino ${labelMk(b.mese)}`,
-      },
-      dati,
-    });
-  };
 
   const chartDataMesi = useMemo(() => {
     return st.mesiAnno.map((m) => {
@@ -58,10 +43,8 @@ export function SezioneStipendio({
       const lordoExtraTassabile =
         (b.bonus || 0) +
         (b.straordinari || 0) +
-        (b.premio || 0) +
         (b.tredicesima || 0) +
-        (b.quattordicesima || 0) +
-        (b.altre || 0);
+        (b.quattordicesima || 0);
       const rimborsi = b.rimborsi || 0;
 
       const lordoTotaleTassabile = lordoBase + lordoExtraTassabile;
@@ -102,10 +85,8 @@ export function SezioneStipendio({
       map[y].lordoExtra +=
         (b.bonus || 0) +
         (b.straordinari || 0) +
-        (b.premio || 0) +
         (b.tredicesima || 0) +
-        (b.quattordicesima || 0) +
-        (b.altre || 0);
+        (b.quattordicesima || 0);
       map[y].rimborsi += b.rimborsi || 0;
       map[y].trattenute += b.trattenute || 0;
     });
@@ -134,7 +115,7 @@ export function SezioneStipendio({
 
   // il lordo non contiene mensilità extra e premi: la composizione li tiene separati
   const somma = (k) => st.conDati.reduce((s, x) => s + (x.busta[k] || 0), 0);
-  const mensilita = somma("tredicesima") + somma("quattordicesima") + somma("altre");
+  const mensilita = somma("tredicesima") + somma("quattordicesima");
   const nettoBase = st.totLordo - st.tasseStimate;
   const composizione = [
     ["Dentro il lordo", [["Netto in busta", nettoBase, "var(--up)"], ["Tasse e contributi", st.tasseStimate, "var(--down)"]]],
@@ -209,14 +190,6 @@ export function SezioneStipendio({
         ))}
       </Card>
 
-      {cedolinoAperto && (
-        <VisoreCedolino
-          valore={cedolinoAperto.valore}
-          dati={cedolinoAperto.dati}
-          onClose={() => setCedolinoAperto(null)}
-        />
-      )}
-
       <Card className="p-4 sm:p-6">
         <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
           <h2 className="font-display text-lg text-ink">Buste paga {anno}</h2>
@@ -253,14 +226,7 @@ export function SezioneStipendio({
                       {b.lordo > 0 && <span className="whitespace-nowrap text-xs text-muted">lordo {eur(b.lordo)}</span>}
                     </p>
                     <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                      {b.cedolino ? (
-                        <button type="button" onClick={() => apriCedolino(b)} className="relative min-h-6 text-up">
-                          <Check className="mr-1 inline h-4 w-4" aria-hidden="true" />Cedolino allegato
-                        </button>
-                      ) : (
-                        <span className="text-muted">Nessun cedolino</span>
-                      )}
-                      {(b.bonus > 0 || b.premio > 0) && <span className="text-warn">bonus {eur(b.bonus + b.premio)}</span>}
+                      {b.bonus > 0 && <span className="text-warn">bonus {eur(b.bonus)}</span>}
                       {b.tredicesima > 0 && <span>13ª</span>}
                       {b.quattordicesima > 0 && <span>14ª</span>}
                       {b.straordinari > 0 && <span className="text-accent-ink">straordinari {eur(b.straordinari)}</span>}

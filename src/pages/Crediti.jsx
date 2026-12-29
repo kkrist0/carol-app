@@ -142,7 +142,6 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
               id: uid(),
               nome: "Arrotondamento Credito",
               gruppo: "Entrate",
-              icona: "↗️",
               colore: "#34D399",
               sottocategorie: [],
               ordine: Math.max(-1, ...d.categories.map((item) => item.ordine ?? -1)) + 1,
@@ -269,7 +268,6 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
             provider: result.providerUsed,
             recipient: result.recipient || person.email,
             messageId: result.messageId || null,
-            batch: true,
           });
         });
         return d;

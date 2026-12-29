@@ -3,7 +3,7 @@ import { MESI, TFR_CONTRIBUTO, TFR_DIVISORE, TFR_RIVAL_BASE } from "../config/co
 import { labelMkShort, mkOf } from "../utils/helpers.js";
 
 export const tfrMensile = (lordoAnnuo) => (lordoAnnuo / TFR_DIVISORE - lordoAnnuo * TFR_CONTRIBUTO) / 12;
-export const nettoTotale = (p) => (p.lordo || 0) + (p.bonus || 0) + (p.straordinari || 0) + (p.rimborsi || 0) + (p.premio || 0) + (p.tredicesima || 0) + (p.quattordicesima || 0) + (p.altre || 0) - (p.trattenute || 0);
+export const nettoTotale = (p) => (p.lordo || 0) + (p.bonus || 0) + (p.straordinari || 0) + (p.rimborsi || 0) + (p.tredicesima || 0) + (p.quattordicesima || 0) - (p.trattenute || 0);
 export const quotaTfrAnnua = (ral) => ral / TFR_DIVISORE - ral * TFR_CONTRIBUTO;
 
 /** Netto dell'anno contro il precedente, solo sui mesi che hanno entrambi: un anno a metà non è un calo. */
@@ -59,8 +59,8 @@ export function useCarrieraStats(data, anno) {
     const mediaLordo = conDati.length ? totLordo / conDati.length : 0;
     /* extra e prelievo fiscale stimato (lordo meno netto base) */
     const bustePeriodo = conDati.map((x) => x.busta);
-    const totBonus = bustePeriodo.reduce((s, b) => s + (b.bonus || 0) + (b.premio || 0), 0);
-    const mesiConBonus = bustePeriodo.filter((b) => (b.bonus || 0) + (b.premio || 0) > 0).length;
+    const totBonus = bustePeriodo.reduce((s, b) => s + (b.bonus || 0), 0);
+    const mesiConBonus = bustePeriodo.filter((b) => b.bonus > 0).length;
     const mediaBonus = mesiConBonus ? totBonus / mesiConBonus : 0;
     const totStraordinari = bustePeriodo.reduce((s, b) => s + (b.straordinari || 0), 0);
     const totRimborsi = bustePeriodo.reduce((s, b) => s + (b.rimborsi || 0), 0);

@@ -41,17 +41,6 @@ class SupabaseProvider extends DataProvider {
     if (!this.userId) throw new SyncError("Accedi per sincronizzare con Supabase.", { retriable: false });
     const { data, error } = await this.client.rpc('load_user_typed_state');
     if (error) throw new SyncError("Errore lettura Supabase", { hint: error.message });
-    if (data?.ok === false) {
-      const migrationError = new SyncError(
-        data.code === "MIGRATION_REVIEW_REQUIRED"
-          ? "Migrazione sospesa: alcuni riferimenti ai dati devono essere verificati."
-          : "Supabase ha rifiutato il caricamento dei dati.",
-        { retriable: false, hint: data.code || "" },
-      );
-      migrationError.code = data.code;
-      migrationError.issues = data.issues || [];
-      throw migrationError;
-    }
     if (!data?.ok) throw new SyncError("Risposta Supabase non valida.", { retriable: false });
     this.revision = Number(data.revision) || 0;
     this.lastData = data.state || null;
@@ -70,18 +59,7 @@ class SupabaseProvider extends DataProvider {
       p_expected_revision: this.revision,
     });
     if (error) throw new SyncError("Errore scrittura Supabase", { hint: error.message });
-    if (data?.ok === false) {
-      if (data.code !== "SYNC_CONFLICT") {
-        const migrationError = new SyncError(
-          data.code === "MIGRATION_REVIEW_REQUIRED"
-            ? "Migrazione sospesa: alcuni riferimenti ai dati devono essere verificati."
-            : "Supabase ha rifiutato la scrittura dei dati.",
-          { retriable: false, hint: data.code || "" },
-        );
-        migrationError.code = data.code;
-        migrationError.issues = data.issues || [];
-        throw migrationError;
-      }
+    if (data?.code === "SYNC_CONFLICT") {
       const conflict = new SyncError("I dati cloud sono cambiati su un altro dispositivo.", {
         hint: "Le modifiche locali restano salvate; scegli quale versione mantenere.",
       });

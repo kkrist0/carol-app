@@ -4,7 +4,7 @@ import { BtnDanger, BtnGhost, BtnPrimary } from "../components/ui/Buttons";
 import { Card } from "../components/ui/Card";
 import { CountEur, EmptyState } from "../components/ui/Typography";
 import { eur, uid } from "../utils/helpers";
-import { ACCOUNT_ICON_BY_TYPE, ACCOUNT_TYPES } from "../config/constants";
+import { ACCOUNT_TYPES } from "../config/constants";
 import { Input, Label, Select } from "../components/ui/Forms";
 import Modal from "../components/ui/Modal";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -97,8 +97,7 @@ export function AccountModal({ open, acc, onClose, onDelete, update, notify }) {
         const a = d.accounts.find((x) => x.id === acc.id);
         Object.assign(a, { nome: f.nome.trim(), tipo: f.tipo, colore: f.colore, saldoIniziale: Number(f.saldoIniziale) || 0, iban: f.iban.trim() });
       } else {
-        // icona non si vede più, ma il campo esiste nel database
-        d.accounts.push({ id: uid(), nome: f.nome.trim(), tipo: f.tipo, icona: ACCOUNT_ICON_BY_TYPE[f.tipo] || "💼", colore: f.colore, saldoIniziale: Number(f.saldoIniziale) || 0, iban: f.iban.trim() });
+        d.accounts.push({ id: uid(), nome: f.nome.trim(), tipo: f.tipo, colore: f.colore, saldoIniziale: Number(f.saldoIniziale) || 0, iban: f.iban.trim() });
       }
       return d;
     });

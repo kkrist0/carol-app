@@ -38,7 +38,6 @@ export function ensureTravelCategory(data) {
       id: uid(),
       nome: "Viaggi",
       gruppo: "Wants",
-      icona: "✈️",
       colore: "#FDBA74",
       sottocategorie: [],
       ordine: Math.max(-1, ...data.categories.map((item) => item.ordine ?? -1)) + 1,

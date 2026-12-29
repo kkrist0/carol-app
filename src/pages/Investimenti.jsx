@@ -95,7 +95,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
     if (!d.categories) d.categories = [];
     let cat = d.categories.find((c) => c.id === "etf" || (c.nome || "").toLowerCase() === "etf" || getCategoryGroups(c).includes("Investimenti"));
     if (!cat) {
-      cat = { id: "etf", nome: "ETF", gruppo: "Investimenti", icona: "📈", colore: "#A78BFA", sottocategorie: [], ordine: d.categories.length };
+      cat = { id: "etf", nome: "ETF", gruppo: "Investimenti", colore: "#A78BFA", sottocategorie: [], ordine: d.categories.length };
       d.categories.push(cat);
     } else if (!getCategoryGroups(cat).includes("Investimenti")) {
       cat.gruppo = [cat.gruppo, "Investimenti"].filter(Boolean).join("|");
@@ -235,7 +235,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
     for (const a of lista) {
       try {
         const q = await marketData.quote(a, { forza: true });
-        const quotazione = { prezzo: q.prezzo, varGiorno: q.variazione, fonte: q.fonte, ts: new Date().toISOString() };
+        const quotazione = { prezzo: q.prezzo, varGiorno: q.variazione, ts: new Date().toISOString() };
         update((d) => applyQuotes(d, { [a.id]: quotazione }, todayISO()));
         ok++;
       } catch (e) { 
@@ -542,7 +542,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
           onClose={() => setDettaglio(null)}
           onEdit={(a) => { setAssetModal(a); setDettaglio(null); }}
           onTrade={(assetId) => setTradeModal({ assetId })}
-          onPrezzo={(v) => setPrezzo(dettaglio, { prezzo: v, ts: new Date().toISOString(), fonte: "manuale" })}
+          onPrezzo={(v) => setPrezzo(dettaglio, { prezzo: v, ts: new Date().toISOString() })}
           onDelete={(a) => setConfirmDlg({ msg: `Eliminare "${a.nome}" e le sue ${a.ops.length} operazioni? I movimenti collegati andranno nel cestino.`, onOk: () => { update((d) => { trashLinkedTx(d, d.trades.filter((t) => t.assetId === a.id)); d.assets = d.assets.filter((x) => x.id !== a.id); d.trades = d.trades.filter((t) => t.assetId !== a.id); delete d.quotes[a.id]; return d; }); setDettaglio(null); notify("Strumento eliminato"); } })}
           onDelTrade={delTrade}
         />

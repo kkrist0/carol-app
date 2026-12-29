@@ -6,9 +6,8 @@ import { BtnPrimary, BtnGhost, BtnDanger } from "../../components/ui/Buttons";
 import { Input, Select, Label } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
 import { MESI } from "../../config/constants";
-import { CedolinoBox } from "./Cedolino";
 
-export function BustaModal({ open, busta, jobs, anno, onClose, onSave, onDelete, notify }) {
+export function BustaModal({ open, busta, jobs, anno, onClose, onSave, onDelete }) {
   const [f, setF] = useState(null);
   const [showExtra, setShowExtra] = useState(false);
 
@@ -29,16 +28,13 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, onDelete,
       mese,
       ral: b.ral ?? (job?.ral || ""),
       tfr: b.tfr ?? "",
-      cedolino: b.cedolino || null,
       lordo: b.lordo ?? "",
       netto: b.netto ?? "",
       bonus: b.bonus ?? "",
       straordinari: b.straordinari ?? "",
       rimborsi: b.rimborsi ?? "",
-      premio: b.premio ?? "",
       tredicesima: b.tredicesima ?? "",
       quattordicesima: b.quattordicesima ?? "",
-      altre: b.altre ?? "",
       trattenute: b.trattenute ?? "",
       note: b.note || "",
       auto: false,
@@ -70,10 +66,8 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, onDelete,
     num(f.bonus) +
     num(f.straordinari) +
     num(f.rimborsi) +
-    num(f.premio) +
     num(f.tredicesima) +
-    num(f.quattordicesima) +
-    num(f.altre);
+    num(f.quattordicesima);
 
   const { y, m } = parseMk(f.mese);
 
@@ -199,14 +193,6 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, onDelete,
           </div>
         </div>
 
-        <CedolinoBox
-          payslipId={f.id}
-          valore={f.cedolino}
-          bozza={f.allegato}
-          onChange={(cedolino, allegato) => setF((x) => ({ ...x, cedolino, allegato }))}
-          notify={notify}
-        />
-
         <div className="rounded-xl bg-raised border border-line p-3 flex items-center justify-between">
           <span className="text-xs text-muted">
             Totale percepito nel mese
@@ -231,18 +217,15 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, onDelete,
               note: f.note,
               ral: num(f.ral),
               tfr: num(f.tfr),
-              cedolino: f.cedolino,
               lordo: num(f.lordo),
               netto: nettoCalcolato,
               bonus: num(f.bonus),
               straordinari: num(f.straordinari),
               rimborsi: num(f.rimborsi),
-              premio: num(f.premio),
               tredicesima: num(f.tredicesima),
               quattordicesima: num(f.quattordicesima),
-              altre: num(f.altre),
               trattenute: num(f.trattenute),
-            }, f.allegato)
+            })
           }
         >
           {busta?.id ? "Salva busta" : "Aggiungi busta"}

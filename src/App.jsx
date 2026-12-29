@@ -185,7 +185,6 @@ export default function App() {
           userId,
           legacyData: null,
           error: error.message,
-          issues: error.issues || [],
         });
       });
     return () => { active = false; };
@@ -219,21 +218,6 @@ export default function App() {
     return (
       <div role="alert" className="min-h-screen bg-page p-8 text-down">
         <p>Impossibile caricare i dati dell’account: {accountState.error}</p>
-        {accountState.issues?.length > 0 && (
-          <ul className="mt-4 list-disc space-y-1 pl-5 text-sm">
-            {accountState.issues.map((issue, index) => (
-              <li key={`${issue.collection || "record"}-${issue.code || index}`}>
-                {issue.collection || "Dati"}: {issue.code || "riferimento da verificare"}
-                {Number.isFinite(Number(issue.count)) ? ` (${Number(issue.count)})` : ""}
-              </li>
-            ))}
-          </ul>
-        )}
-        {accountState.issues?.length > 0 && (
-          <p className="mt-4 text-sm text-muted">
-            I dati legacy sono stati conservati; correggi le anomalie e riprova la migrazione.
-          </p>
-        )}
         <div className="mt-4 flex gap-3">
           <BtnGhost onClick={() => window.location.reload()}>Riprova</BtnGhost>
           <BtnGhost onClick={signOut}>Esci</BtnGhost>

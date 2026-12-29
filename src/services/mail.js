@@ -41,9 +41,6 @@ export const mailService = {
   disconnectGmail() {
     return invoke("mail-settings", { action: "disconnect", provider: "gmail" });
   },
-  sendReminder(creditId, requestId) {
-    return invoke("send-debt-reminder", { creditId, requestId });
-  },
   sendReminderBatch(creditIds, requestId) {
     return invoke("send-debt-reminder", { creditIds, requestId });
   },

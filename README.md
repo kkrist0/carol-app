@@ -242,7 +242,6 @@ Sono disponibili tema scuro e chiaro e la visualizzazione in euro, dollaro, fran
 - **Connessione assente:** se cade durante l'uso, le modifiche partono al ritorno della rete. In caso di modifiche in conflitto tra due dispositivi, l'app chiede quale tenere.
 - **Portabilità:** movimenti esportabili e importabili in CSV (per esempio da un foglio Excel o Google, [abbinando categorie e conti](#importare-i-movimenti-da-un-foglio-di-calcolo)) e copia completa in JSON, reimportabile.
 - **Backup automatici** nel browser, ripristinabili dalle Impostazioni.
-- **Allegati delle buste paga:** restano solo sul dispositivo su cui sono stati caricati.
 - **Separazione degli account:** ciascuno accede solo ai propri dati. I dati **non sono però cifrati end-to-end** e chi gestisce il progetto ha accesso tecnico al database.
 - **Servizi esterni:** Yahoo Finance e CoinGecko (quotazioni), OpenStreetMap e Wikipedia (luoghi e foto), Logo.dev (loghi), un servizio di cambi valuta e, per i promemoria, il provider email dell'utente.
 

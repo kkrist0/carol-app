@@ -91,7 +91,6 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
         nuoviDati[a.id] = {
           prezzo: q.prezzo,
           varGiorno: q.variazione,
-          fonte: q.fonte,
           ts: new Date().toISOString()
         };
         ciSonoAggiornamenti = true;

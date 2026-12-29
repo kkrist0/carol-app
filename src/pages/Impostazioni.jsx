@@ -98,7 +98,7 @@ export function Impostazioni({
             />
             <DataAction
               title="Salva una copia completa"
-              description="Un file JSON con tutti i dati dell’app, da conservare o portare altrove. Gli allegati delle buste paga non sono inclusi."
+              description="Un file JSON con tutti i dati dell’app, da conservare o portare altrove."
               action="Esporta JSON"
               onClick={exportJSON}
             />

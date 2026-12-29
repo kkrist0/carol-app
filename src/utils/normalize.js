@@ -1,4 +1,4 @@
-import { ACCOUNT_ICON_BY_TYPE, CATEGORY_GROUPS } from "../config/constants.js";
+import { CATEGORY_GROUPS } from "../config/constants.js";
 import { cents } from "./finance.js";
 import { getCategoryGroups } from "./helpers.js";
 
@@ -9,15 +9,13 @@ import { getCategoryGroups } from "./helpers.js";
  * e modificarli sul posto nasconderebbe la differenza da inviare.
  */
 export function normalize(d) {
-  if (!d.trash) d.trash = [];
-  if (!d.settings) d.settings = { theme: "dark", onboarded: false };
+  if (!d.settings) d.settings = { theme: "dark" };
   delete d.groups;
+  delete d.trash;
+  delete d.salaryEvents;
   (d.categories || []).forEach((c, i) => {
     if (c.ordine == null) c.ordine = i;
     if (!c.sottocategorie) c.sottocategorie = [];
-  });
-  (d.accounts || []).forEach((a) => {
-    if (!a.icona) a.icona = ACCOUNT_ICON_BY_TYPE[a.tipo] || "💼";
   });
   if (!d.budgets) d.budgets = {};
   if (!d.goals) d.goals = [];
@@ -32,14 +30,8 @@ export function normalize(d) {
 
   if (!d.jobs) d.jobs = [];
   if (!d.payslips) d.payslips = [];
-  d.payslips.forEach((payslip) => {
-    if (payslip.cedolino?.tipo === "drive" || payslip.cedolino?.driveFileId) {
-      payslip.cedolino = null;
-    }
-  });
   if (!d.tfrEntries) d.tfrEntries = [];
   delete d.documenti;
-  if (!d.salaryEvents) d.salaryEvents = [];
   if (!d.assets) d.assets = [];
   if (!d.trades) d.trades = [];
   if (!d.quotes) d.quotes = {};
@@ -49,6 +41,7 @@ export function normalize(d) {
   d.settings = { ...d.settings };
   delete d.settings.drive;
   delete d.settings.market;
+  delete d.settings.onboarded;
   delete d.settings.lastDashboardMonth;
   delete d.settings.lastReportPeriod;
 
@@ -64,10 +57,11 @@ export function normalize(d) {
   const assets = new Set(d.assets.map((asset) => asset.id));
   const contacts = new Set(d.contacts.map((contact) => contact.id));
   d.trades = d.trades.filter((trade) => assets.has(trade.assetId));
-  // la valuta sta nello strumento: nella quotazione il database non la salva
+  // la valuta sta nello strumento e la fonte non si rilegge: il database non le salva
   d.quotes = Object.fromEntries(Object.entries(d.quotes).filter(([id]) => assets.has(id)).map(([id, quote]) => {
     const copia = { ...quote };
     delete copia.valuta;
+    delete copia.fonte;
     return [id, copia];
   }));
   d.credits = d.credits.map((credit) => (

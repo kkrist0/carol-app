@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { labelMk, mkOf, todayISO, uid } from "../utils/helpers";
 import { cents } from "../utils/finance";
-import { cedoliniStore } from "../services/cedoliniStore";
 import { contrattoInCorso, useCarrieraStats } from "../hooks/useCarriera";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card } from "../components/ui/Card";
@@ -27,18 +26,10 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
   const st = useCarrieraStats(data, anno);
   const jobAttivo = contrattoInCorso(st.jobs, todayISO()) || st.jobs[0];
 
-  const salvaBusta = async (b, allegato) => {
+  const salvaBusta = (b) => {
     const nomeMese = labelMk(b.mese).toLowerCase();
     if ((data.payslips || []).some((p) => p.mese === b.mese && p.id !== b.id)) {
       notify(`C'è già una busta di ${nomeMese}: modifica quella`, { error: true });
-      return;
-    }
-    const prima = (data.payslips || []).find((p) => p.id === b.id);
-    try {
-      if (allegato && b.cedolino?.tipo === "file") await cedoliniStore.salva(b.id, allegato);
-      else if (prima?.cedolino?.tipo === "file" && b.cedolino?.tipo !== "file") await cedoliniStore.elimina(b.id);
-    } catch {
-      notify("Allegato non salvato: spazio esaurito o archivio non disponibile", { error: true });
       return;
     }
     update((d) => {
@@ -56,9 +47,8 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
   const eliminaBusta = (b) =>
     setConfirmDlg({
       title: "Eliminare la busta paga?",
-      msg: `La busta di ${labelMk(b.mese).toLowerCase()} e il suo allegato vengono eliminati.`,
+      msg: `La busta di ${labelMk(b.mese).toLowerCase()} viene eliminata.`,
       onOk: () => {
-        cedoliniStore.elimina(b.id);
         update((d) => {
           d.payslips = d.payslips.filter((x) => x.id !== b.id);
           return d;
@@ -87,16 +77,13 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
           lordo: Math.round(lordoMese * 100) / 100,
           netto: cents(netto),
           tfr: 0,
-          cedolino: esistente?.cedolino || null,
           bonus: 0,
           straordinari: 0,
           rimborsi: 0,
-          premio: 0,
           tredicesima:
             mensilita >= 13 && m === 11 ? Math.round(netto * 100) / 100 : 0,
           quattordicesima:
             mensilita >= 14 && m === 5 ? Math.round(netto * 100) / 100 : 0,
-          altre: 0,
           trattenute: cents(cents(lordoMese) - netto),
           note: "Generata automaticamente",
         };
@@ -176,7 +163,6 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
         onClose={() => setBustaEdit(null)}
         onSave={salvaBusta}
         onDelete={eliminaBusta}
-        notify={notify}
       />
       <GeneraAnnoModal
         open={genOpen}

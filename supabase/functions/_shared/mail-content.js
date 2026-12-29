@@ -48,26 +48,6 @@ export function gmailSenderEmail(connection) {
   return email;
 }
 
-export function buildReminderContent({ person, description, remaining, iban }) {
-  const safePerson = String(person || "Ciao").trim() || "Ciao";
-  const safeDescription = String(description || "").trim();
-  const amount = new Intl.NumberFormat("it-IT", {
-    style: "currency",
-    currency: "EUR",
-  }).format(remaining);
-  const subject = `Promemoria rimborso${safeDescription ? ` · ${safeDescription}` : ""}`;
-  const text = [
-    `Ciao ${safePerson},`,
-    "",
-    `ti scrivo per ricordarti l'importo ancora da rimborsare${safeDescription ? ` per ${safeDescription}` : ""}: ${amount}.`,
-    "",
-    `Puoi effettuare il bonifico a questo IBAN: ${iban}`,
-    "",
-    "Grazie!",
-  ].join("\r\n");
-  return { subject, text };
-}
-
 export function buildReminderBatchContent({ person, credits }) {
   const safePerson = String(person || "Ciao").trim() || "Ciao";
   const formatAmount = (amount) => new Intl.NumberFormat("it-IT", {
