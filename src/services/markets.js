@@ -1,6 +1,7 @@
 import { DEFAULT_EXCHANGE_RATES } from "../config/constants";
 import { supabase, supabaseConfigured } from "./supabase";
 import { errorBody } from "./functionError";
+import { pct as percento } from "../utils/helpers";
 
 const ETF_CATALOG = [
   { t: "VWCE", isin: "IE00BK5BQT80", nome: "Vanguard FTSE All-World UCITS ETF (USD) Acc", borsa: "Borsa italiana", val: "EUR", em: "Vanguard", cat: "Azionario globale", area: "Globale", settore: "Diversificato", y: "VWCE.MI" },
@@ -23,7 +24,7 @@ const ASSET_TYPES = ["ETF", "Azione", "Obbligazione", "Fondo", "Crypto", "Altro"
 const AREE = ["Globale", "USA", "Europa", "Emergenti", "Asia", "Italia", "Altro"];
 const SETTORI = ["Diversificato", "Tecnologia", "Finanza", "Salute", "Energia", "Industriale", "Consumi", "Immobiliare", "Altro"];
 const PALETTE = ["#8B9DF9", "#5EEAD4", "#FBBF24", "#F472B6", "#A78BFA", "#38BDF8", "#86EFAC", "#FB7185", "#FDBA74", "#67E8F9"];
-const pct = (v, d = 2) => `${v >= 0 ? "+" : ""}${(v ?? 0).toFixed(d)}%`;
+const pct = (v, d = 2) => `${v >= 0 ? "+" : ""}${percento(v ?? 0, d)}`;
 
 class MarketError extends Error {
   constructor(tipo, messaggio, { suggerimento = "" } = {}) { super(messaggio); this.tipo = tipo; this.suggerimento = suggerimento; }
@@ -34,7 +35,7 @@ const sharedMarketRequest = async (body) => {
     const body = await errorBody(error);
     const messaggio = error.context?.status === 401
       ? "Sessione non valida: esci e accedi di nuovo."
-      : body?.error || "Il servizio quotazioni su Supabase non risponde.";
+      : body?.error || "Il servizio quotazioni non risponde.";
     throw new MarketError(body?.tipo || "rete", messaggio);
   }
   if (data?.error) throw new MarketError(data.tipo || "rete", data.error, { suggerimento: data.suggerimento || "" });
@@ -45,15 +46,15 @@ const fetchConTimeout = async (url, ms = 9000, opts = {}) => {
   const t = setTimeout(() => ctrl.abort(), ms);
   try {
     const r = await fetch(url, { ...opts, signal: ctrl.signal });
-    if (r.status === 429) throw new MarketError("limite", "Troppe richieste al provider.", { suggerimento: "Attendi qualche minuto prima di aggiornare di nuovo." });
+    if (r.status === 429) throw new MarketError("limite", "Troppe richieste al servizio quotazioni.", { suggerimento: "Attendi qualche minuto prima di aggiornare di nuovo." });
     if (r.status === 401 || r.status === 403) throw new MarketError("chiave", "Accesso al servizio quotazioni negato.", { suggerimento: "Riprova più tardi o contatta il supporto." });
-    if (r.status === 404) throw new MarketError("nonTrovato", "Simbolo non trovato su questo provider.");
+    if (r.status === 404) throw new MarketError("nonTrovato", "Simbolo non trovato.");
     if (!r.ok) throw new MarketError("rete", `Risposta del server: ${r.status}.`);
     return r;
   } catch (e) {
     if (e instanceof MarketError) throw e;
-    if (e.name === "AbortError") throw new MarketError("timeout", "Il provider non ha risposto in tempo.");
-    throw new MarketError("rete", "Provider non raggiungibile dal browser.", { suggerimento: "Molte API finanziarie bloccano le chiamate dirette dal browser (CORS)." });
+    if (e.name === "AbortError") throw new MarketError("timeout", "Il servizio quotazioni non ha risposto in tempo.");
+    throw new MarketError("rete", "Servizio quotazioni non raggiungibile.", { suggerimento: "Riprova più tardi o inserisci il prezzo a mano." });
   } finally { clearTimeout(t); }
 };
 /** Interfaccia comune a tutti i provider. */
@@ -138,9 +139,9 @@ class MarketDataService {
         if (e.tipo === "limite" || e.tipo === "chiave") this._sospendi(p.id, e.tipo);
       }
     }
-    const dettaglio = errori[0] || (sospesiOra ? "Tutti i provider disponibili sono momentaneamente in pausa per aver superato il limite." : supabaseConfigured ? "Riprova più tardi o inserisci il prezzo manualmente."
-      : "Le quotazioni di ETF e azioni passano da Supabase, che qui non è collegato.");
-    throw new MarketError("nessunProvider", "Nessun provider ha risposto.", { suggerimento: dettaglio });
+    const dettaglio = errori[0] || (sospesiOra ? "Troppe richieste in poco tempo: riprova tra qualche minuto." : supabaseConfigured ? "Riprova più tardi o inserisci il prezzo manualmente."
+      : "Le quotazioni di ETF e azioni sono disponibili con un account.");
+    throw new MarketError("nessunProvider", "Nessuna quotazione disponibile.", { suggerimento: dettaglio });
   }
   async history(asset, giorni = 180) {
     /* se la quotazione in cache porta già la serie, non serve un'altra richiesta */

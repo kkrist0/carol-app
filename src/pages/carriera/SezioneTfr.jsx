@@ -11,7 +11,7 @@ export function SezioneTfr({ st, anno, setTfrEdit }) {
   const serieAnno = st.tfrSerie.filter((t) => t.mk.startsWith(String(anno)));
   return (
     <div>
-      <div className="mb-5">
+      <div className="mb-4">
         <StatGroup
           items={[
             { label: "TFR accantonato", value: eur(st.tfrTotale), hint: "al netto di anticipi", tone: "text-up" },
@@ -22,9 +22,9 @@ export function SezioneTfr({ st, anno, setTfrEdit }) {
         />
       </div>
 
-      <Card className="p-4 sm:p-5 mb-4">
+      <Card className="p-4 sm:p-6 mb-4">
         <h2 className="mb-1 font-display text-lg text-ink">Crescita del TFR</h2>
-        <p className="text-xs text-muted mb-3">
+        <p className="text-xs text-muted mb-4">
           Quota annua = retribuzione ÷ 13,5, meno lo 0,5% per l'INPS, con
           rivalutazione dell'1,5%. Ogni mese resta modificabile a mano.
         </p>
@@ -52,22 +52,14 @@ export function SezioneTfr({ st, anno, setTfrEdit }) {
                 fillOpacity={0.12}
                 animationDuration={1000}
               />
-              <Bar
-                dataKey="maturato"
-                name="Maturato nel mese"
-                fill="var(--muted)"
-                maxBarSize={16}
-                radius={[4, 4, 0, 0]}
-                animationDuration={800}
-              />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="p-4 sm:p-5">
-          <h2 className="mb-3 font-display text-lg text-ink">Proiezione</h2>
+        <Card className="p-4 sm:p-6">
+          <h2 className="mb-4 font-display text-lg text-ink">Proiezione</h2>
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={st.proiezione}>
@@ -100,8 +92,8 @@ export function SezioneTfr({ st, anno, setTfrEdit }) {
           </p>
         </Card>
 
-        <Card className="p-4 sm:p-5">
-          <div className="flex items-center justify-between mb-3">
+        <Card className="p-4 sm:p-6">
+          <div className="flex items-center justify-between mb-4">
             <h2 className="font-display text-lg text-ink">Mese per mese · {anno}</h2>
             <BtnGhost
               onClick={() =>
@@ -113,9 +105,11 @@ export function SezioneTfr({ st, anno, setTfrEdit }) {
           </div>
           <div className="space-y-1 max-h-64 overflow-y-auto pr-1">
             {serieAnno.map((t) => (
-              <div
+              <button
+                type="button"
                 key={t.mk}
-                className="flex items-center gap-2 p-2 rounded-lg hover:bg-field-muted cursor-pointer transition-colors"
+                aria-label={`Correggi il TFR di ${t.mese}`}
+                className="flex min-h-11 w-full items-center gap-2 rounded-xl p-2 text-left transition-colors hover:bg-field-muted"
                 onClick={() =>
                   setTfrEdit({
                     mese: t.mk,
@@ -139,7 +133,7 @@ export function SezioneTfr({ st, anno, setTfrEdit }) {
                 <span className="text-xs text-ink tabular-nums">
                   {eur(t.totale)}
                 </span>
-              </div>
+              </button>
             ))}
             {!serieAnno.length && (
               <EmptyState text="Nessun dato per quest'anno: inserisci le buste paga o correggi un mese." />

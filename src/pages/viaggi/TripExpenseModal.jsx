@@ -37,7 +37,7 @@ function TripExpenseForm({ open, exp, trip, accounts, categories, onClose, onSav
 
   return (
     <Modal open={open} onClose={onClose} title={exp?.id ? "Modifica spesa" : "Nuova spesa di viaggio"}>
-      <div className="space-y-3">
+      <div className="space-y-4">
         
         {/* DESCRIZIONE (In cima, come nel TxModal) */}
         <div>
@@ -76,7 +76,7 @@ function TripExpenseForm({ open, exp, trip, accounts, categories, onClose, onSav
         <ContaSubito data={f.data} value={f.contaDal} onChange={(v) => set("contaDal", v)} />
 
         {/* CONTO E METODO AFFIANCATI */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <div className="min-w-0">
             <Label>Conto</Label>
             <Select required value={f.conto} onChange={(e) => set("conto", e.target.value)}>
@@ -128,7 +128,7 @@ function TripExpenseForm({ open, exp, trip, accounts, categories, onClose, onSav
         <div className="flex flex-row items-center gap-2 sm:gap-3 shrink-0">
           <BtnGhost onClick={onClose}>Annulla</BtnGhost>
           <BtnPrimary onClick={() => { const v = Number(f.importo); if (v > 0) onSave({ ...f, importo: v }); }}>
-            {exp?.id ? "Salva" : "Aggiungi"}
+            {exp?.id ? "Salva spesa" : "Aggiungi spesa"}
           </BtnPrimary>
         </div>
       </div>

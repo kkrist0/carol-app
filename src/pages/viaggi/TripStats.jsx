@@ -23,7 +23,7 @@ export function TripStats({ st, trips, expenses, categoriesById }) {
     const m = {};
     expenses.forEach((expense) => {
       const category = travelExpenseCategory(expense, categoriesById);
-      const current = m[category.nome] || { name: category.nome, value: 0, colore: category.colore, icona: category.icona };
+      const current = m[category.nome] || { name: category.nome, value: 0, colore: category.colore };
       current.value += expense.importo;
       m[category.nome] = current;
     });
@@ -50,12 +50,12 @@ export function TripStats({ st, trips, expenses, categoriesById }) {
 
   return (
     <div>
-      <div className="mb-5">
+      <div className="mb-4">
         <StatGroup items={cards} />
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <Card className="p-5">
-          <h2 className="mb-3 font-display text-lg text-ink">Viaggi e spesa per anno</h2>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card className="p-4 sm:p-6">
+          <h2 className="mb-4 font-display text-lg text-ink">Viaggi e spesa per anno</h2>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={perAnno}>
@@ -68,25 +68,25 @@ export function TripStats({ st, trips, expenses, categoriesById }) {
             </ResponsiveContainer>
           </div>
         </Card>
-        <Card className="p-5">
-          <h2 className="mb-3 font-display text-lg text-ink">Continenti esplorati</h2>
+        <Card className="p-4 sm:p-6">
+          <h2 className="mb-4 font-display text-lg text-ink">Continenti esplorati</h2>
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <div className="h-40 sm:h-56 w-full sm:w-1/2 shrink-0">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart><Pie data={perContinente} dataKey="value" innerRadius="50%" outerRadius="82%" paddingAngle={4} animationDuration={1000}>{perContinente.map((e, i) => <Cell key={i} fill={e.fill} stroke="transparent" />)}</Pie><Tooltip content={<ChartTip />} /></PieChart>
               </ResponsiveContainer>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-1.5 text-xs flex-1">
+            <div className="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-2 text-xs flex-1">
               {perContinente.map((c) => (
-                <div key={c.name} className="flex justify-between gap-2"><span className="flex items-center gap-1.5 text-ink"><span className="w-2 h-2 rounded-full" style={{ background: c.fill }} />{c.name}</span><span className="text-muted tabular-nums">{c.value}</span></div>
+                <div key={c.name} className="flex justify-between gap-2"><span className="flex items-center gap-2 text-ink"><span className="w-2 h-2 rounded-full" style={{ background: c.fill }} />{c.name}</span><span className="text-muted tabular-nums">{c.value}</span></div>
               ))}
               {!perContinente.length && <p className="text-muted">Nessun viaggio.</p>}
             </div>
           </div>
         </Card>
       </div>
-      <Card className="p-5 mt-5">
-        <h2 className="mb-3 font-display text-lg text-ink">Dove finiscono i soldi in viaggio</h2>
+      <Card className="p-4 sm:p-6 mt-4">
+        <h2 className="mb-4 font-display text-lg text-ink">Dove finiscono i soldi in viaggio</h2>
         <div className="space-y-2">
           {perCat.arr.map((c) => (
             <div key={c.name}>

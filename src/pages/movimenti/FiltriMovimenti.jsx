@@ -33,18 +33,19 @@ export function FiltriMovimenti({ q, setQ, filtri, set, azzera, data, minYear, c
   ].filter(Boolean);
 
   return (
-    <div className="mb-4">
+    /* sul telefono sta sotto il titolo alla stessa distanza (12px) dei comandi delle altre testate */
+    <div className="mb-4 max-sm:-mt-3">
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-          <Input aria-label="Cerca movimenti" placeholder="Cerca…" value={q} onChange={(e) => setQ(e.target.value)} className="!h-11 !pl-9 !pr-10" />
+          <Input aria-label="Cerca movimenti" placeholder="Cerca…" value={q} onChange={(e) => setQ(e.target.value)} className="!h-10 !pl-10 !pr-10" />
           {q && (
-            <button type="button" onClick={() => setQ("")} aria-label="Cancella la ricerca" className="absolute right-0 top-0 grid h-11 w-10 place-items-center rounded-full text-muted hover:text-ink">
+            <button type="button" onClick={() => setQ("")} aria-label="Cancella la ricerca" className="absolute right-0 top-0 grid h-10 w-10 place-items-center rounded-full text-muted hover:text-ink">
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
-        <BtnGhost onClick={() => setOpen(true)} aria-haspopup="dialog" className={`min-h-11 shrink-0 ${attivi.length ? "!border-accent !text-accent-ink" : ""}`}>
+        <BtnGhost onClick={() => setOpen(true)} aria-haspopup="dialog" className={`shrink-0 ${attivi.length ? "!border-accent !text-accent-ink" : ""}`}>
           <ListFilter className="h-4 w-4" aria-hidden="true" />Filtri
           {attivi.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-semibold text-on-accent">{attivi.length}</span>}
         </BtnGhost>
@@ -53,9 +54,9 @@ export function FiltriMovimenti({ q, setQ, filtri, set, azzera, data, minYear, c
       {attivi.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {attivi.map((f) => (
-            <button key={f.key} type="button" onClick={() => set(f.reset)} aria-label={`Togli il filtro ${f.label}`} className="flex min-h-9 max-w-full items-center gap-1.5 rounded-full bg-accent-soft pl-3 pr-2.5 text-sm font-semibold text-accent-ink">
+            <button key={f.key} type="button" onClick={() => set(f.reset)} aria-label={`Togli il filtro ${f.label}`} className="flex min-h-9 max-w-full items-center gap-2 rounded-full bg-accent-soft pl-3 pr-3 text-sm font-semibold text-accent-ink">
               <span className="truncate">{f.label}</span>
-              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <X className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
           ))}
           {attivi.length > 1 && <button type="button" onClick={azzera} className="min-h-9 rounded-full px-2 text-sm text-muted hover:text-ink">Azzera</button>}
@@ -95,7 +96,7 @@ export function FiltriMovimenti({ q, setQ, filtri, set, azzera, data, minYear, c
             <Label>Categoria</Label>
             <Select aria-label="Categoria" value={fCat} onChange={(e) => set({ fCat: e.target.value })}>
               <option value="">Tutte le categorie</option>
-              {[...data.categories].sort((x, y) => x.ordine - y.ordine).map((c) => <option key={c.id} value={c.id}>{c.icona} {c.nome}</option>)}
+              {[...data.categories].sort((x, y) => x.ordine - y.ordine).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </Select>
           </div>
           <div>
@@ -106,7 +107,7 @@ export function FiltriMovimenti({ q, setQ, filtri, set, azzera, data, minYear, c
             </Select>
           </div>
         </div>
-        <div className="modal-actions mt-5 flex justify-end gap-2">
+        <div className="modal-actions mt-6 flex justify-end gap-2">
           <BtnGhost onClick={azzera} disabled={!attivi.length}>Azzera</BtnGhost>
           <BtnPrimary onClick={() => setOpen(false)}>Mostra {count} {count === 1 ? "movimento" : "movimenti"}</BtnPrimary>
         </div>

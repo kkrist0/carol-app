@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef } from "react";
 
+/**
+ * Trascinare in basso la testata di un foglio per chiuderlo. Le proprietà vanno sulla testata intera
+ * (con la classe `sheet-drag-zone`), che contiene la lineetta `modal-drag-handle`. Un tocco senza
+ * trascinare non fa nulla: per chiudere ci sono la X e lo sfondo.
+ */
 export function useBottomSheetDrag(sheetRef, onDismiss) {
   const onDismissRef = useRef(onDismiss);
   const dragRef = useRef(null);
-  const suppressClickRef = useRef(false);
   const timerRef = useRef(null);
 
   useEffect(() => {
@@ -14,6 +18,9 @@ export function useBottomSheetDrag(sheetRef, onDismiss) {
 
   const handlePointerDown = useCallback((event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
+    // i pulsanti della testata restano pulsanti; senza lineetta a vista non è un foglio dal basso
+    if (event.target.closest("button, a, input, select, textarea")) return;
+    if (!event.currentTarget.querySelector(".modal-drag-handle")?.getClientRects().length) return;
     window.clearTimeout(timerRef.current);
     dragRef.current = {
       pointerId: event.pointerId,
@@ -22,7 +29,6 @@ export function useBottomSheetDrag(sheetRef, onDismiss) {
       lastTime: performance.now(),
       offset: 0,
       velocity: 0,
-      moved: false,
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
     if (sheetRef.current) {
@@ -42,7 +48,6 @@ export function useBottomSheetDrag(sheetRef, onDismiss) {
     drag.lastY = event.clientY;
     drag.lastTime = now;
     drag.offset = offset;
-    drag.moved ||= offset > 6;
     if (offset > 0) event.preventDefault();
     if (sheetRef.current) sheetRef.current.style.transform = `translateY(${offset}px)`;
   }, [sheetRef]);
@@ -51,11 +56,6 @@ export function useBottomSheetDrag(sheetRef, onDismiss) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
-
-    if (drag.moved) {
-      suppressClickRef.current = true;
-      window.requestAnimationFrame(() => { suppressClickRef.current = false; });
-    }
 
     const shouldClose = !cancelled && (drag.offset >= 120 || (drag.offset >= 32 && drag.velocity > 0.55));
     if (sheetRef.current) {
@@ -72,20 +72,10 @@ export function useBottomSheetDrag(sheetRef, onDismiss) {
     }
   }, [sheetRef]);
 
-  const handleClick = useCallback((event) => {
-    if (suppressClickRef.current) {
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    onDismissRef.current?.();
-  }, []);
-
   return {
     onPointerDown: handlePointerDown,
     onPointerMove: handlePointerMove,
     onPointerUp: finishPointerGesture,
     onPointerCancel: (event) => finishPointerGesture(event, true),
-    onClick: handleClick,
   };
 }

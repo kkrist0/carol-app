@@ -23,7 +23,7 @@ export function CollectionModal({ credit, accounts, onClose, onSave }) {
   return (
     <Modal open onClose={onClose} title={`Rimborso da ${credit.persona}`}>
       {credit.movimentoId || accounts.length ? (
-        <form onSubmit={save} className="space-y-3">
+        <form onSubmit={save} className="space-y-4">
           <p className="text-xs text-muted">Residuo da ricevere: <span className="text-ink">{eur(remaining)}</span></p>
           <div><Label>Importo ricevuto €</Label><Input required type="number" min="0.01" step="0.01" value={form.importo} onChange={(event) => set("importo", event.target.value)} /></div>
           <div><Label>Data</Label><Input required type="date" value={form.data} onChange={(event) => set("data", event.target.value)} /></div>
@@ -32,7 +32,7 @@ export function CollectionModal({ credit, accounts, onClose, onSave }) {
             : <div><Label>Accredita su</Label><Select required value={form.conto} onChange={(event) => set("conto", event.target.value)}>{accounts.map((account) => <option key={account.id} value={account.id}>{account.nome}</option>)}</Select></div>}
           <div className="modal-actions flex justify-end gap-2 pt-2">
             <BtnGhost type="button" onClick={onClose}>Annulla</BtnGhost>
-            <BtnPrimary type="submit">Registra</BtnPrimary>
+            <BtnPrimary type="submit">Registra rimborso</BtnPrimary>
           </div>
         </form>
       ) : (
@@ -74,7 +74,7 @@ export function BulkCollectionModal({ person, accounts, onClose, onSave }) {
             Totale da registrare: <span className="font-semibold text-ink">{eur(total)}</span>. Non verranno create eccedenze.
           </p>
         </div>
-        <div className="space-y-2 rounded-[10px] border border-line bg-raised p-3">
+        <div className="space-y-2 rounded-xl border border-line bg-raised p-3">
           {person.credits.map((credit) => (
             <div key={credit.id} className="flex items-start justify-between gap-3 text-xs">
               <div className="min-w-0">

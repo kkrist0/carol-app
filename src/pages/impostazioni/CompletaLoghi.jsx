@@ -32,20 +32,20 @@ export function CompletaLoghi({ proposte, onClose, update, manualBackup, notify 
 
   return (
     <Modal open onClose={onClose} title="Completa i loghi">
-      <p className="mb-3 text-sm text-muted">
+      <p className="mb-4 text-sm text-muted">
         Questi movimenti hanno nella descrizione il nome di un’azienda. Togli la spunta a quelle sbagliate: cambia solo il logo.
       </p>
       <ul className="space-y-2">
         {proposte.map((p) => (
           <li key={p.compagnia}>
-            <label className="flex cursor-pointer items-center gap-3 rounded-[10px] border border-line bg-raised p-3">
+            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-raised p-3">
               <input type="checkbox" className="h-4 w-4 shrink-0 accent-(--accent)" checked={!esclusi.has(p.compagnia)} onChange={() => toggle(p.compagnia)} />
               <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-field-muted">
                 <CompanyLogo name={p.compagnia} alt="" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-3">
-                  <span className="truncate text-[15px] text-ink">{p.compagnia}</span>
+                  <span className="truncate text-body text-ink">{p.compagnia}</span>
                   <span className="shrink-0 text-xs text-muted">{p.ids.length} {p.ids.length === 1 ? "movimento" : "movimenti"}</span>
                 </span>
                 <span className="block truncate text-xs text-muted">{p.descrizioni.slice(0, 4).join(", ")}</span>

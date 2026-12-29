@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeftRight, Plus } from "lucide-react";
-import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
+import { ArrowLeftRight, Plus, Trash2 } from "lucide-react";
+import { BtnDanger, BtnGhost, BtnPrimary } from "../components/ui/Buttons";
 import { Card } from "../components/ui/Card";
 import { CountEur, EmptyState } from "../components/ui/Typography";
 import { eur, uid } from "../utils/helpers";
@@ -8,6 +8,7 @@ import { ACCOUNT_ICON_BY_TYPE, ACCOUNT_TYPES } from "../config/constants";
 import { Input, Label, Select } from "../components/ui/Forms";
 import Modal from "../components/ui/Modal";
 import { PageHeader } from "../components/ui/PageHeader";
+import { StatGroup } from "../components/ui/StatGroup";
 import { ColorPicker } from "../components/ui/SwatchPicker";
 import { AccountIcon } from "../components/shared/AccountIcon";
 
@@ -20,48 +21,52 @@ export function Conti({ data, balances, update, onTransfer, notify, setConfirmDl
   }, [txsAll]);
 
   const deleteAcc = (a) => setConfirmDlg({
+    title: "Eliminare il conto?",
+    ok: "Elimina conto",
     msg: usage[a.id]
       ? `"${a.nome}" è collegato a ${usage[a.id]} movimenti: resteranno nello storico ma non conteranno più nel patrimonio. Eliminare il conto?`
       : `Eliminare il conto "${a.nome}"?`,
-    onOk: () => { update((d) => { d.accounts = d.accounts.filter((x) => x.id !== a.id); return d; }); notify("Conto eliminato"); },
+    onOk: () => { update((d) => { d.accounts = d.accounts.filter((x) => x.id !== a.id); return d; }); setAccModal(null); notify("Conto eliminato"); },
   });
+  const totale = data.accounts.reduce((s, a) => s + (balances[a.id] || 0), 0);
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
       <PageHeader
         title="Conti"
         secondary={<BtnGhost onClick={onTransfer}><ArrowLeftRight className="h-4 w-4" aria-hidden="true" />Trasferisci</BtnGhost>}
-        primary={<BtnPrimary onClick={() => setAccModal({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo</BtnPrimary>}
+        primary={<BtnPrimary onClick={() => setAccModal({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo conto</BtnPrimary>}
       />
+      {data.accounts.length > 0 && (
+        <div className="mb-4">
+          <StatGroup className="grid-cols-1" items={[{ label: "Totale sui conti", value: eur(totale), tone: totale < 0 ? "text-down" : undefined }]} />
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {data.accounts.map((a) => (
-          <Card key={a.id} className="cursor-pointer p-4" hover>
-            <div onClick={() => setAccModal(a)}>
-              <div className="flex items-center gap-2.5">
+          <Card key={a.id} hover>
+            <button type="button" onClick={() => setAccModal(a)} className="block h-full w-full rounded-2xl p-4 text-left">
+              <span className="flex items-center gap-2">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ background: a.colore + "26" }}><AccountIcon type={a.tipo} color={a.colore} className="h-5 w-5" /></span>
-                <div className="min-w-0">
-                  <h2 className="truncate text-[15px] font-semibold leading-tight text-ink">{a.nome}</h2>
-                  <p className="text-xs text-muted">{a.tipo}{usage[a.id] ? `, ${usage[a.id]} movimenti` : ""}</p>
-                </div>
-              </div>
-              <CountEur value={balances[a.id] || 0} cls="mt-3 block font-display text-[1.75rem] tabular-nums text-ink" />
-              <p className="text-xs text-muted">Saldo iniziale {eur(a.saldoIniziale)}</p>
-              {a.iban && <p className="mt-1 truncate text-xs text-muted">IBAN {a.iban}</p>}
-            </div>
-            <div className="-mb-2 -mr-2 flex justify-end">
-              <button onClick={(e) => { e.stopPropagation(); setAccModal(a); }} className="min-h-11 min-w-11 px-3 text-sm text-muted hover:text-ink">Modifica</button>
-              <button onClick={(e) => { e.stopPropagation(); deleteAcc(a); }} className="min-h-11 min-w-11 px-3 text-sm text-muted hover:text-down">Elimina</button>
-            </div>
+                <span className="min-w-0">
+                  <span className="block truncate text-body font-semibold leading-tight text-ink">{a.nome}</span>
+                  <span className="block text-xs text-muted">{a.tipo}{usage[a.id] ? `, ${usage[a.id]} movimenti` : ""}</span>
+                </span>
+              </span>
+              <CountEur value={balances[a.id] || 0} cls={`mt-4 block font-display text-[1.75rem] tabular-nums ${balances[a.id] < 0 ? "text-down" : "text-ink"}`} />
+              <span className="block text-xs text-muted">Saldo iniziale {eur(a.saldoIniziale)}</span>
+              {a.iban && <span className="mt-1 block truncate text-xs text-muted">IBAN {a.iban}</span>}
+            </button>
           </Card>
         ))}
-        {data.accounts.length === 0 && <EmptyState text='Nessun conto: creane uno con "Nuovo".' />}
+        {data.accounts.length === 0 && <EmptyState text='Nessun conto: creane uno con "Nuovo conto".' />}
       </div>
-      <AccountModal open={!!accModal} acc={accModal} onClose={() => setAccModal(null)} update={update} notify={notify} />
+      <AccountModal open={!!accModal} acc={accModal} onClose={() => setAccModal(null)} onDelete={() => deleteAcc(accModal)} update={update} notify={notify} />
     </div>
   );
 };
 
-export function AccountModal({ open, acc, onClose, update, notify }) {
+export function AccountModal({ open, acc, onClose, onDelete, update, notify }) {
   const isEdit = !!acc?.id;
   const [f, setF] = useState(null);
 
@@ -103,19 +108,19 @@ export function AccountModal({ open, acc, onClose, update, notify }) {
 
   return (
     <Modal open={open} onClose={onClose} title={isEdit ? "Modifica conto" : "Nuovo conto"}>
-      <div className="space-y-3">
+      <div className="space-y-4">
         <div><Label>Nome</Label><Input required data-modal-invalid={String(!f.nome.trim())} value={f.nome} onChange={(e) => set("nome", e.target.value)} placeholder="es. Conto Intesa" /></div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <div><Label>Tipo</Label><Select value={f.tipo} onChange={(e) => set("tipo", e.target.value)}>{ACCOUNT_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}</Select></div>
           <div><Label>Saldo iniziale €</Label><Input type="number" inputMode="decimal" step="0.01" value={f.saldoIniziale} onChange={(e) => set("saldoIniziale", e.target.value)} placeholder="0,00" /></div>
         </div>
         <div><Label>IBAN (facoltativo)</Label><Input value={f.iban} onChange={(e) => set("iban", e.target.value.toUpperCase())} placeholder="IT00 0000 0000 0000 0000 0000 000" autoComplete="off" /></div>
         <div>
           <Label>Colore</Label>
-          <div className="mb-3 flex items-center gap-3 rounded-[10px] border border-line bg-raised p-3">
+          <div className="mb-4 flex items-center gap-3 rounded-xl border border-line bg-raised p-3">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full" style={{ background: f.colore + "26" }}><AccountIcon type={f.tipo} color={f.colore} className="h-5 w-5" /></span>
             <span className="min-w-0">
-              <span className="block truncate text-[15px] font-semibold text-ink">{f.nome.trim() || "Nome del conto"}</span>
+              <span className="block truncate text-body font-semibold text-ink">{f.nome.trim() || "Nome del conto"}</span>
               <span className="block text-xs text-muted">{f.tipo}</span>
             </span>
           </div>
@@ -123,9 +128,10 @@ export function AccountModal({ open, acc, onClose, update, notify }) {
         </div>
         {isEdit && <p className="text-xs text-muted leading-snug">Cambiando il saldo iniziale, saldo attuale e patrimonio si ricalcolano su tutto lo storico.</p>}
       </div>
-      <div className="modal-actions flex justify-end gap-3 mt-5">
+      <div className="modal-actions flex justify-end gap-3 mt-6">
+        {isEdit && onDelete && <BtnDanger onClick={onDelete} className="mr-auto"><Trash2 className="h-4 w-4" aria-hidden="true" />Elimina</BtnDanger>}
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
-        <BtnPrimary onClick={save}>{isEdit ? "Salva modifiche" : "Crea conto"}</BtnPrimary>
+        <BtnPrimary onClick={save}>{isEdit ? "Salva conto" : "Crea conto"}</BtnPrimary>
       </div>
     </Modal>
   );

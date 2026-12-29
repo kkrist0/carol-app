@@ -1,23 +1,11 @@
 import { Check } from "lucide-react";
 import { COLOR_SET } from "../../config/constants";
 
-/** Griglia di emoji. children: eventuale campo per un'emoji scritta a mano. */
-export const EmojiPicker = ({ icons, value, onChange, className = "grid-cols-7 sm:grid-cols-9", children }) => (
-  <div className={`grid gap-1.5 ${className}`}>
-    {icons.map((icon) => (
-      <button key={icon} type="button" aria-pressed={value === icon} onClick={() => onChange(icon)} className={`grid aspect-square place-items-center rounded-[10px] border text-base ${value === icon ? "border-accent bg-accent-soft" : "border-line bg-raised hover:bg-field-muted"}`}>
-        {icon}
-      </button>
-    ))}
-    {children}
-  </div>
-);
-
 export const ColorPicker = ({ value, onChange }) => {
   const custom = !COLOR_SET.includes(value);
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-8 gap-2.5">
+    <div className="space-y-4">
+      <div className="grid grid-cols-8 gap-2">
         {COLOR_SET.map((color) => (
           <button key={color} type="button" aria-label={`Colore ${color}`} aria-pressed={value === color} onClick={() => onChange(color)} className={`grid aspect-square w-full max-w-10 place-items-center justify-self-center rounded-full border border-line ${value === color ? "ring-2 ring-ink ring-offset-2 ring-offset-card" : ""}`} style={{ background: color }}>
             {value === color && <Check className="h-4 w-4 text-on-accent" strokeWidth={3} aria-hidden="true" />}

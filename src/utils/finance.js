@@ -1,19 +1,43 @@
-import { todayISO } from "./helpers.js";
+import { metodiEntrata, metodiSpesa } from "../config/constants.js";
+import { getCategoryGroups, getTxGroup, todayISO, wordStartRegex } from "./helpers.js";
 /** Arrotonda al centesimo: 0,8 - (0,7 + 0,1) non deve lasciare un residuo. */
 export const cents = (value) => Math.round(value * 100) / 100;
 
-/** Totali di un gruppo di movimenti: i trasferimenti non sono né spese né entrate. */
-export function totals(list) {
-  let spese = 0, entrate = 0;
+/** Un investimento esce dal conto ma non è una spesa: ha la sua voce ovunque. */
+export const isInvestment = (t, catById) => t.tipo === "spesa" && getTxGroup(t, catById) === "Investimenti";
+export const isExpense = (t, catById) => t.tipo === "spesa" && getTxGroup(t, catById) !== "Investimenti";
+
+/**
+ * Nuova categoria per più movimenti insieme: solo quelli del suo stesso verso, i trasferimenti mai.
+ * Cambia `list` sul posto e restituisce com'erano quelli toccati, per annullare.
+ */
+export function recategorize(list, ids, category) {
+  const groups = getCategoryGroups(category);
+  const tipo = groups.includes("Entrate") ? "entrata" : "spesa";
+  const prima = [];
   for (const t of list) {
-    if (t.tipo === "spesa") spese += t.importo;
+    if (!ids.has(t.id) || t.tipo !== tipo) continue;
+    prima.push({ ...t });
+    t.categoria = category.id;
+    t.sottocategoria = "";
+    if (!groups.includes(t.gruppo)) t.gruppo = groups[0] || "";
+  }
+  return prima;
+}
+
+/** Totali di un gruppo di movimenti: i trasferimenti non sono né spese né entrate. */
+export function totals(list, catById) {
+  let spese = 0, investito = 0, entrate = 0;
+  for (const t of list) {
+    if (isInvestment(t, catById)) investito += t.importo;
+    else if (t.tipo === "spesa") spese += t.importo;
     else if (t.tipo === "entrata") entrate += t.importo;
   }
-  return { spese: cents(spese), entrate: cents(entrate), saldo: cents(entrate - spese) };
+  return { spese: cents(spese), investito: cents(investito), entrate: cents(entrate), saldo: cents(entrate - spese - investito) };
 }
 
 /** Movimenti per anno e mese, dal più recente; dentro il mese restano nell'ordine ricevuto. */
-export function groupByYear(txs) {
+export function groupByYear(txs, catById) {
   const months = new Map();
   for (const t of txs) {
     const mk = t.data.slice(0, 7);
@@ -24,11 +48,11 @@ export function groupByYear(txs) {
   for (const mk of [...months.keys()].sort().reverse()) {
     const year = Number(mk.slice(0, 4));
     if (!years.has(year)) years.set(year, []);
-    years.get(year).push({ mk, list: months.get(mk), ...totals(months.get(mk)) });
+    years.get(year).push({ mk, list: months.get(mk), ...totals(months.get(mk), catById) });
   }
   return [...years].map(([year, list]) => {
     const all = list.flatMap((m) => m.list);
-    return { year, months: list, count: all.length, ...totals(all) };
+    return { year, months: list, count: all.length, ...totals(all, catById) };
   });
 }
 
@@ -67,6 +91,37 @@ export function nextOccurrence(date, frequency, day) {
     next.setDate(Math.min(wanted, lastDay));
   }
   return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}`;
+}
+
+/** La ricerca dei movimenti: parole all'inizio, oppure importo ("1540,5") o data ("04/12/2026"). */
+export function matchesQuery(t, testo, query) {
+  if (wordStartRegex(query).test(testo)) return true;
+  const q = query.trim().replace(/\s*€$/, "");
+  if (/^\d{1,2}\/\d{1,2}/.test(q)) {
+    const [anno, mese, giorno] = t.data.split("-");
+    return `${giorno}/${mese}/${anno}`.startsWith(q.split("/").map((p, i) => (i < 2 ? p.padStart(2, "0") : p)).join("/"));
+  }
+  if (!/^\d[\d.]*(,\d*)?$/.test(q)) return false;
+  return t.importo.toFixed(2).replace(".", ",").startsWith(q.replace(/\./g, ""));
+}
+
+/** Pagamenti attivi scaduti o in arrivo entro `giorni`, dal più vecchio. */
+export function upcomingPayments(payments, today, giorni = 30) {
+  const [year, month, day] = today.split("-").map(Number);
+  const limite = todayISO(new Date(year, month - 1, day + giorni));
+  return payments
+    .filter((p) => p.attivo && p.prossimaData && p.prossimaData <= limite)
+    .sort((a, b) => a.prossimaData.localeCompare(b.prossimaData));
+}
+
+/** "domani", "tra 4 giorni", "scaduto da 2 giorni"; vuoto se manca più di un mese. */
+export function dueLabel(date, today) {
+  const giorni = Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
+  if (giorni < -1) return `scaduto da ${-giorni} giorni`;
+  if (giorni === -1) return "scaduto ieri";
+  if (giorni === 0) return "oggi";
+  if (giorni === 1) return "domani";
+  return giorni <= 30 ? `tra ${giorni} giorni` : "";
 }
 
 /** Movimenti del cestino che si possono eliminare: senza quello collegato un credito aperto non si rimborsa più. */
@@ -143,3 +198,33 @@ export const mtdWindow = (todayIso) => {
   const [year, month, day] = todayIso.split("-").map(Number);
   return { days: Math.max(day, 6), chiusura: todayISO(new Date(year, month - 1, 0)) };
 };
+
+/** Posizioni con la quotazione assente o più vecchia di 15 minuti: ogni richiesta finisce anche sul cloud. */
+export const staleQuotes = (posizioni, now = Date.now()) => posizioni.filter((p) => !(now - Date.parse(p.aggiornato) < 15 * 60000));
+
+/** Giorno della quotazione più vecchia, se non è di oggi: da mostrare accanto ai valori. */
+export function oldPricesDate(posizioni, today) {
+  const [primo] = posizioni.filter((p) => p.aggiornato).map((p) => todayISO(new Date(p.aggiornato))).sort();
+  return primo && primo < today ? primo : "";
+}
+
+/**
+ * Proposte per un movimento nuovo: dall'ultimo con la stessa descrizione, altrimenti dalle abitudini.
+ * `conto` è quello scelto a mano, se c'è. `history` va dal più recente.
+ */
+export function suggestTx(history, accounts, { tipo, note = "", conto }) {
+  const usabili = history.filter((t) => !t.deletedAt && t.tipo === tipo && t.metodo !== "Investimento" && accounts.some((a) => a.id === t.conto));
+  const testo = note.trim().toLowerCase();
+  const simile = testo.length < 3 ? null
+    : usabili.find((t) => t.note?.toLowerCase() === testo) || usabili.find((t) => t.note?.toLowerCase().startsWith(testo));
+  const sulConto = conto || simile?.conto || usabili[0]?.conto || accounts[0]?.id || "";
+  const ultimo = simile?.conto === sulConto ? simile : usabili.find((t) => t.conto === sulConto);
+  const contanti = accounts.find((a) => a.id === sulConto)?.tipo === "Contanti";
+  return {
+    conto: sulConto,
+    metodo: ultimo?.metodo || (contanti ? "Contanti" : (tipo === "entrata" ? metodiEntrata : metodiSpesa)[0]),
+    categoria: simile?.categoria || "",
+    sottocategoria: simile?.sottocategoria || "",
+    gruppo: simile?.gruppo || "",
+  };
+}

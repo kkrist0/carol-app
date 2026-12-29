@@ -39,8 +39,8 @@ export function JobModal({ open, job, onClose, onSave }) {
       title={f.id ? "Modifica contratto" : "Nuovo contratto"}
       wide
     >
-      <div className="space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <Label>Azienda</Label>
             <Input
@@ -62,7 +62,7 @@ export function JobModal({ open, job, onClose, onSave }) {
             />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <div>
             <Label>CCNL</Label>
             <Input
@@ -80,7 +80,7 @@ export function JobModal({ open, job, onClose, onSave }) {
             />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <div>
             <Label>Assunzione</Label>
             <Input
@@ -98,7 +98,7 @@ export function JobModal({ open, job, onClose, onSave }) {
             />
           </div>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div>
             <Label>RAL</Label>
             <Input
@@ -149,7 +149,7 @@ export function JobModal({ open, job, onClose, onSave }) {
         )}
         <button
           onClick={() => set("tfrInAzienda", !f.tfrInAzienda)}
-          className={`w-full flex items-center gap-3 p-3 rounded-[10px] border transition-all ${
+          className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all ${
             f.tfrInAzienda
               ? "bg-accent-soft border-accent"
               : "bg-raised border-line"
@@ -164,8 +164,8 @@ export function JobModal({ open, job, onClose, onSave }) {
             style={{ height: 22 }}
           >
             <span
-              className={`absolute top-0.5 w-4.5 h-4.5 rounded-full bg-white transition-all ${
-                f.tfrInAzienda ? "left-5.5" : "left-0.5"
+              className={`absolute top-1 w-4.5 h-4.5 rounded-full bg-white transition-all ${
+                f.tfrInAzienda ? "left-5.5" : "left-1"
               }`}
             />
           </span>
@@ -183,7 +183,7 @@ export function JobModal({ open, job, onClose, onSave }) {
           />
         </div>
       </div>
-      <div className="modal-actions flex justify-end gap-3 mt-5">
+      <div className="modal-actions flex justify-end gap-3 mt-6">
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
         <BtnPrimary
           onClick={() => {
@@ -199,7 +199,7 @@ export function JobModal({ open, job, onClose, onSave }) {
             });
           }}
         >
-          {f.id ? "Salva" : "Aggiungi"}
+          {f.id ? "Salva contratto" : "Aggiungi contratto"}
         </BtnPrimary>
       </div>
     </Modal>

@@ -26,6 +26,13 @@ test("riferimenti a titoli e contatti mancanti", () => {
   assert.equal(credits[0].contattoId, "via");
 });
 
+test("la valuta nella quotazione, che il database non salva, si toglie senza toccare l'originale", () => {
+  const quote = { prezzo: 1, valuta: "EUR" };
+  const out = normalize(state({ assets: [{ id: "a" }], quotes: { a: quote } }));
+  assert.deepEqual(out.quotes.a, { prezzo: 1 });
+  assert.equal(quote.valuta, "EUR");
+});
+
 test("i movimenti tornano in ordine di data, dal più recente", () => {
   const out = normalize(state({ transactions: [{ id: "a", data: "2026-01-01" }, { id: "b", data: "2026-12-27" }] }));
   assert.deepEqual(out.transactions.map((t) => t.id), ["b", "a"]);

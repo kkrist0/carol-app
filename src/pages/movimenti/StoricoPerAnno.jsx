@@ -8,7 +8,7 @@ import { groupByYear } from "../../utils/finance";
 
 const nomeMese = (mk) => labelMk(mk).split(" ")[0];
 // il margine sopra la pagina va tolto, altrimenti il titolo si ferma più in basso del bordo
-const FISSO = "sticky top-[-1.5rem] z-10 bg-page md:top-[-2rem]";
+const FISSO = "sticky top-[-1.5rem] z-10 bg-card md:top-[-2rem]";
 
 const Saldo = ({ value, className = "" }) => (
   <span className={`shrink-0 font-semibold tabular-nums ${value > 0 ? "text-up" : value < 0 ? "text-down" : "text-muted"} ${className}`}>
@@ -17,6 +17,13 @@ const Saldo = ({ value, className = "" }) => (
 );
 
 const Freccia = ({ open }) => <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden="true" />;
+
+/** Un anno in un riquadro suo. `clip` e non `hidden`: il titolo deve restare agganciato in alto. */
+const Riquadro = ({ children }) => (
+  <section>
+    <Card className="overflow-clip">{children}</Card>
+  </section>
+);
 
 /** Titolo dell'anno con i suoi totali. Senza `onToggle` non si richiude. */
 function TitoloAnno({ anno, open, onToggle, disabled }) {
@@ -29,14 +36,15 @@ function TitoloAnno({ anno, open, onToggle, disabled }) {
         </span>
         <Saldo value={anno.saldo} className="text-[17px]" />
       </span>
-      <span className="mt-0.5 flex flex-wrap gap-x-4 text-[13px] text-muted">
+      <span className="mt-1 flex flex-wrap gap-x-4 text-[13px] text-muted">
         <span>Spese {eur(anno.spese)}</span>
+        {anno.investito > 0 && <span>Investito {eur(anno.investito)}</span>}
         <span>Entrate {eur(anno.entrate)}</span>
       </span>
     </>
   );
   return (
-    <h2 className={`${FISSO} px-4 py-2`}>
+    <h2 className={`${FISSO} px-4 py-3 ${open === false ? "" : "border-b border-line"}`}>
       {onToggle ? (
         <button type="button" aria-expanded={open} disabled={disabled} onClick={onToggle} className="block w-full text-left">{contenuto}</button>
       ) : contenuto}
@@ -45,7 +53,7 @@ function TitoloAnno({ anno, open, onToggle, disabled }) {
 }
 
 /** I movimenti divisi per anno: a mesi richiudibili, oppure in un elenco continuo. */
-export function StoricoPerAnno({ view, filtered, searching, nowMk, limit, onMore, catById, accById, onEdit }) {
+export function StoricoPerAnno({ view, filtered, searching, nowMk, limit, onMore, catById, accById, onEdit, selected }) {
   const [toggled, setToggled] = useState({});
   const [wasSearching, setWasSearching] = useState(searching);
   // svuotata la ricerca si torna all'apertura di partenza
@@ -54,21 +62,21 @@ export function StoricoPerAnno({ view, filtered, searching, nowMk, limit, onMore
     if (!searching) setToggled({});
   }
 
-  const years = groupByYear(filtered);
-  const lists = { catById, accById, onEdit };
+  const years = groupByYear(filtered, catById);
+  const lists = { catById, accById, onEdit, selected };
 
   if (view === "lista") {
     const totals = new Map(years.map((y) => [y.year, y]));
     const visible = filtered.slice(0, limit);
     return (
-      <div className="space-y-5">
-        {groupByYear(visible).map((y) => (
-          <section key={y.year}>
+      <div className="space-y-4">
+        {groupByYear(visible, catById).map((y) => (
+          <Riquadro key={y.year}>
             <TitoloAnno anno={totals.get(y.year)} />
-            <Card className="p-4">
+            <div className="p-4">
               <TxList txs={y.months.flatMap((m) => m.list)} {...lists} />
-            </Card>
-          </section>
+            </div>
+          </Riquadro>
         ))}
         {filtered.length > visible.length && <BtnGhost onClick={onMore} className="w-full">Mostra altri {Math.min(100, filtered.length - visible.length)}</BtnGhost>}
       </div>
@@ -83,14 +91,14 @@ export function StoricoPerAnno({ view, filtered, searching, nowMk, limit, onMore
   const toggle = (key, open) => () => setToggled((t) => ({ ...t, [key]: !open }));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {years.map((y) => {
         const yearOpen = isOpen(y.year, y.year === openYear || years.length === 1);
         return (
-          <section key={y.year}>
+          <Riquadro key={y.year}>
             <TitoloAnno anno={y} open={yearOpen} onToggle={toggle(y.year, yearOpen)} disabled={searching} />
             {yearOpen && (
-              <Card className="divide-y divide-line">
+              <div className="divide-y divide-line">
                 {y.months.map((m) => {
                   const open = isOpen(m.mk, m.mk === nowMk || onlyMonth);
                   return (
@@ -100,22 +108,22 @@ export function StoricoPerAnno({ view, filtered, searching, nowMk, limit, onMore
                           <Freccia open={open} />
                           {nomeMese(m.mk)}
                         </span>
-                        <Saldo value={m.saldo} className="text-[15px]" />
+                        <Saldo value={m.saldo} className="text-body" />
                       </button>
                       {open && (
                         <div className="pb-3" style={{ animation: "fadeIn .2s ease-out" }}>
                           <TxList txs={m.list} {...lists} />
                           <p className="mt-2 border-t border-line pt-2 text-right text-xs text-muted">
-                            Totale {nomeMese(m.mk)}: <b className="text-ink">{eur(m.spese)}</b> di spese{m.entrate > 0 ? ` e ${eur(m.entrate)} di entrate` : ""}
+                            Totale {nomeMese(m.mk)}: <b className="text-ink">{eur(m.spese)}</b> di spese{m.investito > 0 ? `, ${eur(m.investito)} investiti` : ""}{m.entrate > 0 ? `, ${eur(m.entrate)} di entrate` : ""}
                           </p>
                         </div>
                       )}
                     </div>
                   );
                 })}
-              </Card>
+              </div>
             )}
-          </section>
+          </Riquadro>
         );
       })}
     </div>

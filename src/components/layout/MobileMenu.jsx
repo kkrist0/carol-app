@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { X } from "lucide-react";
+import { Clock, X } from "lucide-react";
 import { useBottomSheetDrag } from "../../hooks/useBottomSheetDrag";
 import { Logo } from "./Logo";
 import { AccountPanel } from "./AccountPanel";
@@ -44,24 +44,19 @@ export function MobileMenu({ page, setPage, orderedNav, draggedNavId, mobile, gr
         role="dialog"
         aria-modal="true"
         aria-labelledby="mobile-menu-title"
-        className="relative z-10 flex max-h-[88svh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-line bg-card "
+        className="relative z-10 flex max-h-[88svh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-card shadow-raised"
         style={{
           animation: "sheetIn .3s cubic-bezier(.22,1,.36,1) both",
           paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)",
         }}
       >
-        <div className="shrink-0 px-4 pb-3 pt-3">
-          <button
-            type="button"
-            className="modal-drag-handle mx-auto mb-4 flex w-full shrink-0 items-center justify-center border-0 bg-transparent p-0"
-            style={{ height: 24 }}
-            aria-label="Trascina verso il basso per chiudere il menu"
-            {...dragHandleProps}
-          >
-            <span className="h-1 w-10 rounded-full bg-edge" aria-hidden="true" />
-          </button>
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
+        {/* stessa testata delle altre finestre: lineetta a 12px dal bordo, titolo a 36px */}
+        <div className="sheet-drag-zone shrink-0 px-4 pb-3" {...dragHandleProps}>
+          <div className="modal-drag-handle flex shrink-0 justify-center pt-3 pb-1" aria-hidden="true">
+            <span className="h-1 w-10 rounded-full bg-edge" />
+          </div>
+          <div className="flex items-center justify-between gap-3 pt-3">
+            <div className="flex min-w-0 items-center gap-2">
               <Logo size={28} />
               <h2 id="mobile-menu-title" className="font-display text-xl text-ink">
                 Sezioni
@@ -113,7 +108,8 @@ export function MobileMenu({ page, setPage, orderedNav, draggedNavId, mobile, gr
             ))}
             {/* con voci dispari la seconda colonna resterebbe monca; a una colonna non serve */}
             {orderedNav.length % 2 === 1 && (
-              <div aria-hidden="true" className="hidden min-h-14 items-center justify-center rounded-full border border-dashed border-edge text-[15px] text-muted min-[360px]:flex">
+              <div aria-hidden="true" className="hidden min-h-14 items-center gap-3 rounded-full border border-dashed border-edge px-4 text-[15px] text-muted min-[360px]:flex">
+                <Clock className="h-4 w-4 shrink-0" />
                 In arrivo
               </div>
             )}

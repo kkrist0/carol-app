@@ -30,8 +30,8 @@ export function TfrModal({ open, voce, onClose, onSave }) {
       <p className="text-xs text-muted mb-4">
         Quello che scrivi qui sostituisce il calcolo automatico per questo mese.
       </p>
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
           <div>
             <Label>Mese</Label>
             <Select
@@ -63,7 +63,7 @@ export function TfrModal({ open, voce, onClose, onSave }) {
           </div>
         </div>
         <div
-          className="grid grid-cols-2 gap-3"
+          className="grid grid-cols-2 gap-4"
           data-modal-invalid={String(![f.maturato, f.rivalutazione, f.anticipo, f.liquidazione].some((value) => String(value).trim()))}
           data-modal-message="Inserisci almeno un importo relativo al TFR."
         >
@@ -117,7 +117,7 @@ export function TfrModal({ open, voce, onClose, onSave }) {
           />
         </div>
       </div>
-      <div className="modal-actions flex justify-end gap-3 mt-5">
+      <div className="modal-actions flex justify-end gap-3 mt-6">
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
         <BtnPrimary
           onClick={() =>

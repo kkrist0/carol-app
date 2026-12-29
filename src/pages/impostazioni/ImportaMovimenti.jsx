@@ -140,16 +140,16 @@ function CategorieStep({ voci, categories, scelte, choose }) {
       .filter((c) => getCategoryGroups(c).includes("Entrate") === entrata)
       .flatMap((c) => {
         const groups = entrata ? ["Entrate"] : getCategoryGroups(c);
-        return groups.map((g) => ({ value: `${c.id}::${g}`, label: `${c.icona || ""} ${c.nome}${groups.length > 1 ? ` (${g})` : ""}` }));
+        return groups.map((g) => ({ value: `${c.id}::${g}`, label: `${c.nome}${groups.length > 1 ? ` (${g})` : ""}` }));
       });
     const newGroups = entrata ? ["Entrate"] : CATEGORY_GROUPS.filter((g) => g !== "Entrate");
     return (
-      <section key={tipo} className="mb-5 last:mb-0">
+      <section key={tipo} className="mb-6 last:mb-0">
         <h4 className="mb-2 font-display text-lg text-ink">{entrata ? "Entrate" : "Spese"}</h4>
-        <div className="space-y-3">
+        <div className="space-y-4">
           {list.map((v) => (
-            <div key={v.key} className="grid grid-cols-1 gap-1 sm:grid-cols-2 sm:items-center sm:gap-3">
-              <p className="min-w-0 break-words text-[15px] text-ink">{v.nome} <span className="text-xs text-muted">{movimentiLabel(v.n)}</span></p>
+            <div key={v.key} className="grid grid-cols-1 gap-1 sm:grid-cols-2 sm:items-center sm:gap-4">
+              <p className="min-w-0 break-words text-body text-ink">{v.nome} <span className="text-xs text-muted">{movimentiLabel(v.n)}</span></p>
               <Select required aria-label={`Categoria per ${v.nome}`} value={scelte[v.key] || ""} onChange={(e) => choose("categorie", v.key, e.target.value)}>
                 <option value="">Scegli…</option>
                 {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -184,8 +184,8 @@ function ContiStep({ voci, accounts, scelte, choose }) {
         );
         return (
           <div key={v.key} className="rounded-2xl border border-line p-3">
-            <p className="mb-2 break-words text-[15px] text-ink">{v.nome} <span className="text-xs text-muted">{movimentiLabel(v.n)}</span></p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <p className="mb-2 break-words text-body text-ink">{v.nome} <span className="text-xs text-muted">{movimentiLabel(v.n)}</span></p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="min-w-0">
                 <Label>Conto nell’app</Label>
                 <Select required value={id} onChange={(e) => choose("conti", v.key, e.target.value)}>
@@ -223,9 +223,9 @@ function RiepilogoStep({ data, errori, risultato, scelti, included, limit, manti
   ].filter(Boolean).join(", ");
 
   return (
-    <div className="space-y-5 text-sm text-muted">
+    <div className="space-y-6 text-sm text-muted">
       <div>
-        <p className="text-[15px] text-ink">
+        <p className="text-body text-ink">
           {movimentiLabel(scelti.length)} da importare{date.length > 0 && `, dal ${fmtDate(date[0])} al ${fmtDate(date[date.length - 1])}`}.
         </p>
         {nuove.length > 0 && <p>Categorie da creare: {nuove.map((c) => c.nome).join(", ")}.</p>}
@@ -245,7 +245,7 @@ function RiepilogoStep({ data, errori, risultato, scelti, included, limit, manti
           <ul className="space-y-2">
             {doppioni.slice(0, limit).map((d) => (
               <li key={d.riga}>
-                <label className="flex cursor-pointer gap-3 rounded-[10px] border border-line bg-raised p-3">
+                <label className="flex cursor-pointer gap-3 rounded-xl border border-line bg-raised p-3">
                   <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-(--accent)" checked={included(d)} onChange={(e) => setImporta(d.riga, e.target.checked)} />
                   <span className="min-w-0 break-words">
                     <span className="block text-ink">{fmtDate(d.movimento.data)}, {eur(d.movimento.importo)}: {d.certo ? "quasi certamente già presente" : "da controllare"}</span>

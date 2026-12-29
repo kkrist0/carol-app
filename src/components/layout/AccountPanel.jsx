@@ -19,7 +19,7 @@ function dataStatus({ saveState, syncState, pendingPush, lastSync, hasRemote }) 
 function Avatar({ user }) {
   const isGoogleUser = hasGoogleIdentity(user);
   return (
-    <span aria-hidden="true" className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${isGoogleUser ? "bg-white" : "bg-field-muted text-ink"}`}>
+    <span aria-hidden="true" className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${isGoogleUser ? "bg-white" : "bg-field-muted text-ink"}`}>
       {isGoogleUser ? <GoogleMark className="h-4 w-4" /> : (user.email || "A").charAt(0).toUpperCase()}
     </span>
   );
@@ -35,7 +35,7 @@ export function AccountPanel({ user, onSignOut, signOutError, status, settingsAc
   const busy = status.syncState === "pulling" || status.syncState === "pushing";
   const Tag = status.hasRemote ? "button" : "div";
   // icone e testi cadono sulle stesse colonne delle voci del menu sopra
-  const row = `flex w-full items-center gap-3 rounded-full text-left text-[15px] transition-colors ${touch ? "min-h-11 px-[17px]" : "min-h-10 px-3"}`;
+  const row = `flex w-full items-center gap-3 rounded-full text-left text-[15px] transition-colors ${touch ? "min-h-11 border border-transparent px-4" : "min-h-10 px-3"}`;
   const idle = `${touch ? "text-ink active:bg-field-muted" : "text-muted hover:text-ink"} hover:bg-field-muted`;
 
   return (
@@ -60,12 +60,12 @@ export function AccountPanel({ user, onSignOut, signOutError, status, settingsAc
 
       <Tag
         {...(status.hasRemote && { type: "button", onClick: status.onRefresh, disabled: busy, title: "Rileggi i dati dal cloud" })}
-        className={`mt-1 flex w-full items-center gap-1.5 rounded-2xl py-1.5 text-left ${touch ? "pl-[11px] pr-[17px]" : "pl-1.5 pr-3"} ${status.hasRemote ? "transition-colors hover:bg-field-muted disabled:cursor-wait" : ""}`}
+        className={`mt-1 flex w-full items-center gap-2 rounded-2xl py-2 text-left ${touch ? "border border-transparent pl-3 pr-4" : "pl-2 pr-3"} ${status.hasRemote ? "transition-colors hover:bg-field-muted disabled:cursor-wait" : ""}`}
       >
-        {user ? <Avatar user={user} /> : <span className="w-7 shrink-0" />}
+        {user ? <Avatar user={user} /> : <span className="w-6 shrink-0" />}
         <span className="min-w-0 flex-1">
           {user && <span className="block truncate text-[13px] text-ink" title={user.email}>{user.email || "Account personale"}</span>}
-          <span role="status" className="flex items-center gap-1.5 text-xs text-muted">
+          <span role="status" className="flex items-center gap-2 text-xs text-muted">
             <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
             {label}
           </span>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Mail, Phone, Plus, Trash2 } from "lucide-react";
-import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
+import { BtnDanger, BtnGhost, BtnPrimary } from "../components/ui/Buttons";
 import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Input, Label } from "../components/ui/Forms";
@@ -16,7 +16,7 @@ export function Rubrica({ data, update, notify, setConfirmDlg }) {
 
   const saveContact = (fields) => {
     if (editing.id && !contacts.some((contact) => contact.id === editing.id)) {
-      notify("Il contatto non è più disponibile. Ricarica la Rubrica e riprova.");
+      notify("Il contatto non è più disponibile. Ricarica la Rubrica e riprova.", { error: true });
       return;
     }
 
@@ -47,7 +47,9 @@ export function Rubrica({ data, update, notify, setConfirmDlg }) {
   };
 
   const deleteContact = (contact) => setConfirmDlg({
-    msg: `Eliminare "${contactFullName(contact)}" dalla Rubrica? I crediti collegati manterranno nome ed email, ma non saranno più collegati al contatto.`,
+    title: "Eliminare il contatto?",
+    ok: "Elimina contatto",
+    msg: `${contactFullName(contact)} esce dalla Rubrica. I crediti collegati tengono nome ed email.`,
     onOk: () => {
       update((draft) => {
         draft.contacts = (draft.contacts || []).filter((entry) => entry.id !== contact.id);
@@ -58,48 +60,41 @@ export function Rubrica({ data, update, notify, setConfirmDlg }) {
         ));
         return draft;
       });
+      setEditing(null);
       notify("Contatto eliminato");
     },
   });
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
-      <PageHeader title="Rubrica" primary={<BtnPrimary onClick={() => setEditing({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo<span className="-ml-1 max-sm:hidden"> contatto</span></BtnPrimary>} />
+      <PageHeader title="Rubrica" primary={<BtnPrimary onClick={() => setEditing({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo contatto</BtnPrimary>} />
 
       {contacts.length ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {contacts.map((contact) => (
-            <Card key={contact.id} className="p-4 sm:p-5">
+            <Card key={contact.id} className="p-4 sm:p-6">
               <div className="flex items-start gap-3">
                 <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-field-muted font-display text-ink">
                   {contactFullName(contact).slice(0, 1).toUpperCase()}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] font-semibold text-ink">{contactFullName(contact)}</p>
+                  <p className="truncate text-body font-semibold text-ink">{contactFullName(contact)}</p>
                   {contact.email && (
-                    <p className="mt-1 flex min-w-0 items-center gap-1.5 truncate text-xs text-muted">
-                      <Mail className="h-3.5 w-3.5 shrink-0" />
+                    <p className="mt-1 flex min-w-0 items-center gap-2 truncate text-xs text-muted">
+                      <Mail className="h-4 w-4 shrink-0" />
                       <span className="truncate">{contact.email}</span>
                     </p>
                   )}
                   {contact.telefono && (
-                    <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
-                      <Phone className="h-3.5 w-3.5 shrink-0" />
+                    <p className="mt-1 flex items-center gap-2 text-xs text-muted">
+                      <Phone className="h-4 w-4 shrink-0" />
                       <span>{contact.telefono}</span>
                     </p>
                   )}
                 </div>
               </div>
               <div className="mt-4 flex justify-end gap-2">
-                <BtnGhost onClick={() => setEditing(contact)}>Modifica</BtnGhost>
-                <button
-                  type="button"
-                  onClick={() => deleteContact(contact)}
-                  aria-label={`Elimina ${contactFullName(contact)} dalla Rubrica`}
-                  className="rounded-full p-2 text-muted transition-colors hover:bg-down/10 hover:text-down"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <BtnGhost onClick={() => setEditing(contact)} aria-label={`Modifica ${contactFullName(contact)}`}>Modifica</BtnGhost>
               </div>
             </Card>
           ))}
@@ -115,6 +110,7 @@ export function Rubrica({ data, update, notify, setConfirmDlg }) {
           key={editing.id || "new"}
           contact={editing}
           onClose={() => setEditing(null)}
+          onDelete={() => deleteContact(editing)}
           onSave={saveContact}
         />
       )}
@@ -122,7 +118,7 @@ export function Rubrica({ data, update, notify, setConfirmDlg }) {
   );
 }
 
-function ContactModal({ contact, onClose, onSave }) {
+function ContactModal({ contact, onClose, onSave, onDelete }) {
   const [form, setForm] = useState(() => ({
     nome: contact.nome || "",
     cognome: contact.cognome || "",
@@ -146,7 +142,7 @@ function ContactModal({ contact, onClose, onSave }) {
 
   return (
     <Modal open onClose={onClose} title={isEdit ? "Modifica contatto" : "Nuovo contatto"}>
-      <form onSubmit={save} className="space-y-3">
+      <form onSubmit={save} className="space-y-4">
         <div>
           <Label>Nome</Label>
           <Input required data-modal-invalid={String(!form.nome.trim())} value={form.nome} onChange={(event) => set("nome", event.target.value)} autoComplete="given-name" placeholder="Es. Simone" />
@@ -164,8 +160,9 @@ function ContactModal({ contact, onClose, onSave }) {
           <Input type="tel" value={form.telefono} onChange={(event) => set("telefono", event.target.value)} autoComplete="tel" placeholder="+39 333 123 4567" />
         </div>
         <div className="modal-actions flex justify-end gap-2 pt-2">
+          {isEdit && <BtnDanger type="button" onClick={onDelete} className="mr-auto"><Trash2 className="h-4 w-4" aria-hidden="true" />Elimina</BtnDanger>}
           <BtnGhost type="button" onClick={onClose}>Annulla</BtnGhost>
-          <BtnPrimary type="submit">{isEdit ? "Salva" : "Aggiungi"}</BtnPrimary>
+          <BtnPrimary type="submit">{isEdit ? "Salva contatto" : "Aggiungi contatto"}</BtnPrimary>
         </div>
       </form>
     </Modal>

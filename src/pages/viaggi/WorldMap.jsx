@@ -146,11 +146,11 @@ export function WorldMap({ trips, wishlist = [], onSelectTrip, onSelectCountry, 
 
       {/* legenda / filtri continenti */}
       {showLegend && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 flex flex-wrap justify-center gap-1.5 px-2 max-w-[92%]">
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 flex flex-wrap justify-center gap-2 px-2 max-w-[92%]">
           {CONTINENTS.map((c) => {
             const on = !filtro.length || filtro.includes(c);
             return (
-              <button key={c} onClick={() => toggleCont(c)} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border transition-all ${on ? "text-ink border-edge" : "text-muted border-line opacity-50"}`} style={{ background: on ? "rgba(14,17,26,.85)" : "rgba(14,17,26,.5)", backdropFilter: "blur(10px)" }}>
+              <button key={c} onClick={() => toggleCont(c)} className={`flex items-center gap-2 px-3 py-1 rounded-full text-xs border transition-all ${on ? "text-ink border-edge" : "text-muted border-line opacity-50"}`} style={{ background: on ? "rgba(14,17,26,.85)" : "rgba(14,17,26,.5)", backdropFilter: "blur(10px)" }}>
                 <span className="w-2 h-2 rounded-full" style={{ background: CONTINENT_COLORS[c] }} />{c}
               </button>
             );
@@ -159,14 +159,14 @@ export function WorldMap({ trips, wishlist = [], onSelectTrip, onSelectCountry, 
       )}
 
       {hoverCountry && (
-        <div className="absolute top-3 left-3 px-3 py-1.5 rounded-[10px] text-xs pointer-events-none border border-line" style={{ background: "rgba(14,17,26,.92)", backdropFilter: "blur(12px)", animation: "fadeIn .15s both" }}>
-          <span className="mr-1.5">{countryFlag(hoverCountry)}</span>
+        <div className="absolute top-3 left-3 px-3 py-2 rounded-xl text-xs pointer-events-none border border-line" style={{ background: "rgba(14,17,26,.92)", backdropFilter: "blur(12px)", animation: "fadeIn .15s both" }}>
+          <span className="mr-2">{countryFlag(hoverCountry)}</span>
           <span className="text-ink">{countryLabel(hoverCountry)}</span>
           {visited[hoverCountry] && <span className="ml-2" style={{ color: CONTINENT_COLORS[countryRegion(hoverCountry)] }}>{visited[hoverCountry]} {visited[hoverCountry] === 1 ? "viaggio" : "viaggi"}</span>}
         </div>
       )}
 
-      <div className="absolute top-3 right-3 flex flex-col gap-1.5">
+      <div className="absolute top-3 right-3 flex flex-col gap-2">
         {[[<Plus key="p" className="mx-auto h-4 w-4" aria-hidden="true" />, () => setView((v) => clampView({ ...v, k: v.k * 1.4 }))], [<Minus key="m" className="mx-auto h-4 w-4" aria-hidden="true" />, () => setView((v) => clampView({ ...v, k: v.k / 1.4 }))], [<Maximize key="f" className="mx-auto h-4 w-4" aria-hidden="true" />, reset]].map(([l, fn], i) => (
           <button key={i} onClick={fn} className="w-8 h-8 rounded-full text-sm text-ink border border-line hover:bg-field-muted hover:text-ink transition-all" style={{ background: "rgba(14,17,26,.85)", backdropFilter: "blur(12px)" }}>{l}</button>
         ))}

@@ -20,10 +20,18 @@ export const ACCOUNT_ICON_BY_TYPE = {
   "Buoni pasto": "🍱",
   Altro: "💼",
 };
+// nota dei valori di fine mese salvati dall'app: distingue quelli scritti a mano
+export const SNAPSHOT_AUTO = "Autosalvataggio chiusura mercati";
 export const DEFAULT_ACCOUNTS = [];
 export const DEFAULT_CATEGORIES = [];
 
 export const CATEGORY_GROUPS = ["Needs", "Wants", "Investimenti", "Entrate"];
+export const STARTER_CATEGORIES = [
+  ["Stipendio", "Entrate", "💼", "#86EFAC"], ["Altre entrate", "Entrate", "🎁", "#5EEAD4"],
+  ["Casa", "Needs", "🏠", "#8B9DF9"], ["Spesa", "Needs", "🛒", "#93C5FD"], ["Trasporti", "Needs", "🚆", "#67E8F9"], ["Salute", "Needs", "💊", "#FCA5A5"],
+  ["Ristoranti", "Wants", "🍜", "#FDBA74"], ["Svago", "Wants", "🎬", "#F9A8D4"], ["Shopping", "Wants", "🛍️", "#C4B5FD"], ["Viaggi", "Wants", "✈️", "#FDE68A"],
+  ["Investimenti", "Investimenti", "📈", "#2DD4BF"],
+].map(([nome, gruppo, icona, colore]) => ({ nome, gruppo, icona, colore }));
 
 export function freshData() {
   return {
@@ -75,7 +83,6 @@ export const HOME_BASE = [45.32, 8.86]; // Vigevano
 export const metodiSpesa = ["Carta di Debito", "Bonifico", "Contanti", "SDD", "Carta di Credito", "Wallet Digitale", "Carta Prepagata", "Altro"];
 export const metodiEntrata = ["Bonifico", "Accredito", "Contanti", "Altro"];
 
-export const EMOJI_SET = ["🏠", "💡", "🛒", "⛽", "🛡️", "❤️", "🚆", "🍜", "☕", "✈️", "🛍️", "👟", "🎮", "🎾", "🎬", "🎵", "💿", "📚", "🐾", "💊", "📈", "📊", "🪙", "💼", "🎁", "↩️", "🧑‍💻", "🏋️", "🚗", "📱", "🎓", "🍺"];
 export const COLOR_SET = ["#8B9DF9", "#A5B4FC", "#C4B5FD", "#F0ABFC", "#F9A8D4", "#FDA4AF", "#FCA5A5", "#FDBA74", "#FDE68A", "#86EFAC", "#5EEAD4", "#67E8F9", "#7DD3FC", "#93C5FD", "#94A3B8", "#E2E8F0"];
 export const PALETTE = ["#8B9DF9", "#A78BFA", "#F472B6", "#FB7185", "#38BDF8", "#4ADE80", "#FBBF24", "#F87171", "#94A3B8", "#2DD4BF"];
 

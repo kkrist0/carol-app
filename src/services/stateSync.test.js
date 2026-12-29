@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { confirmSent, recordSent, onceWithin, diffAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts, syncableState } from "./stateSync.js";
+import { SNAPSHOT_AUTO } from "../config/constants.js";
 
 test("uses populated cloud state on first sync without a baseline", () => {
   const local = {
@@ -181,4 +182,42 @@ test("remembers every version tried, so an older delivered one is still recognis
   assert.deepEqual(confirmSent(base, sent, first), first);
   // un record che nel cloud è diverso da tutto ciò che si è spedito resta un conflitto da vedere
   assert.deepEqual(confirmSent(base, sent, { goals: [{ id: "a", nome: "altro" }] }), base);
+});
+
+test("lo stesso orario scritto in un altro formato non è una modifica", () => {
+  const prima = { id: "t", importo: 5, deletedAt: "2026-12-29T08:00:00.120Z" };
+  const dalCloud = { ...prima, deletedAt: "2026-12-29T08:00:00.12+00:00" };
+  const result = mergeAppStates({ transactions: [prima] }, { transactions: [{ ...prima, deletedAt: null }] }, { transactions: [dalCloud] });
+  assert.deepEqual(result.conflicts, []);
+  assert.equal(result.state.transactions[0].deletedAt, null);
+  assert.deepEqual(diffAppStates({ transactions: [dalCloud] }, { transactions: [prima] }).upserts, {});
+});
+
+test("una quotazione cambiata da entrambe le parti non chiede: vince la più recente, lo storico si unisce", () => {
+  const base = { quotes: { a: { prezzo: 9, ts: "2026-01-01T10:00:00.000Z", storico: [{ data: "2026-01-01", prezzo: 9 }] } } };
+  const local = { quotes: { a: { prezzo: 12, ts: "2026-01-03T10:00:00.000Z", storico: [{ data: "2026-01-01", prezzo: 9 }, { data: "2026-01-03", prezzo: 12 }] } } };
+  const remote = { quotes: { a: { prezzo: 11, ts: "2026-01-02T10:00:00+00:00", storico: [{ data: "2026-01-01", prezzo: 9 }, { data: "2026-01-02", prezzo: 11 }] } } };
+  const storico = [{ data: "2026-01-01", prezzo: 9 }, { data: "2026-01-02", prezzo: 11 }, { data: "2026-01-03", prezzo: 12 }];
+
+  for (const [mine, cloud] of [[local, remote], [remote, local]]) {
+    const result = mergeAppStates(base, mine, cloud);
+    assert.deepEqual(result.conflicts, []);
+    assert.equal(result.state.quotes.a.prezzo, 12);
+    assert.deepEqual(result.state.quotes.a.storico, storico);
+  }
+  // strumento tolto qui mentre il cloud aggiornava il prezzo: la quotazione orfana la toglie normalize
+  assert.deepEqual(mergeAppStates(base, { quotes: {} }, remote).conflicts, []);
+});
+
+test("il valore di fine mese chiede solo se scritto a mano da entrambe le parti", () => {
+  const auto = (valore) => ({ mese: "2026-01", valore, note: SNAPSHOT_AUTO });
+  const mano = (valore) => ({ mese: "2026-01", valore, note: "mio" });
+  const merge = (local, remote) => mergeAppStates({ portfolioSnapshots: [] }, { portfolioSnapshots: [local] }, { portfolioSnapshots: [remote] });
+
+  for (const [local, remote, atteso] of [[auto(1), auto(2), 2], [mano(1), auto(2), 1], [auto(1), mano(2), 2]]) {
+    const result = merge(local, remote);
+    assert.deepEqual(result.conflicts, []);
+    assert.equal(result.state.portfolioSnapshots[0].valore, atteso);
+  }
+  assert.equal(merge(mano(1), mano(2)).conflicts.length, 1);
 });

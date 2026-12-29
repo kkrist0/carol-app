@@ -30,7 +30,7 @@ export function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera
         Crea in un colpo solo le buste paga dell'anno. Restano tutte modificabili:
         quelle che hai già inserito a mano non vengono toccate.
       </p>
-      <div className="space-y-3">
+      <div className="space-y-4">
         {jobs.length > 1 && (
           <div>
             <Label>Contratto</Label>
@@ -46,7 +46,7 @@ export function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera
             </Select>
           </div>
         )}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <div>
             <Label>RAL</Label>
             <Input
@@ -89,7 +89,7 @@ export function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera
             onChange={(e) => set("netto", e.target.value)}
           />
         </div>
-        <div className="rounded-[10px] bg-raised border border-line p-3 text-xs text-muted space-y-1">
+        <div className="rounded-xl bg-raised border border-line p-3 text-xs text-muted space-y-1">
           <div className="flex justify-between">
             <span>Lordo per mensilità</span>
             <b className="text-ink tabular-nums">{eur(lordoMese)}</b>
@@ -113,7 +113,7 @@ export function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera
         </div>
         <button
           onClick={() => set("sovrascrivi", !f.sovrascrivi)}
-          className={`w-full flex items-center gap-3 p-3 rounded-[10px] border transition-all ${
+          className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all ${
             f.sovrascrivi
               ? "bg-down/10 border-down/40"
               : "bg-raised border-line"
@@ -126,8 +126,8 @@ export function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera
             style={{ height: 22 }}
           >
             <span
-              className={`absolute top-0.5 w-4.5 h-4.5 rounded-full bg-white transition-all ${
-                f.sovrascrivi ? "left-5.5" : "left-0.5"
+              className={`absolute top-1 w-4.5 h-4.5 rounded-full bg-white transition-all ${
+                f.sovrascrivi ? "left-5.5" : "left-1"
               }`}
             />
           </span>
@@ -136,7 +136,7 @@ export function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera
           </span>
         </button>
       </div>
-      <div className="modal-actions flex justify-end gap-3 mt-5">
+      <div className="modal-actions flex justify-end gap-3 mt-6">
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
         <BtnPrimary
           onClick={() => {

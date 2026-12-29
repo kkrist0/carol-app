@@ -58,7 +58,7 @@ export function AccountSettings({ user, onSignOut, signOutError, connectionError
   };
 
   const connectButton = (label, Button = BtnGhost) => (
-    <Button onClick={connect} disabled={Boolean(busy)} className="mt-3">
+    <Button onClick={connect} disabled={Boolean(busy)} className="mt-4">
       {busy === "connect" ? <Spinner /> : <GoogleMark className="h-4 w-4" />}{label}
     </Button>
   );
@@ -72,7 +72,7 @@ export function AccountSettings({ user, onSignOut, signOutError, connectionError
   } else if (connected) {
     google = <>
       <p className="mt-1 text-sm text-muted">I promemoria partono da questo indirizzo, solo quando li invii tu.</p>
-      <BtnGhost onClick={disconnect} disabled={Boolean(busy)} className="mt-3">
+      <BtnGhost onClick={disconnect} disabled={Boolean(busy)} className="mt-4">
         {busy === "disconnect" && <Spinner />}Disattiva promemoria
       </BtnGhost>
     </>;
@@ -89,7 +89,7 @@ export function AccountSettings({ user, onSignOut, signOutError, connectionError
   }
 
   return (
-    <Card className="divide-y divide-line px-4 sm:px-5">
+    <Card className="divide-y divide-line px-4 sm:px-6">
       {hasPassword && (
         <LoginRow
           icon={<Mail className="h-5 w-5 text-muted" aria-hidden="true" />}
@@ -122,10 +122,10 @@ export function AccountSettings({ user, onSignOut, signOutError, connectionError
 function LoginRow({ icon, title, chip, address, children }) {
   return (
     <div className="flex gap-3 py-4">
-      <span className="mt-0.5 shrink-0">{icon}</span>
+      <span className="mt-1 shrink-0">{icon}</span>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
-          <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
+          <h3 className="text-body font-semibold text-ink">{title}</h3>
           {chip}
         </div>
         {address && <p className="break-all text-sm text-muted">{address}</p>}

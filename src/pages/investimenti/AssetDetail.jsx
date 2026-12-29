@@ -91,7 +91,7 @@ export function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete,
           ) : (
             <div className="h-full grid place-items-center text-center px-4">
               <div>
-                <p className="text-xs text-muted">Storico non disponibile senza un provider di quotazioni.</p>
+                <p className="text-xs text-muted">Storico non disponibile: puoi aggiornare il prezzo a mano.</p>
                 <div className="flex gap-2 mt-2 justify-center">
                   <Input type="number" step="0.0001" placeholder="prezzo attuale" value={prezzoManuale} onChange={(e) => setPrezzoManuale(e.target.value)} className="w-36!" />
                   <BtnGhost onClick={() => { const v = Number(prezzoManuale); if (v > 0) { onPrezzo(v); setPrezzoManuale(""); } }}>Aggiorna</BtnGhost>
@@ -101,23 +101,23 @@ export function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete,
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mb-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 mb-4">
           {[
             { l: "Quote", v: (pos.qta || 0).toLocaleString("it-IT", { maximumFractionDigits: 4 }) },
             { l: "Prezzo medio", v: eur(pos.medio) },
             { l: "Investito", v: eur(pos.costo) },
             { l: "Commissioni", v: eur(pos.commissioni) },
           ].map((c) => (
-            <div key={c.l} className="rounded-[10px] bg-raised border border-line p-3">
+            <div key={c.l} className="rounded-xl bg-raised border border-line p-3">
               <p className="text-xs text-muted">{c.l}</p>
-              <p className="text-sm text-ink tabular-nums mt-0.5">{c.v}</p>
+              <p className="text-sm text-ink tabular-nums mt-1">{c.v}</p>
             </div>
           ))}
         </div>
 
         {(pos.area || pos.settore || pos.note) && (
-          <div className="rounded-[10px] bg-raised border border-line p-3 mb-4">
-            <div className="flex flex-wrap gap-2 mb-1.5">
+          <div className="rounded-xl bg-raised border border-line p-3 mb-4">
+            <div className="flex flex-wrap gap-2 mb-2">
               {pos.area && <Chip>{pos.area}</Chip>}
               {pos.settore && <Chip>{pos.settore}</Chip>}
               {pos.valuta && <Chip>{pos.valuta}</Chip>}
@@ -129,7 +129,7 @@ export function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete,
         <p className="mb-2 text-xs text-muted">Storico operazioni</p>
         <div className="divide-y divide-line">
           {(pos.ops || []).slice().reverse().map((o) => (
-            <div key={o.id} className="group flex items-center gap-3 py-2.5">
+            <div key={o.id} className="group flex items-center gap-3 py-3">
               <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${o.tipo === "acquisto" ? "bg-up/10 text-up" : o.tipo === "vendita" ? "bg-down/10 text-down" : "bg-warn/10 text-warn"}`}>
                 {o.tipo === "acquisto" ? <ArrowDownLeft className="h-4 w-4" /> : o.tipo === "vendita" ? <ArrowUpRight className="h-4 w-4" /> : <Coins className="h-4 w-4" />}
               </span>
@@ -138,7 +138,7 @@ export function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete,
                 <p className="text-xs text-muted">{fmtDate(o.data)}, {(o.quantita || 0).toLocaleString("it-IT", { maximumFractionDigits: 4 })} × {eur(o.prezzo)}{o.commissioni ? `, commissioni ${eur(o.commissioni)}` : ""}</p>
               </div>
               <span className="text-sm text-ink tabular-nums">{eur(o.quantita * o.prezzo)}</span>
-              <button onClick={() => onDelTrade(o.id)} aria-label="Elimina operazione" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
+              <button onClick={() => onDelTrade(o.id)} aria-label="Elimina operazione" className="-my-1 -mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
             </div>
           ))}
           {!(pos.ops || []).length && <EmptyState text="Nessuna operazione registrata." />}
@@ -146,7 +146,7 @@ export function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete,
       </div>
 
       <div className="modal-actions mt-4 flex shrink-0 justify-end">
-        <BtnPrimary onClick={() => onTrade(pos.id)}><Plus className="h-4 w-4" aria-hidden="true" />Operazione</BtnPrimary>
+        <BtnPrimary onClick={() => onTrade(pos.id)}><Plus className="h-4 w-4" aria-hidden="true" />Nuova operazione</BtnPrimary>
       </div>
     </Modal>
   );

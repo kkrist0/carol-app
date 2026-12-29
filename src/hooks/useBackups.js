@@ -54,7 +54,7 @@ export function useBackups({ data, setData, page, txs, catById, accById, notify,
       loadBackups();
       return true;
     } catch {
-      notify("Errore durante il backup");
+      notify("Errore durante il backup", { error: true });
       return false;
     }
   };
@@ -65,7 +65,9 @@ export function useBackups({ data, setData, page, txs, catById, accById, notify,
 
   const restoreBackup = (slot) =>
     setConfirmDlg({
-      msg: "Ripristinare questo backup? I dati attuali verranno sostituiti.",
+      title: "Ripristinare il backup?",
+      ok: "Ripristina",
+      msg: "I dati attuali verranno sostituiti.",
       onOk: async () => {
         try {
           const r = await storage?.get(BACKUP_PREFIX + slot);
@@ -75,7 +77,7 @@ export function useBackups({ data, setData, page, txs, catById, accById, notify,
           setData(restored);
           notify("Backup ripristinato");
         } catch {
-          notify("Impossibile leggere il backup");
+          notify("Impossibile leggere il backup", { error: true });
         }
       },
     });
@@ -118,7 +120,9 @@ export function useBackups({ data, setData, page, txs, catById, accById, notify,
         const parsed = JSON.parse(reader.result);
         if (!Array.isArray(parsed.transactions)) throw new Error();
         setConfirmDlg({
-          msg: `Importare ${parsed.transactions.length} movimenti? I dati attuali verranno sostituiti (viene creato un backup automatico prima).`,
+          title: "Importare i dati?",
+          ok: "Importa",
+          msg: `${parsed.transactions.length} movimenti sostituiranno i dati attuali. Prima viene creato un backup.`,
           onOk: async () => {
             if (!(await manualBackup())) return;
             setData(fromBackup(parsed));
@@ -126,7 +130,7 @@ export function useBackups({ data, setData, page, txs, catById, accById, notify,
           },
         });
       } catch {
-        notify("File non valido: atteso un backup JSON di C.A.R.O.L.");
+        notify("File non valido: atteso un backup JSON di C.A.R.O.L.", { error: true });
       }
     };
     reader.readAsText(file);

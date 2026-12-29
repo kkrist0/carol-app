@@ -150,7 +150,10 @@ export default function Modal({
     clearInvalidHighlights();
     invalidElements.forEach(({ target }) => target.setAttribute("aria-invalid", "true"));
 
-    const message = invalidElements[0].message || DEFAULT_VALIDATION_MESSAGE;
+    const [primo] = invalidElements;
+    // il nome del primo campo da sistemare: "compila i campi" da solo non dice quali
+    const nome = primo.control?.labels?.[0]?.textContent.trim() || primo.control?.getAttribute("aria-label");
+    const message = primo.message || (nome ? `Completa o correggi «${nome}».` : DEFAULT_VALIDATION_MESSAGE);
     setValidation({ open: true, message });
   };
 
@@ -175,6 +178,7 @@ export default function Modal({
     onCloseRef.current?.();
   }, [clearInvalidHighlights]);
   const dragHandleProps = useBottomSheetDrag(panelRef, closeModal);
+  const chiudibile = Boolean(onClose);
 
   const handleActionCapture = (event) => {
     const button = event.target.closest?.("button");
@@ -197,6 +201,7 @@ export default function Modal({
     event.preventDefault();
     event.stopPropagation();
     showValidationErrors(invalidElements);
+    invalidElements[0].control?.focus();
   };
 
   const handleSubmitCapture = (event) => {
@@ -209,6 +214,7 @@ export default function Modal({
     event.preventDefault();
     event.stopPropagation();
     showValidationErrors(invalidElements);
+    invalidElements[0].control?.focus();
   };
 
   const handleInvalidCapture = (event) => {
@@ -237,7 +243,7 @@ export default function Modal({
 
     const focusTimer = window.setTimeout(() => {
       if (!panel) return;
-      const explicitFocus = panel.querySelector("[autofocus]");
+      const explicitFocus = panel.querySelector("[autofocus], [data-autofocus]");
       const firstTextField = focusables().find((element) => /^(INPUT|TEXTAREA)$/.test(element.tagName));
 
       if (isMobile) {
@@ -275,6 +281,11 @@ export default function Modal({
       if (openModals.at(-1) !== panel) return;
       if (event.key === "Escape") {
         closeModal();
+        return;
+      }
+      if (event.key === "Enter" && !event.defaultPrevented && !event.isComposing && event.target.matches?.("input:not([type=checkbox], [type=radio], [type=file])") && !event.target.form) {
+        event.preventDefault();
+        panel.querySelector("[data-modal-submit]")?.click();
         return;
       }
       if (event.key !== "Tab") return;
@@ -343,32 +354,34 @@ export default function Modal({
           onChangeCapture={refreshValidationAfterInteraction}
           onInputCapture={refreshValidationAfterInteraction}
         >
-          <button
-            type="button"
-            className="modal-drag-handle sm:hidden pt-2.5 pb-1 flex justify-center shrink-0"
-            aria-label="Trascina verso il basso per chiudere"
-            {...dragHandleProps}
-          >
-            <span className="w-10 h-1 rounded-full bg-edge" aria-hidden="true" />
-          </button>
-          <div className="flex items-center justify-between gap-3 px-5 sm:px-6 pt-3 sm:pt-5 pb-3 shrink-0 border-b-0 sm:border-b border-line">
-            <h3 id={titleId} className="font-display text-lg text-ink truncate">{title}</h3>
-            <button
-              type="button"
-              onClick={closeModal}
-              aria-label="Chiudi"
-              className="modal-close-button grid w-11 h-11 shrink-0 place-items-center rounded-full text-muted hover:bg-field-muted hover:text-ink"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
+          {/* sul telefono tutta la testata si trascina in basso, non solo la lineetta */}
+          <div className="sheet-drag-zone shrink-0" {...dragHandleProps}>
+          {chiudibile && (
+            <div className="modal-drag-handle sm:hidden pt-3 pb-1 flex justify-center shrink-0" aria-hidden="true">
+              <span className="w-10 h-1 rounded-full bg-edge" />
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-3 sm:pt-6 pb-3 shrink-0 border-b-0 sm:border-b border-line">
+            <h2 id={titleId} className="font-display text-lg text-ink truncate">{title}</h2>
+            {chiudibile && (
+              <button
+                type="button"
+                onClick={closeModal}
+                aria-label="Chiudi"
+                className="modal-close-button grid w-11 h-11 shrink-0 place-items-center rounded-full text-muted hover:bg-field-muted hover:text-ink"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
           </div>
           <div
             ref={contentRef}
-            className={`modal-sheet-content px-5 sm:px-6 py-4 sm:py-5 overflow-y-auto overscroll-contain flex-1 min-h-0 ${contentClassName}`}
+            className={`modal-sheet-content px-4 sm:px-6 py-4 sm:py-6 overflow-y-auto overscroll-contain flex-1 min-h-0 ${contentClassName}`}
             style={{ WebkitOverflowScrolling: "touch" }}
           >
             {validationMessage && (
-              <p className="modal-validation-message mb-4 rounded-[10px] border px-3 py-2.5 text-sm" role="alert" aria-live="assertive">
+              <p className="modal-validation-message mb-4 rounded-xl border px-3 py-3 text-sm" role="alert" aria-live="assertive">
                 {validationMessage}
               </p>
             )}

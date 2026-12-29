@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, Flame, TrendingDown, TrendingUp, Trophy } from "lucide-react";
-import { addMonthsMk, endOfMonthIso, eur, firstYear, labelMk, labelMkShort, mkOf, monthKey, parseMk, todayISO } from "../utils/helpers";
-import { netWorthAt } from "../utils/finance";
-import { MESI, YEAR_MAX, VIEW_PERIOD_KEY } from "../config/constants";
+import { addMonthsMk, endOfMonthIso, eur, firstYear, labelMk, labelMkShort, mkOf, monthKey, parseMk, pct, todayISO } from "../utils/helpers";
+import { isExpense, netWorthAt } from "../utils/finance";
+import { MESI, VIEW_PERIOD_KEY } from "../config/constants";
 import { storage } from "../services/storage";
 import { Card } from "../components/ui/Card";
 import { BtnGhost } from "../components/ui/Buttons";
@@ -15,8 +15,9 @@ import { MonthNavigator } from "../components/shared/MonthNavigator";
 import { MonthYearSelect } from "../components/shared/MonthYearSelect";
 import { ChartTip } from "../components/charts/ChartTip";
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { EmptyState } from "../components/ui/Typography";
 
-export function Report({ txs, catById, monthStats, data }) {
+export function Report({ txs, catById, monthStats, data, setTxModal }) {
   const [showTr, setShowTr] = useState(false);
   const nowMk = monthKey(new Date());
   const curYear = new Date().getFullYear();
@@ -34,20 +35,17 @@ export function Report({ txs, catById, monthStats, data }) {
   const [pYear, setPYear] = useState(saved.pYear || curYear);
   const [pFrom, setPFrom] = useState(saved.pFrom || mkOf(curYear, 0));
   const [pTo, setPTo] = useState(saved.pTo || nowMk);
-  const [year, setYear] = useState(saved.pYear || curYear); // sezione annuale
   const [compare, setCompare] = useState(false);
+  const [giorno, setGiorno] = useState(null); // giorno toccato nel calendario
+  const year = pYear;
   const minYear = useMemo(() => firstYear(txs), [txs]);
+  // si sfogliano solo anni con qualcosa dentro
+  const maxYear = useMemo(() => txs.reduce((max, t) => Math.max(max, Number(t.data.slice(0, 4))), curYear), [txs, curYear]);
 
   /* memorizza l'ultimo periodo del report, su questo dispositivo */
   useEffect(() => {
     storage.set(VIEW_PERIOD_KEY, JSON.stringify({ mode, pMk, pYear, pFrom, pTo })).catch(() => {});
   }, [mode, pMk, pYear, pFrom, pTo]);
-  useEffect(() => { 
-    if (mode === "anno") {
-      const timer = setTimeout(() => setYear(pYear), 0);
-      return () => clearTimeout(timer);
-    }
-  }, [mode, pYear]);
 
   /* mesi del periodo selezionato */
   const periodMonths = useMemo(() => {
@@ -88,8 +86,11 @@ export function Report({ txs, catById, monthStats, data }) {
   /* donut categorie del periodo */
   const donut = useMemo(() => {
     const m = {};
-    txs.filter((t) => t.tipo === "spesa" && periodSet.has(monthKey(t.data))).forEach((t) => (m[t.categoria] = (m[t.categoria] || 0) + t.importo));
-    return Object.entries(m).map(([k, v]) => ({ name: catById[k]?.nome || "Senza categoria", value: Math.round(v), fill: catById[k]?.colore || "var(--muted)" })).sort((a, b) => b.value - a.value).slice(0, 8);
+    txs.filter((t) => isExpense(t, catById) && periodSet.has(monthKey(t.data))).forEach((t) => (m[t.categoria] = (m[t.categoria] || 0) + t.importo));
+    const tutte = Object.entries(m).map(([k, v]) => ({ name: catById[k]?.nome || "Senza categoria", value: v, fill: catById[k]?.colore || "var(--muted)" })).sort((a, b) => b.value - a.value);
+    // le voci minori si sommano: il totale della ciambella resta quello di "Spese"
+    const resto = tutte.slice(7).reduce((s, x) => s + x.value, 0);
+    return resto ? [...tutte.slice(0, 7), { name: "Altro", value: resto, fill: "var(--muted)" }] : tutte;
   }, [txs, catById, periodSet]);
 
   /* heatmap giorno per giorno (solo modalità mese) */
@@ -98,10 +99,10 @@ export function Report({ txs, catById, monthStats, data }) {
     const { y, m } = parseMk(pMk);
     const daysIn = new Date(y, m + 1, 0).getDate();
     const arr = Array.from({ length: daysIn }, (_, i) => ({ d: i + 1, v: 0 }));
-    txs.filter((t) => t.tipo === "spesa" && monthKey(t.data) === pMk).forEach((t) => { arr[new Date(t.data + "T12:00:00").getDate() - 1].v += t.importo; });
-    const max = Math.max(1, ...arr.map((x) => x.v));
+    txs.filter((t) => isExpense(t, catById) && monthKey(t.data) === pMk).forEach((t) => { arr[new Date(t.data + "T12:00:00").getDate() - 1].v += t.importo; });
+    const max = Math.max(0, ...arr.map((x) => x.v));
     return { arr, max };
-  }, [txs, mode, pMk]);
+  }, [txs, catById, mode, pMk]);
 
   /* confronto stesso mese anno precedente (modalità mese) */
   const yoy = useMemo(() => {
@@ -120,13 +121,7 @@ export function Report({ txs, catById, monthStats, data }) {
     return pStats.uscite / Math.max(1, days);
   }, [mode, pMk, pStats, nowMk]);
 
-  /* ---- sezione annuale (come prima, con anni 2024-2028) ---- */
-  const years = useMemo(() => {
-    const ys = new Set(txs.map((t) => Number(t.data.slice(0, 4))));
-    for (let y = minYear; y <= YEAR_MAX; y++) ys.add(y);
-    return [...ys].sort((a, b) => b - a);
-  }, [txs, minYear]);
-
+  /* ---- sezione annuale, solo nella scheda Anno ---- */
   const annual = useMemo(() => {
     const now = new Date();
     const upTo = year === now.getFullYear() ? now.getMonth() : 11;
@@ -142,15 +137,15 @@ export function Report({ txs, catById, monthStats, data }) {
     const maxSpesa = conDati.length ? conDati.reduce((a, b) => (b.Spese > a.Spese ? b : a)) : null;
     const maxRisp = conDati.length ? conDati.reduce((a, b) => (b.Risparmio > a.Risparmio ? b : a)) : null;
     const media = conDati.length ? totSpese / (upTo + 1) : 0;
-    const spese = txs.filter((t) => t.tipo === "spesa" && t.data.startsWith(String(year)));
+    const spese = txs.filter((t) => isExpense(t, catById) && t.data.startsWith(String(year)));
     const byCatSum = {}, byCatCount = {};
     spese.forEach((t) => { byCatSum[t.categoria] = (byCatSum[t.categoria] || 0) + t.importo; byCatCount[t.categoria] = (byCatCount[t.categoria] || 0) + 1; });
     const topSum = Object.entries(byCatSum).sort((a, b) => b[1] - a[1])[0];
     const topCount = Object.entries(byCatCount).sort((a, b) => b[1] - a[1])[0];
     const patEnd = patAt(year === now.getFullYear() ? todayISO() : endOfMonthIso(mkOf(year, 11)));
     const patEndPrev = patAt(endOfMonthIso(mkOf(year - 1, 11)));
-    return { rows, totSpese, totEntrate, totInv, risparmioTot: totEntrate - totSpese - totInv, media, maxSpesa, maxRisp, topSum, topCount, patEnd, patEndPrev };
-  }, [year, monthStats, txs, patAt]);
+    return { rows, totSpese, totInv, totEntrate, media, maxSpesa, maxRisp, topSum, topCount, patEnd, patEndPrev };
+  }, [year, monthStats, txs, patAt, catById]);
 
   const patSeries = useMemo(() => {
     const now = new Date();
@@ -158,7 +153,7 @@ export function Report({ txs, catById, monthStats, data }) {
     return MESI.map((label, m) => {
       const isFuture = year === now.getFullYear() && m > now.getMonth();
       const p = isFuture ? null : patAt(endOfMonthIso(mkOf(year, m)));
-      const row = { mese: label, [String(year)]: p, "Risparmio accumulato": p == null ? null : Math.round(p - patStart) };
+      const row = { mese: label, [String(year)]: p, Variazione: p == null ? null : Math.round(p - patStart) };
       if (compare) {
         const prevFuture = year - 1 === now.getFullYear() && m > now.getMonth();
         row[String(year - 1)] = prevFuture ? null : patAt(endOfMonthIso(mkOf(year - 1, m)));
@@ -181,13 +176,13 @@ export function Report({ txs, catById, monthStats, data }) {
             <PeriodStepper
               label={pYear}
               onPrev={() => setPYear((y) => Math.max(minYear, y - 1))}
-              onNext={() => setPYear((y) => Math.min(YEAR_MAX, y + 1))}
+              onNext={() => setPYear((y) => Math.min(maxYear, y + 1))}
               prevDisabled={pYear <= minYear}
-              nextDisabled={pYear >= YEAR_MAX}
+              nextDisabled={pYear >= maxYear}
             />
           ) : (
             // sul telefono due righe, Da e A, con i menu larghi uguali
-            <div className="grid grid-cols-[1.5rem_1fr] items-center gap-2 sm:flex sm:flex-wrap max-sm:[&_select]:flex-1 [&_select]:min-h-[2.875rem]">
+            <div className="grid grid-cols-[1.5rem_1fr] items-center gap-2 sm:flex sm:flex-wrap max-sm:[&_select]:flex-1 [&_select]:min-h-10">
               <span className="text-sm text-muted sm:hidden">Da</span>
               <MonthYearSelect value={pFrom} onChange={setPFrom} minYear={minYear} />
               <span className="text-sm text-muted sm:hidden">A</span>
@@ -199,32 +194,34 @@ export function Report({ txs, catById, monthStats, data }) {
       />
 
       {/* numeri del periodo */}
-      <div className="mb-5">
+      <div className="mb-4">
         <StatGroup
+          className="grid-cols-2 lg:grid-cols-5"
           items={[
             { label: "Entrate", value: eur(pStats.entrate), tone: "text-up" },
             { label: "Spese", value: eur(pStats.uscite), tone: "text-down" },
-            { label: "Risparmio", value: eur(pStats.risparmio), tone: pStats.risparmio >= 0 ? "text-up" : "text-down" },
-            mode === "mese"
-              ? { label: "Spesa media al giorno", value: eur(mediaGiorn || 0) }
-              : { label: "Patrimonio a fine periodo", value: eur(patAt(periodEndIso)) },
+            { label: "Investito", value: eur(pStats.inv) },
+            { label: "Risparmio", value: eur(pStats.risparmio), tone: pStats.risparmio >= 0 ? "text-up" : "text-down", hint: "entrate − spese − investito" },
+            mode === "mese" ? { label: "Spesa media al giorno", value: eur(mediaGiorn || 0) }
+            : mode === "anno" ? { label: "Spesa media al mese", value: eur(annual.media) }
+            : { label: "Liquidità a fine periodo", value: eur(patAt(periodEndIso)) },
           ]}
         />
       </div>
 
       {yoy && (
-        <Card className="mb-5 p-4">
-          <p className="text-[15px] text-ink">
+        <Card className="mb-4 p-4">
+          <p className="text-body text-ink">
             Rispetto a <b>{labelMk(yoy.prevMk).toLowerCase()}</b>: spese {yoy.dSpese >= 0 ? "aumentate" : "diminuite"} di <b className={yoy.dSpese >= 0 ? "text-down" : "text-up"}>{eur(Math.abs(yoy.dSpese))}</b>
-            {yoy.pctSpese != null && <span className="text-muted"> ({yoy.dSpese >= 0 ? "+" : "−"}{Math.abs(yoy.pctSpese).toFixed(0)}%)</span>}, entrate {yoy.dEntrate >= 0 ? "in crescita" : "in calo"} di <b className={yoy.dEntrate >= 0 ? "text-up" : "text-down"}>{eur(Math.abs(yoy.dEntrate))}</b>.
+            {yoy.pctSpese != null && <span className="text-muted"> ({yoy.dSpese >= 0 ? "+" : "−"}{pct(Math.abs(yoy.pctSpese), 0)})</span>}, entrate {yoy.dEntrate >= 0 ? "in crescita" : "in calo"} di <b className={yoy.dEntrate >= 0 ? "text-up" : "text-down"}>{eur(Math.abs(yoy.dEntrate))}</b>.
           </p>
         </Card>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
-        <Card className="p-5">
-          <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
-            <h2 className="font-display text-lg text-ink">Entrate e uscite, {periodLabel}</h2>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+        <Card className="p-4 sm:p-6">
+          <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
+            <h2 className="font-display text-lg text-ink">Entrate e spese, {periodLabel}</h2>
             <BtnGhost onClick={() => setShowTr((v) => !v)} aria-pressed={showTr} className={showTr ? "!border-accent !text-accent-ink" : ""}>
               <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />Trasferimenti
             </BtnGhost>
@@ -237,15 +234,15 @@ export function Report({ txs, catById, monthStats, data }) {
                 <YAxis {...AXIS} width={44} />
                 <Tooltip content={<ChartTip />} cursor={CURSOR} />
                 <Bar dataKey="Entrate" fill="var(--up)" radius={[6, 6, 0, 0]} maxBarSize={46} animationDuration={900} />
-                <Bar dataKey="Uscite" fill="var(--down)" radius={[6, 6, 0, 0]} maxBarSize={46} animationDuration={900} />
+                <Bar dataKey="Uscite" name="Spese" fill="var(--down)" radius={[6, 6, 0, 0]} maxBarSize={46} animationDuration={900} />
                 {showTr && <Bar dataKey="Trasferiti" fill="var(--muted)" radius={[6, 6, 0, 0]} maxBarSize={46} animationDuration={700} />}
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="text-xs text-muted mt-2">I trasferimenti tra conti sono spostamenti interni: non contano mai come entrate, uscite, budget o risparmio.</p>
+          <p className="text-xs text-muted mt-2">I trasferimenti tra conti sono spostamenti interni: non contano mai come entrate, spese, budget o risparmio.</p>
         </Card>
-        <Card className="p-5">
-          <h2 className="mb-3 font-display text-lg text-ink">Spese per categoria</h2>
+        <Card className="p-4 sm:p-6">
+          <h2 className="mb-4 font-display text-lg text-ink">Spese per categoria</h2>
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <div className="h-40 sm:h-56 w-full sm:w-1/2 shrink-0">
               <ResponsiveContainer width="100%" height="100%">
@@ -257,85 +254,69 @@ export function Report({ txs, catById, monthStats, data }) {
                 </PieChart>
               </ResponsiveContainer>
             </div>
-            <div className="grid flex-1 grid-cols-1 gap-y-1.5 text-sm sm:max-h-52 sm:overflow-y-auto sm:pr-1">
+            <div className="grid flex-1 grid-cols-1 gap-y-2 text-sm sm:max-h-52 sm:overflow-y-auto sm:pr-1">
               {donut.map((d) => (
                 <div key={d.name} className="flex items-center justify-between gap-2 min-w-0">
-                  <span className="flex items-center gap-1.5 text-ink truncate"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: d.fill }} />{d.name}</span>
+                  <span className="flex items-center gap-2 text-ink truncate"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: d.fill }} />{d.name}</span>
                   <span className="text-muted tabular-nums shrink-0">{eur(d.value)}</span>
                 </div>
               ))}
-              {donut.length === 0 && <p className="text-muted">Nessuna spesa nel periodo.</p>}
+              {donut.length === 0 && (
+                <div className="text-center sm:text-left">
+                  <EmptyState text="Nessuna spesa nel periodo." />
+                  <BtnGhost onClick={() => setTxModal({})}>Nuovo movimento</BtnGhost>
+                </div>
+              )}
             </div>
           </div>
         </Card>
       </div>
       {heat && (
-        <Card className="p-5 mb-8">
-          <h2 className="mb-3 font-display text-lg text-ink">Spese giorno per giorno</h2>
-          <div className="grid gap-1.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(24px, 1fr))" }}>
+        <Card className="p-4 sm:p-6 mb-4">
+          <h2 className="mb-4 font-display text-lg text-ink">Spese giorno per giorno</h2>
+          <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(36px, 1fr))" }}>
             {heat.arr.map((x) => (
-              <div key={x.d} title={`Giorno ${x.d}: ${eur(x.v)}`} className="grid aspect-square place-items-center rounded-md text-xs text-ink" style={{ background: x.v === 0 ? "var(--line)" : `color-mix(in srgb, var(--down) ${Math.round(18 + 37 * (x.v / heat.max))}%, transparent)` }}>{x.d}</div>
+              <button type="button" key={x.d} onClick={() => setGiorno(x.d)} aria-pressed={giorno === x.d} aria-label={`${x.d} ${labelMk(pMk)}: ${eur(x.v)}`} title={`Giorno ${x.d}: ${eur(x.v)}`} className={`grid aspect-square place-items-center rounded-xl text-xs text-ink ${giorno === x.d ? "ring-2 ring-accent" : ""}`} style={{ background: x.v === 0 ? "var(--line)" : `color-mix(in srgb, var(--down) ${Math.round(18 + 37 * (x.v / heat.max))}%, transparent)` }}>{x.d}</button>
             ))}
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted">
+            <p aria-live="polite" className="tabular-nums">
+              {giorno && giorno <= heat.arr.length ? <>Giorno {giorno}: <b className="text-ink">{eur(heat.arr[giorno - 1].v)}</b></> : "Tocca un giorno per vedere quanto hai speso."}
+            </p>
+            {heat.max > 0 && (
+              <p className="flex items-center gap-2 text-xs">
+                0 <span aria-hidden="true" className="h-2 w-20 rounded-full" style={{ background: "linear-gradient(90deg, color-mix(in srgb, var(--down) 18%, transparent), color-mix(in srgb, var(--down) 55%, transparent))" }} /> {eur(heat.max)}
+              </p>
+            )}
           </div>
         </Card>
       )}
 
-      {/* ==================== VISTA ANNUALE ==================== */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-2xl text-ink">L’anno</h2>
-        <Segmented label="Anno" value={year} onChange={setYear} options={years.filter((y) => y >= minYear && y <= YEAR_MAX).sort((a, b) => a - b).map((y) => ({ value: y, label: y }))} />
-      </div>
-
+      {mode === "anno" && (
+        <>
       <div className="mb-4">
-        <StatGroup
-          items={[
-            { label: `Entrate ${year}`, value: eur(annual.totEntrate), tone: "text-up" },
-            { label: `Spese ${year}`, value: eur(annual.totSpese), tone: "text-down" },
-            { label: "Risparmio totale", value: eur(annual.risparmioTot), tone: annual.risparmioTot >= 0 ? "text-up" : "text-down" },
-            { label: "Spesa media al mese", value: eur(annual.media) },
-          ]}
-        />
-      </div>
-      <div className="mb-5">
         <StatGroup
           items={[
             { label: "Mese più costoso", value: annual.maxSpesa ? eur(annual.maxSpesa.Spese) : "—", hint: annual.maxSpesa?.mese },
             { label: "Miglior risparmio", value: annual.maxRisp ? eur(annual.maxRisp.Risparmio) : "—", hint: annual.maxRisp?.mese },
-            { label: "Categoria più costosa", value: annual.topSum ? eur(annual.topSum[1]) : "—", hint: annual.topSum && `${catById[annual.topSum[0]]?.icona || ""} ${catById[annual.topSum[0]]?.nome || "Senza categoria"}` },
-            { label: "Categoria più usata", value: annual.topCount ? `${annual.topCount[1]} volte` : "—", hint: annual.topCount && `${catById[annual.topCount[0]]?.icona || ""} ${catById[annual.topCount[0]]?.nome || "Senza categoria"}` },
+            { label: "Categoria più costosa", value: annual.topSum ? eur(annual.topSum[1]) : "—", hint: annual.topSum && catById[annual.topSum[0]]?.nome || "Senza categoria" },
+            { label: "Categoria più usata", value: annual.topCount ? `${annual.topCount[1]} volte` : "—", hint: annual.topCount && catById[annual.topCount[0]]?.nome || "Senza categoria" },
           ]}
         />
       </div>
-      <Card className="mb-5 p-4">
+      <Card className="mb-4 p-4">
         <div className="flex items-center gap-3">
           {crescita >= 0 ? <TrendingUp className="h-5 w-5 shrink-0 text-up" aria-hidden="true" /> : <TrendingDown className="h-5 w-5 shrink-0 text-down" aria-hidden="true" />}
-          <p className="text-[15px] text-ink">
-            Patrimonio {crescita >= 0 ? "cresciuto" : "diminuito"} di <b className={crescita >= 0 ? "text-up" : "text-down"}>{eur(Math.abs(crescita))}</b>
-            {crescitaPct != null && <span className="text-muted"> ({crescita >= 0 ? "+" : "−"}{Math.abs(crescitaPct).toFixed(1)}%)</span>} rispetto a fine {year - 1}.
+          <p className="text-body text-ink">
+            Liquidità {crescita >= 0 ? "cresciuta" : "diminuita"} di <b className={crescita >= 0 ? "text-up" : "text-down"}>{eur(Math.abs(crescita))}</b>
+            {crescitaPct != null && <span className="text-muted"> ({crescita >= 0 ? "+" : "−"}{pct(Math.abs(crescitaPct))})</span>} rispetto a fine {year - 1}.
           </p>
         </div>
       </Card>
 
-      <Card className="p-5 mb-5">
-        <h2 className="mb-3 font-display text-lg text-ink">Spese mensili</h2>
-        <div className="h-60">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={annual.rows} barGap={3}>
-              <CartesianGrid vertical={false} stroke={GRID} />
-              <XAxis dataKey="mese" {...AXIS} />
-              <YAxis {...AXIS} width={44} />
-              <Tooltip content={<ChartTip />} cursor={CURSOR} />
-              <Bar dataKey="Spese" radius={[6, 6, 0, 0]} maxBarSize={46} animationDuration={900}>
-                {annual.rows.map((r, i) => <Cell key={i} fill="var(--down)" fillOpacity={r.futuro ? 0.15 : annual.maxSpesa && r.m === annual.maxSpesa.m ? 1 : 0.55} />)}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </Card>
-
-      <Card className="p-5 mb-5">
-        <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-          <h2 className="font-display text-lg text-ink">Andamento del patrimonio</h2>
+      <Card className="p-4 sm:p-6 mb-4">
+        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+          <h2 className="font-display text-lg text-ink">Andamento della liquidità</h2>
           <BtnGhost onClick={() => setCompare((v) => !v)} aria-pressed={compare} className={compare ? "!border-accent !text-accent-ink" : ""}>Confronta con {year - 1}</BtnGhost>
         </div>
         <div className="h-64">
@@ -345,29 +326,43 @@ export function Report({ txs, catById, monthStats, data }) {
               <XAxis dataKey="mese" {...AXIS} />
               <YAxis {...AXIS} width={52} />
               <Tooltip content={<ChartTip />} />
-              <Area type="monotone" dataKey={String(year)} name={`Patrimonio ${year}`} stroke="var(--accent)" strokeWidth={2.5} fill="var(--accent)" fillOpacity={0.12} animationDuration={1000} connectNulls={false} />
-              <Line type="monotone" dataKey="Risparmio accumulato" stroke="var(--up)" strokeWidth={2} dot={false} animationDuration={1100} connectNulls={false} />
-              {compare && <Line type="monotone" dataKey={String(year - 1)} name={`Patrimonio ${year - 1}`} stroke="var(--muted)" strokeWidth={1.5} strokeDasharray="5 4" dot={false} animationDuration={800} connectNulls={false} />}
+              <Area type="monotone" dataKey={String(year)} name={`Liquidità ${year}`} stroke="var(--accent)" strokeWidth={2.5} fill="var(--accent)" fillOpacity={0.12} animationDuration={1000} connectNulls={false} />
+              <Line type="monotone" dataKey="Variazione" name="Variazione da inizio anno" stroke="var(--up)" strokeWidth={2} dot={false} animationDuration={1100} connectNulls={false} />
+              {compare && <Line type="monotone" dataKey={String(year - 1)} name={`Liquidità ${year - 1}`} stroke="var(--muted)" strokeWidth={1.5} strokeDasharray="5 4" dot={false} animationDuration={800} connectNulls={false} />}
             </ComposedChart>
           </ResponsiveContainer>
         </div>
         <div className="flex gap-4 mt-2 text-xs text-muted flex-wrap">
-          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-accent" />Patrimonio {year}</span>
-          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-up" />Risparmio accumulato da inizio anno</span>
-          {compare && <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-muted" />Patrimonio {year - 1}</span>}
+          <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-accent" />Liquidità {year}</span>
+          <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-up" />Variazione da inizio anno</span>
+          {compare && <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-muted" />Liquidità {year - 1}</span>}
         </div>
       </Card>
 
-      <Card className="p-5">
-        <h2 className="mb-3 font-display text-lg text-ink">Mese per mese</h2>
-        <div className="overflow-x-auto -mx-1 px-1">
-          <table className="w-full min-w-104 text-[13px] sm:text-sm">
+      <Card className="p-4 sm:p-6">
+        <h2 className="mb-4 font-display text-lg text-ink">Mese per mese</h2>
+        {/* sul telefono cinque colonne non ci stanno: una riga per mese */}
+        <ul className="divide-y divide-line sm:hidden">
+          {annual.rows.filter((r) => r.Entrate || r.Spese || r.Investimenti).map((r) => (
+            <li key={r.m} className="py-3">
+              <div className="flex items-baseline justify-between gap-3 text-body">
+                <span className="text-ink">{r.mese}</span>
+                <span className={`font-semibold tabular-nums ${r.Risparmio < 0 ? "text-down" : "text-ink"}`}>{eur(r.Risparmio)}</span>
+              </div>
+              <p className="mt-1 flex flex-wrap gap-x-3 text-xs tabular-nums text-muted">
+                <span>Entrate {eur(r.Entrate)}</span><span>Spese {eur(r.Spese)}</span>{r.Investimenti > 0 && <span>Investito {eur(r.Investimenti)}</span>}
+              </p>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden sm:block overflow-x-auto -mx-1 px-1">
+          <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-muted">
                 <th className="py-2 pr-3 font-semibold">Mese</th>
                 <th className="py-2 pr-3 font-semibold text-right">Entrate</th>
                 <th className="py-2 pr-3 font-semibold text-right">Spese</th>
-                <th className="py-2 pr-3 font-semibold text-right">Investiti</th>
+                <th className="py-2 pr-3 font-semibold text-right">Investito</th>
                 <th className="py-2 font-semibold text-right">Risparmio</th>
               </tr>
             </thead>
@@ -377,7 +372,7 @@ export function Report({ txs, catById, monthStats, data }) {
                 const isBest = annual.maxRisp && r.m === annual.maxRisp.m && r.Risparmio > 0;
                 return (
                   <tr key={r.m} className="hover:bg-field-muted transition-colors">
-                    <td className={`py-2 pr-3 ${r.futuro ? "text-muted" : "text-ink"}`}>{r.mese} {isMax && <Flame className="ml-1 inline h-3.5 w-3.5 text-down" aria-label="Mese più costoso" />}{isBest && <Trophy className="ml-1 inline h-3.5 w-3.5 text-up" aria-label="Miglior risparmio" />}</td>
+                    <td className={`py-2 pr-3 ${r.futuro ? "text-muted" : "text-ink"}`}>{r.mese} {isMax && <Flame className="ml-1 inline h-4 w-4 text-down" aria-label="Mese più costoso" />}{isBest && <Trophy className="ml-1 inline h-4 w-4 text-up" aria-label="Miglior risparmio" />}</td>
                     <td className="py-2 pr-3 text-right tabular-nums text-up">{r.Entrate ? eur(r.Entrate) : "—"}</td>
                     <td className={`py-2 pr-3 text-right tabular-nums ${isMax ? "text-down font-medium" : "text-ink"}`}>{r.Spese ? eur(r.Spese) : "—"}</td>
                     <td className="py-2 pr-3 text-right tabular-nums text-muted">{r.Investimenti ? eur(r.Investimenti) : "—"}</td>
@@ -389,6 +384,8 @@ export function Report({ txs, catById, monthStats, data }) {
           </table>
         </div>
       </Card>
+        </>
+      )}
     </div>
   );
 }

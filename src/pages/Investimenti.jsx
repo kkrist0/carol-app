@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef } from "react";
-import { applyQuotes } from "../utils/finance";
-import { eur, monthKey, labelMk, labelMkShort, todayISO, uid, getCategoryGroups } from "../utils/helpers";
-import { PALETTE } from "../config/constants";
+import { applyQuotes, oldPricesDate, staleQuotes } from "../utils/finance";
+import { eur, fmtDate, monthKey, labelMk, todayISO, uid, getCategoryGroups } from "../utils/helpers";
+import { PALETTE, SNAPSHOT_AUTO } from "../config/constants";
 import { Info, Plus, RefreshCw } from "lucide-react";
 import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Segmented } from "../components/ui/Segmented";
 import { StatGroup } from "../components/ui/StatGroup";
 import { Meter } from "../components/ui/Meter";
-import { AXIS, GRID } from "../components/charts/chartTheme";
+import { AXIS, GRID, tinted } from "../components/charts/chartTheme";
 import { BtnPrimary, BtnGhost } from "../components/ui/Buttons";
 import { Input, Select, Label } from "../components/ui/Forms";
 import { Chip, CountEur } from "../components/ui/Typography";
@@ -45,8 +45,9 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
   const mercatoCaricaRef = useRef(null);
   const needAutoCarica = useRef(true);
 
+  // all'apertura solo le quotazioni vecchie, senza avvisi: chi vuole l'esito tocca il pulsante
   useEffect(() => {
-    aggiornaTutti();
+    aggiornaTutti(staleQuotes(pf?.aperte || []), true);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -67,7 +68,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
             d.portfolioSnapshots.push({
               mese: mk,
               valore: pf.valore,
-              note: "Autosalvataggio chiusura mercati"
+              note: SNAPSHOT_AUTO
             });
             d.portfolioSnapshots.sort((a, b) => a.mese.localeCompare(b.mese));
           }
@@ -102,6 +103,21 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
     return cat.id;
   };
 
+  // un mese si valuta quando è chiuso (l'ultimo giorno compreso), o se ha già una valutazione
+  const oggi = new Date();
+  const ultimoGiorno = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() + 1).getDate() === 1;
+  const mesiValutabili = (pf?.timeline || []).map((r) => r.mese)
+    .filter((mk) => mk < monthKey(oggi) || ultimoGiorno || (data.portfolioSnapshots || []).some((s) => s.mese === mk));
+
+  const apriValutazione = (mk) => {
+    const snapshot = (data.portfolioSnapshots || []).find((s) => s.mese === mk);
+    const valore = snapshot?.valore ?? pf?.timeline?.find((r) => r.mese === mk)?.Valore;
+    setSnapshotMonth(mk);
+    setSnapshotValue(valore ? String(valore).replace(".", ",") : "");
+    setSnapshotNote(snapshot?.note || "");
+    setSnapshotModalOpen(true);
+  };
+
   const handleTimelineClick = (state) => {
   if (!state) return;
 
@@ -112,37 +128,32 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
   }
 
   const mk = itemData?.mese;
-  const valore = itemData?.Valore;
-
   if (!mk) return;
+  if (mesiValutabili.includes(mk)) apriValutazione(mk);
+  else notify("Il mese in corso si salva da solo l'ultimo giorno, dopo le 18.");
+  };
 
-  const snapshot = (data.portfolioSnapshots || []).find((s) => s.mese === mk);
-  const currentMk = monthKey(new Date().toISOString());
-  
-  if (mk === currentMk && !snapshot) {
-    notify("Lo snapshot per questo mese verrà creato in automatico l'ultimo giorno dopo le 18:00.");
-    return; 
-  }
-
-  setSnapshotMonth(mk);
-  
-  if (snapshot) {
-    setSnapshotValue(String(snapshot.valore).replace(".", ","));
-    setSnapshotNote(snapshot.note || "");
-  } else if (valore != null) {
-    setSnapshotValue(String(valore).replace(".", ","));
-    setSnapshotNote("");
-  } else {
-    setSnapshotValue("");
-    setSnapshotNote("");
-  }
-  setSnapshotModalOpen(true);
+  const delTrade = (id) => {
+    const indice = trades.findIndex((t) => t.id === id);
+    const op = trades[indice];
+    if (!op) return;
+    const movimento = data.transactions.find((t) => t.id === op.linkedTxId && !t.deletedAt);
+    update((d) => { trashLinkedTx(d, [op]); d.trades = d.trades.filter((t) => t.id !== id); return d; });
+    notify("Operazione eliminata", { undo: () => {
+      update((d) => {
+        if (!d.trades.some((t) => t.id === id)) d.trades.splice(indice, 0, op);
+        const tx = movimento && d.transactions.find((t) => t.id === movimento.id);
+        if (tx) delete tx.deletedAt;
+        return d;
+      });
+      notify("Operazione ripristinata");
+    } });
   };
 
   const saveManualSnapshot = () => {
     const valore = Number(String(snapshotValue || "").replace(/,/g, "."));
     if (!snapshotMonth || !Number.isFinite(valore) || valore <= 0) {
-      notify("Inserisci un valore valido prima di salvare.");
+      notify("Inserisci un valore valido prima di salvare.", { error: true });
       return;
     }
     update((d) => {
@@ -216,15 +227,15 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
     return d; 
   });
 
-  async function aggiornaTutti() {
-    if (!pf?.aperte?.length || !marketData?.quote) return;
+  async function aggiornaTutti(lista = pf?.aperte, silenzioso = false) {
+    if (!lista?.length || !marketData?.quote) return;
     setAggiornando(true);
     let ok = 0; 
     const falliti = [];
-    for (const a of pf.aperte) {
+    for (const a of lista) {
       try {
         const q = await marketData.quote(a, { forza: true });
-        const quotazione = { prezzo: q.prezzo, varGiorno: q.variazione, valuta: q.valuta || a.valuta, fonte: q.fonte, ts: new Date().toISOString() };
+        const quotazione = { prezzo: q.prezzo, varGiorno: q.variazione, fonte: q.fonte, ts: new Date().toISOString() };
         update((d) => applyQuotes(d, { [a.id]: quotazione }, todayISO()));
         ok++;
       } catch (e) { 
@@ -232,11 +243,13 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
       }
     }
     setAggiornando(false);
+    if (silenzioso) return;
     setEsitoAgg(falliti.length ? { ok, falliti } : null);
     notify(falliti.length ? `Quotazioni aggiornate: ${ok}, non riuscite: ${falliti.length}` : `${ok} quotazioni aggiornate`);
   };
 
   const plTone = (pf?.pl || 0) >= 0 ? "text-up" : "text-down";
+  const prezziDel = oldPricesDate(pf?.aperte || [], todayISO());
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
@@ -244,11 +257,11 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
         title="Investimenti"
         tabs={<Segmented label="Vista" value={vista} onChange={setVista} options={[{ value: "portafoglio", label: "Portafoglio" }, { value: "mercato", label: "Mercato" }]} />}
         secondary={vista === "portafoglio" && (
-          <BtnGhost onClick={aggiornaTutti} disabled={aggiornando || !pf?.aperte?.length}>
+          <BtnGhost onClick={() => aggiornaTutti()} disabled={aggiornando || !pf?.aperte?.length}>
             {aggiornando ? <><Spinner />Aggiorno…</> : <><RefreshCw className="h-4 w-4" aria-hidden="true" /><span className="sm:hidden">Aggiorna quotazioni</span><span className="max-sm:hidden">Quotazioni</span></>}
           </BtnGhost>
         )}
-        primary={<BtnPrimary onClick={() => setAssetModal({})}><Plus className="h-4 w-4" aria-hidden="true" /><span className="sm:hidden">Nuovo</span><span className="max-sm:hidden">Strumento</span></BtnPrimary>}
+        primary={<BtnPrimary onClick={() => setAssetModal({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo strumento</BtnPrimary>}
       />
 
       {vista === "mercato" ? (
@@ -281,7 +294,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                 <Info className="h-5 w-5 shrink-0 text-warn" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-warn">{esitoAgg.ok > 0 ? `${esitoAgg.ok} quotazioni aggiornate, ` : ""}{esitoAgg.falliti.length === 1 ? "1 quotazione non recuperata" : `${esitoAgg.falliti.length} quotazioni non recuperate`}</p>
-                  <p className="text-xs text-muted mt-0.5">{esitoAgg.falliti[0]?.nome}: {esitoAgg.falliti[0]?.suggerimento || esitoAgg.falliti[0]?.motivo}</p>
+                  <p className="text-xs text-muted mt-1">{esitoAgg.falliti[0]?.nome}: {esitoAgg.falliti[0]?.suggerimento || esitoAgg.falliti[0]?.motivo}</p>
                   <p className="text-xs text-muted mt-1">Puoi sempre inserire il prezzo a mano dal dettaglio dello strumento.</p>
                 </div>
                 <button onClick={() => setEsitoAgg(null)} className="-my-3 -mr-2 min-h-11 min-w-11 px-2 text-xs text-muted hover:text-ink transition-colors">Chiudi</button>
@@ -298,7 +311,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                   <button 
                     key={e.t} 
                     onClick={() => setAssetModal({ nome: e.nome, ticker: e.t, isin: e.isin, tipo: "ETF", mercato: e.borsa, valuta: e.val, area: AREE?.includes(e.area) ? e.area : "Globale", settore: SETTORI?.includes(e.settore) ? e.settore : "Diversificato" })}
-                    className="px-2.5 py-1.5 rounded-full bg-raised border border-line text-xs text-ink hover:bg-field-muted hover:text-ink transition-all"
+                    className="px-3 py-2 rounded-full bg-raised border border-line text-xs text-ink hover:bg-field-muted hover:text-ink transition-all"
                   >
                     + {e.t}
                   </button>
@@ -312,15 +325,16 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
           ) : (
             <>
               {/* Hero Portafoglio */}
-              <Card className="mb-5 p-5 sm:p-6">
+              <Card className="mb-4 p-4 sm:p-6">
                 <div className="relative flex flex-wrap items-end justify-between gap-4">
                   <div>
                     <p className="text-sm text-muted mb-1">Valore del portafoglio</p>
                     <CountEur value={pf?.valore || 0} cls="font-display text-4xl sm:text-5xl text-ink tabular-nums" />
                     <div className="mt-2 flex items-center gap-2 flex-wrap">
                       <Chip tone={(pf?.pl || 0) >= 0 ? "up" : "down"}>{(pf?.pl || 0) >= 0 ? "+" : "−"}{eur(Math.abs(pf?.pl || 0))} ({pct(pf?.plPct || 0)})</Chip>
-                      {pf?.varGiorno !== 0 && <Chip tone={(pf?.varGiorno || 0) >= 0 ? "up" : "down"}>oggi {(pf?.varGiorno || 0) >= 0 ? "+" : "−"}{eur(Math.abs(pf?.varGiorno || 0))}</Chip>}
+                      {pf?.varGiorno !== 0 && !prezziDel && <Chip tone={(pf?.varGiorno || 0) >= 0 ? "up" : "down"}>oggi {(pf?.varGiorno || 0) >= 0 ? "+" : "−"}{eur(Math.abs(pf?.varGiorno || 0))}</Chip>}
                     </div>
+                    {prezziDel && <p className="mt-2 text-xs text-warn">Prezzi del {fmtDate(prezziDel)}</p>}
                   </div>
                   <div className="text-right">
                     <p className="text-xs text-muted">Capitale investito</p>
@@ -328,12 +342,12 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                   </div>
                 </div>
                 {pf?.senzaPrezzi && (
-                  <p className="text-xs text-warn mt-3">Alcuni strumenti non hanno un prezzo: aggiorna le quotazioni o inseriscilo a mano dal dettaglio.</p>
+                  <p className="text-xs text-warn mt-4">Alcuni strumenti non hanno un prezzo: aggiorna le quotazioni o inseriscilo a mano dal dettaglio.</p>
                 )}
               </Card>
 
               {/* KPI Cards */}
-              <div className="mb-5">
+              <div className="mb-4">
                 <StatGroup
                   items={[
                     { label: "Profitto o perdita", value: eur(pf?.pl || 0), hint: pct(pf?.plPct || 0), tone: plTone },
@@ -345,16 +359,22 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
               </div>
 
               {/* Grafici principali */}
-              <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 mb-5">
-                <Card className="lg:col-span-3 p-5">
+              <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-4">
+                <Card className="lg:col-span-3 p-4 sm:p-6">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                    <h2 className="font-display text-lg text-ink">Capitale investito nel tempo</h2>
+                    <div>
+                      <h2 className="font-display text-lg text-ink">Valore e capitale investito</h2>
+                      <p className="mt-1 flex gap-3 text-xs text-muted">
+                        <span className="flex items-center gap-2"><span aria-hidden="true" className="h-1 w-3 bg-accent" />Valore</span>
+                        <span className="flex items-center gap-2"><span aria-hidden="true" className="h-1 w-3 bg-muted" />Capitale investito</span>
+                      </p>
+                    </div>
                     <Segmented
                       label="Periodo del grafico"
                       className="self-start sm:self-auto"
                       value={chartRange}
                       onChange={setChartRange}
-                      options={[{ value: 6, label: "6M" }, { value: 12, label: "1A" }, { value: 36, label: "3A" }, { value: "all", label: "Tutto" }]}
+                      options={[{ value: 6, label: "6M", title: "Ultimi 6 mesi" }, { value: 12, label: "1Y", title: "Ultimo anno" }, { value: 36, label: "3Y", title: "Ultimi 3 anni" }, { value: "all", label: "TUTTO", title: "Tutto lo storico" }]}
                     />
                   </div>
                   <div className="h-52 sm:h-60">
@@ -369,39 +389,42 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                       </ComposedChart>
                     </ResponsiveContainer>
                   </div>
-                  <p className="text-xs text-muted mt-2">Clicca un punto del grafico per salvare il valore di mercato a fine mese.</p>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                    <p className="min-w-0 flex-1 basis-48 text-xs text-muted">L'ultimo giorno del mese il valore si salva da solo. I mesi passati si registrano o correggono a mano.</p>
+                    {mesiValutabili.length > 0 && <BtnGhost onClick={() => apriValutazione(mesiValutabili.at(-1))}>Registra valore del mese</BtnGhost>}
+                  </div>
                   {(pf?.portfolioSnapshots || []).length > 0 && (
                     <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-ink">
                       {pf.portfolioSnapshots.slice(-4).reverse().map((s) => (
-                        <div key={s.mese} className="rounded-[10px] bg-raised border border-line p-2">
-                          <div className="flex items-center justify-between gap-3">
+                        <button type="button" key={s.mese} onClick={() => apriValutazione(s.mese)} aria-label={`Modifica la valutazione di ${labelMk(s.mese)}`} className="min-w-0 rounded-xl bg-raised border border-line p-2 text-left hover:bg-field-muted">
+                          <span className="flex items-center justify-between gap-3">
                             <span>{labelMk(s.mese)}</span>
                             <span className="font-semibold tabular-nums">{eur(s.valore)}</span>
-                          </div>
-                          <p className="text-xs text-muted mt-1 truncate">{s.note || "Salvato dal grafico"}</p>
-                        </div>
+                          </span>
+                          <span className="block text-xs text-muted mt-1 truncate">{s.note || "Registrato a mano"}</span>
+                        </button>
                       ))}
                     </div>
                   )}
                 </Card>
 
-                <Card className="lg:col-span-2 p-5">
-                  <h2 className="mb-3 font-display text-lg text-ink">Allocazione</h2>
+                <Card className="lg:col-span-2 p-4 sm:p-6">
+                  <h2 className="mb-4 font-display text-lg text-ink">Allocazione</h2>
                   <div className="flex flex-col sm:flex-row lg:flex-col sm:items-center lg:items-stretch gap-3">
                     <div className="h-40 w-full sm:w-1/2 lg:w-full shrink-0">
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie data={pf?.perAsset || []} dataKey="value" innerRadius="55%" outerRadius="85%" paddingAngle={3} animationDuration={1000}>
-                            {(pf?.perAsset || []).map((e, i) => <Cell key={i} fill={e.fill} stroke="transparent" />)}
+                            {(pf?.perAsset || []).map((e, i) => <Cell key={i} style={{ fill: tinted(e.fill) }} stroke="transparent" />)}
                           </Pie>
                           <Tooltip content={<ChartTip />} />
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
-                    <div className="grid flex-1 grid-cols-1 gap-y-1.5 text-sm">
+                    <div className="grid flex-1 grid-cols-1 gap-y-2 text-sm">
                       {(pf?.perAsset || []).slice(0, 8).map((d) => (
                         <div key={d.name} className="flex items-center justify-between gap-2 min-w-0">
-                          <span className="flex items-center gap-1.5 text-ink truncate"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: d.fill }} />{d.name}</span>
+                          <span className="flex items-center gap-2 text-ink truncate"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: d.fill }} />{d.name}</span>
                           <span className="text-muted tabular-nums shrink-0">{d.peso?.toFixed(0)}%</span>
                         </div>
                       ))}
@@ -412,24 +435,24 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
               </div>
 
               {/* Posizioni */}
-              <Card className="p-4 sm:p-5 mb-5">
-                <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+              <Card className="p-4 sm:p-6 mb-4">
+                <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
                   <h2 className="font-display text-lg text-ink">Posizioni</h2>
-                  <BtnGhost onClick={() => setTradeModal({})}><Plus className="h-4 w-4" aria-hidden="true" />Operazione</BtnGhost>
+                  <BtnGhost onClick={() => setTradeModal({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuova operazione</BtnGhost>
                 </div>
                 <div className="space-y-2">
                   {(pf?.posizioni || []).map((p, i) => (
                     <button 
                       key={p.id} 
                       onClick={() => setDettaglio(p.id)}
-                      className="flex w-full items-center gap-3 rounded-[10px] border border-line bg-raised p-3 text-left transition-colors hover:border-edge hover:bg-field-muted"
+                      className="flex w-full items-center gap-3 rounded-xl border border-line bg-raised p-3 text-left transition-colors hover:border-edge hover:bg-field-muted"
                     >
                       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-semibold text-ink max-[359px]:hidden" style={{ background: PALETTE[i % PALETTE.length] + "40" }}>
                         {(p.ticker || p.nome).slice(0, 4)}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm text-ink truncate">{p.nome}</p>
-                        <p className="text-xs text-muted truncate">
+                        <p className="text-sm text-ink break-words">{p.nome}</p>
+                        <p className="text-xs text-muted">
                           {p.qta > 0 ? `${p.qta.toLocaleString("it-IT", { maximumFractionDigits: 4 })} quote, medio ${eur(p.medio)}` : "posizione chiusa"}
                           {p.prezzo ? `, ultimo ${eur(p.prezzo)}` : ", prezzo mancante"}
                         </p>
@@ -451,7 +474,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                   const tot = dati.reduce((s, d) => s + d.value, 0) || 1;
                   return (
                     <Card key={titolo} className="p-4">
-                      <h2 className="mb-2.5 text-sm font-semibold text-muted">{titolo}</h2>
+                      <h2 className="mb-2 text-sm font-semibold text-muted">{titolo}</h2>
                       <div className="space-y-2">
                         {dati.map((d) => (
                           <div key={d.name}>
@@ -459,7 +482,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                               <span className="text-ink truncate">{d.name}</span>
                               <span className="text-muted tabular-nums">{((d.value / tot) * 100).toFixed(0)}%</span>
                             </div>
-                            <Meter className="h-1.5" label={`${d.name}: ${((d.value / tot) * 100).toFixed(0)}%`} max={tot} segments={[{ key: d.name, value: d.value, color: d.fill }]} />
+                            <Meter className="h-2" label={`${d.name}: ${((d.value / tot) * 100).toFixed(0)}%`} max={tot} segments={[{ key: d.name, value: d.value, color: d.fill }]} />
                           </div>
                         ))}
                         {!dati.length && <p className="text-xs text-muted">Nessun dato.</p>}
@@ -482,9 +505,9 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <Label>Periodo</Label>
-              <Select value={snapshotMonth} onChange={(e) => setSnapshotMonth(e.target.value)}>
-                {(pf?.timeline?.length ? pf.timeline : [{ mese: monthKey(new Date()), label: labelMkShort(monthKey(new Date())) }]).map((row) => (
-                  <option key={row.mese} value={row.mese}>{labelMk(row.mese)}</option>
+              <Select value={snapshotMonth} onChange={(e) => apriValutazione(e.target.value)}>
+                {mesiValutabili.map((mk) => (
+                  <option key={mk} value={mk}>{labelMk(mk)}</option>
                 ))}
               </Select>
             </div>
@@ -507,7 +530,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
           </div>
           <p className="text-xs text-muted">Inserisci un valore manuale o modifica quello esistente per questo mese. Il grafico usa la valutazione manuale quando presente.</p>
         </div>
-        <div className="modal-actions flex justify-end gap-3 mt-5">
+        <div className="modal-actions flex justify-end gap-3 mt-6">
           <BtnGhost onClick={() => setSnapshotModalOpen(false)}>Annulla</BtnGhost>
           <BtnPrimary onClick={saveManualSnapshot}>Salva valutazione</BtnPrimary>
         </div>
@@ -521,7 +544,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
           onTrade={(assetId) => setTradeModal({ assetId })}
           onPrezzo={(v) => setPrezzo(dettaglio, { prezzo: v, ts: new Date().toISOString(), fonte: "manuale" })}
           onDelete={(a) => setConfirmDlg({ msg: `Eliminare "${a.nome}" e le sue ${a.ops.length} operazioni? I movimenti collegati andranno nel cestino.`, onOk: () => { update((d) => { trashLinkedTx(d, d.trades.filter((t) => t.assetId === a.id)); d.assets = d.assets.filter((x) => x.id !== a.id); d.trades = d.trades.filter((t) => t.assetId !== a.id); delete d.quotes[a.id]; return d; }); setDettaglio(null); notify("Strumento eliminato"); } })}
-          onDelTrade={(id) => update((d) => { trashLinkedTx(d, d.trades.filter((t) => t.id === id)); d.trades = d.trades.filter((t) => t.id !== id); return d; })} 
+          onDelTrade={delTrade}
         />
       )}
     </div>

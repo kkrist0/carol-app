@@ -5,13 +5,20 @@ import { Segmented } from "../ui/Segmented";
 import Modal from "../ui/Modal";
 import { BtnGhost, BtnPrimary, BtnDanger } from "../ui/Buttons";
 import { metodiEntrata, metodiSpesa } from "../../config/constants";
+import { PrimiPassi } from "./PrimiPassi";
 import { DescrizioneConLogo } from "./DescrizioneConLogo";
 import { ContaSubito } from "./ContaSubito";
-import { keptContaDal } from "../../utils/finance";
+import { keptContaDal, suggestTx } from "../../utils/finance";
 
 export function TxModal(props) {
+  const { open, tx, data, update, onClose } = props;
+  if (!open) return null;
+  // senza conti o categorie il modulo non si può compilare: si creano qui e poi compare
+  if (!tx?.id && (!data.accounts.length || (!data.categories.length && tx?.tipo !== "trasferimento"))) {
+    return <Modal open onClose={onClose} title="Prima di iniziare"><PrimiPassi data={data} update={update} /></Modal>;
+  }
   // montato solo da aperto: i campi non si azzerano se i dati cambiano mentre si scrive
-  return props.open ? <TxForm key={props.tx?.id || "new"} {...props} /> : null;
+  return <TxForm key={tx?.id || "new"} {...props} />;
 }
 
 function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
@@ -25,6 +32,23 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
 
   // il movimento che si modifica non fa da esempio a se stesso
   const history = useMemo(() => data.transactions.filter((t) => t.id !== tx?.id), [data.transactions, tx?.id]);
+  // nei movimenti nuovi, i campi non ancora toccati seguono la descrizione e le abitudini
+  const proponi = (f) => {
+    if (isEdit || f.tipo === "trasferimento") return f;
+    const s = suggestTx(history, data.accounts, { tipo: f.tipo, note: f.note, conto: f.scelti.conto ? f.conto : undefined });
+    const nota = data.categories.some((c) => c.id === s.categoria);
+    return {
+      ...f,
+      conto: s.conto,
+      metodo: f.scelti.metodo ? f.metodo : s.metodo,
+      ...(f.scelti.categoria ? {} : {
+        categoria: nota ? s.categoria : "",
+        sottocategoria: nota ? s.sottocategoria : "",
+        gruppo: nota ? s.gruppo : "",
+      }),
+    };
+  };
+
   const [form, setForm] = useState(() => {
     const initialTipo = tx?.tipo || "spesa";
     const initialConto = tx?.conto || data.accounts[0]?.id || "";
@@ -38,7 +62,8 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
     let defaultMetodo = initialTipo === "entrata" ? metodiEntrata[0] : metodiSpesa[0];
     if (initialTipo === "trasferimento") defaultMetodo = "Trasferimento";
 
-    return { 
+    return proponi({ 
+      scelti: { conto: !!tx?.conto, categoria: !!tx?.categoria, metodo: !!tx?.metodo },
       tipo: initialTipo, 
       importo: tx?.importo || "", 
       data: tx?.data || todayISO(),
@@ -55,7 +80,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
       tripId: tx?.tripId,
       ricevuta: tx?.ricevuta,
       contaDal: tx?.contaDal,
-    };
+    });
   });
   
   const isTr = form.tipo === "trasferimento";
@@ -64,6 +89,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
   const spendGroups = catGroups.filter((g) => g !== "Entrate");
   const showGroupSelect = !isTr && form.tipo !== "entrata" && spendGroups.length > 1;
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const scegli = (k, patch) => setForm((f) => proponi({ ...f, ...patch, scelti: { ...f.scelti, [k]: true } }));
 
   let metodiAttuali = form.tipo === "entrata" ? [...metodiEntrata] : [...metodiSpesa];
   
@@ -87,6 +113,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
       const gruppo = form.gruppo || (spendGroups[0] || (form.tipo === "entrata" ? "Entrate" : "Wants"));
       onSave({
         ...form,
+        scelti: undefined,
         contoDest: undefined,
         tripId: form.tipo === "spesa" ? form.tripId : undefined,
         ricevuta: form.tipo === "spesa" ? form.ricevuta : undefined,
@@ -119,31 +146,20 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
             newNote = ""; 
           }
 
-          return { 
+          return proponi({ 
             ...f, 
+            scelti: tipo === f.tipo ? f.scelti : { ...f.scelti, categoria: false },
             tipo,
             categoria: tipo === f.tipo ? f.categoria : "", 
             sottocategoria: "",
             metodo: tipo === "trasferimento" ? "Trasferimento" : (newMetodi.includes(f.metodo) ? f.metodo : newMetodi[0]),
             note: newNote
-          };
+          });
         });
         }}
       />
-      {isTr && <p className="text-sm text-muted mb-3 -mt-1">Sposta denaro tra i tuoi conti: non conta come spesa né come entrata, e il patrimonio totale resta invariato.</p>}
-      <div className="space-y-3">
-        {/* DESCRIZIONE */}
-        <DescrizioneConLogo
-          label="Descrizione"
-          placeholder={form.tipo === "entrata" ? "Descrizione entrata…" : "Descrizione spesa…"}
-          value={form.note}
-          onChange={(v) => set("note", v)}
-          compagnia={form.compagnia}
-          onCompagnia={(v) => set("compagnia", v)}
-          history={history}
-          semplice={isTr}
-        />
-        
+      {isTr && <p className="text-sm text-muted mb-4 -mt-1">Sposta denaro tra i tuoi conti: non conta come spesa né come entrata, e il patrimonio totale resta invariato.</p>}
+      <div className="space-y-4">
         {/* IMPORTO E DATA */}
         <div className="flex w-full gap-3">
           <div className="flex-1 min-w-0">
@@ -154,6 +170,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
               step="0.01" 
               min="0.01"
               required
+              data-autofocus={isEdit ? undefined : true}
               placeholder="0,00" 
               value={form.importo} 
               onChange={(e) => set("importo", e.target.value)}
@@ -172,12 +189,24 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
           </div>
         </div>
 
+        {/* DESCRIZIONE */}
+        <DescrizioneConLogo
+          label="Descrizione"
+          placeholder={form.tipo === "entrata" ? "Descrizione entrata…" : "Descrizione spesa…"}
+          value={form.note}
+          onChange={(v) => setForm((f) => proponi({ ...f, note: v }))}
+          compagnia={form.compagnia}
+          onCompagnia={(v) => set("compagnia", v)}
+          history={history}
+          semplice={isTr}
+        />
+        
         <ContaSubito data={form.data} value={form.contaDal} onChange={(v) => set("contaDal", v)} />
 
         {isTr ? (
           <>
             {/* TRASFERIMENTI: CONTI */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-4">
               <div className="min-w-0">
                 <Label>Dal conto</Label>
                 <Select 
@@ -226,11 +255,11 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
         ) : (
           <>
             {/* CONTO E METODO AFFIANCATI */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="min-w-0"><Label>Conto</Label><Select required value={form.conto} onChange={(e) => set("conto", e.target.value)}>{contoMancante(form.conto)}{data.accounts.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select></div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="min-w-0"><Label>Conto</Label><Select required value={form.conto} onChange={(e) => scegli("conto", { conto: e.target.value })}>{contoMancante(form.conto)}{data.accounts.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select></div>
               <div className="min-w-0">
                 <Label>Metodo</Label>
-                <Select value={form.metodo} onChange={(e) => set("metodo", e.target.value)}>
+                <Select value={form.metodo} onChange={(e) => scegli("metodo", { metodo: e.target.value })}>
                   {metodiAttuali.map((m) => <option key={m}>{m}</option>)}
                 </Select>
               </div>
@@ -247,12 +276,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
                   const id = e.target.value;
                   const cat = data.categories.find((c) => c.id === id);
                   const groups = cat ? getCategoryGroups(cat) : [];
-                  setForm((f) => ({ 
-                    ...f, 
-                    categoria: id, 
-                    sottocategoria: "", 
-                    gruppo: groups.includes(f.gruppo) ? f.gruppo : groups[0] || "" 
-                  }));
+                  scegli("categoria", { categoria: id, sottocategoria: "", gruppo: groups.includes(form.gruppo) ? form.gruppo : groups[0] || "" });
                 }}
               >
                 <option value="">Seleziona categoria...</option>
@@ -261,7 +285,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
                   .filter((c) => form.tipo === "entrata" ? getCategoryGroups(c).includes("Entrate") : !getCategoryGroups(c).includes("Entrate"))
                   .sort((a, b) => a.ordine - b.ordine)
                   .map((c) => (
-                    <option key={c.id} value={c.id}>{c.icona} {c.nome}</option>
+                    <option key={c.id} value={c.id}>{c.nome}</option>
                   ))
                 }
               </Select>
@@ -310,7 +334,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
         </div>
         <div className="flex flex-row items-center gap-2 sm:gap-3 shrink-0">
           <BtnGhost onClick={onClose}>Annulla</BtnGhost>
-          <BtnPrimary onClick={submit}>{isEdit ? "Salva" : isTr ? "Trasferisci" : "Aggiungi"}</BtnPrimary>
+          <BtnPrimary onClick={submit}>{isEdit ? "Salva movimento" : isTr ? "Trasferisci" : form.tipo === "entrata" ? "Aggiungi entrata" : "Aggiungi spesa"}</BtnPrimary>
         </div>
       </div>
     </Modal>

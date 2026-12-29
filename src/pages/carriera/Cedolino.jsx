@@ -63,7 +63,7 @@ export function CedolinoBox({ payslipId, valore, bozza, onChange, notify }) {
   const vuoto = !valore;
   return (
     <div>
-      <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+      <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
         <label className="text-xs text-muted">
           Cedolino
         </label>
@@ -110,7 +110,7 @@ export function CedolinoBox({ payslipId, valore, bozza, onChange, notify }) {
             gestisciFile(e.dataTransfer.files?.[0]);
           }}
           onClick={() => inputRef.current?.click()}
-          className={`rounded-[10px] border border-dashed p-4 text-center cursor-pointer transition-all ${
+          className={`rounded-xl border border-dashed p-4 text-center cursor-pointer transition-all ${
             drag
               ? "border-accent bg-accent-soft"
               : "border-edge hover:border-edge hover:bg-field-muted"
@@ -123,15 +123,16 @@ export function CedolinoBox({ payslipId, valore, bozza, onChange, notify }) {
             </span>
           ) : (
             <>
-              <p className="text-sm text-ink">Trascina qui il cedolino</p>
-              <p className="text-xs text-muted mt-0.5">
-                PDF o immagine, oppure tocca per sceglierlo
+              <p className="text-sm text-ink">
+                <span className="pointer-coarse:hidden">Trascina qui il cedolino o scegli il file</span>
+                <span className="hidden pointer-coarse:inline">Scegli il cedolino</span>
               </p>
+              <p className="text-xs text-muted mt-1">PDF o immagine</p>
             </>
           )}
         </div>
       ) : (
-        <div className="rounded-[10px] bg-raised border border-line p-3 flex items-center gap-3">
+        <div className="rounded-xl bg-raised border border-line p-3 flex items-center gap-3">
           <span className="w-11 h-11 rounded-lg grid place-items-center text-lg shrink-0 overflow-hidden bg-raised border border-line">
             {anteprima?.mime?.startsWith("image/") ? (
               <img
@@ -159,18 +160,18 @@ export function CedolinoBox({ payslipId, valore, bozza, onChange, notify }) {
                 : "in caricamento…"}
             </p>
           </div>
-          <div className="flex gap-1.5 shrink-0">
+          <div className="flex gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setVisore(true)}
-              className="px-2.5 py-1.5 rounded-full bg-raised border border-line text-xs text-ink hover:bg-field-muted transition-all"
+              className="px-3 py-2 rounded-full bg-raised border border-line text-xs text-ink hover:bg-field-muted transition-all"
             >
               Apri
             </button>
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="px-2.5 py-1.5 rounded-full bg-raised border border-line text-xs text-ink hover:bg-field-muted transition-all"
+              className="px-3 py-2 rounded-full bg-raised border border-line text-xs text-ink hover:bg-field-muted transition-all"
             >
               Sostituisci
             </button>
@@ -195,9 +196,9 @@ export function CedolinoBox({ payslipId, valore, bozza, onChange, notify }) {
           e.target.value = "";
         }}
       />
-      {errore && <p className="text-xs text-warn mt-1.5">{errore}</p>}
+      {errore && <p className="text-xs text-warn mt-2">{errore}</p>}
       {!modoLink && vuoto && (
-        <p className="text-xs text-muted mt-1.5">
+        <p className="text-xs text-muted mt-2">
           Il file resta in locale su questo dispositivo; in alternativa puoi collegare un URL esterno.
         </p>
       )}
@@ -289,9 +290,9 @@ export function VisoreCedolino({ valore, dati, onClose }) {
         <p className="text-sm text-ink truncate min-w-0">
           {valore?.nome || "Cedolino"}
         </p>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {isImg && (
-            <div className="hidden sm:flex items-center gap-1.5">
+            <div className="hidden sm:flex items-center gap-2">
               <button
                 onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
                 className="w-9 h-9 rounded-full bg-raised border border-line text-ink hover:bg-field-muted transition-all"
@@ -312,7 +313,7 @@ export function VisoreCedolino({ valore, dati, onClose }) {
                   setZoom(1);
                   setPos({ x: 0, y: 0 });
                 }}
-                className="px-2.5 h-9 rounded-full bg-raised border border-line text-xs text-ink hover:bg-field-muted transition-all"
+                className="px-3 h-9 rounded-full bg-raised border border-line text-xs text-ink hover:bg-field-muted transition-all"
               >
                 Adatta
               </button>
@@ -367,7 +368,7 @@ export function VisoreCedolino({ valore, dati, onClose }) {
         )}
       </div>
       <div
-        className="sm:hidden shrink-0 border-t border-line px-3 pt-2.5 flex items-center gap-2"
+        className="sm:hidden shrink-0 border-t border-line px-3 pt-3 flex items-center gap-2"
         style={{
           paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.625rem)",
         }}

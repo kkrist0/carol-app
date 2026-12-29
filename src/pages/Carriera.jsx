@@ -4,6 +4,9 @@ import { cents } from "../utils/finance";
 import { cedoliniStore } from "../services/cedoliniStore";
 import { contrattoInCorso, useCarrieraStats } from "../hooks/useCarriera";
 import { PageHeader } from "../components/ui/PageHeader";
+import { Card } from "../components/ui/Card";
+import { BtnPrimary } from "../components/ui/Buttons";
+import { EmptyState } from "../components/ui/Typography";
 import { Segmented } from "../components/ui/Segmented";
 import { PeriodStepper } from "../components/ui/PeriodStepper";
 import { SezioneStipendio } from "./carriera/SezioneStipendio";
@@ -27,7 +30,7 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
   const salvaBusta = async (b, allegato) => {
     const nomeMese = labelMk(b.mese).toLowerCase();
     if ((data.payslips || []).some((p) => p.mese === b.mese && p.id !== b.id)) {
-      notify(`C'è già una busta di ${nomeMese}: modifica quella`);
+      notify(`C'è già una busta di ${nomeMese}: modifica quella`, { error: true });
       return;
     }
     const prima = (data.payslips || []).find((p) => p.id === b.id);
@@ -35,7 +38,7 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
       if (allegato && b.cedolino?.tipo === "file") await cedoliniStore.salva(b.id, allegato);
       else if (prima?.cedolino?.tipo === "file" && b.cedolino?.tipo !== "file") await cedoliniStore.elimina(b.id);
     } catch {
-      notify("Allegato non salvato: spazio esaurito o archivio non disponibile");
+      notify("Allegato non salvato: spazio esaurito o archivio non disponibile", { error: true });
       return;
     }
     update((d) => {
@@ -52,13 +55,15 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
 
   const eliminaBusta = (b) =>
     setConfirmDlg({
-      msg: `Eliminare la busta paga di ${labelMk(b.mese).toLowerCase()}?`,
+      title: "Eliminare la busta paga?",
+      msg: `La busta di ${labelMk(b.mese).toLowerCase()} e il suo allegato vengono eliminati.`,
       onOk: () => {
         cedoliniStore.elimina(b.id);
         update((d) => {
           d.payslips = d.payslips.filter((x) => x.id !== b.id);
           return d;
         });
+        setBustaEdit(null);
         notify("Busta paga eliminata");
       },
     });
@@ -138,15 +143,20 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
         tabs={<Segmented label="Sezione" value={tab} onChange={setTab} options={[{ value: "stipendio", label: "Stipendio" }, { value: "tfr", label: "TFR" }, { value: "contratti", label: "Contratti" }]} />}
         secondary={tab !== "contratti" && <PeriodStepper label={anno} onPrev={() => setAnno((y) => y - 1)} onNext={() => setAnno((y) => y + 1)} />}
       />
-      <p className="mb-4 text-sm text-muted">Sezione informativa: non modifica conti e patrimonio.</p>
+      <p className="mb-4 text-sm text-muted">Buste paga e TFR non toccano i saldi dei conti. Il TFR può essere incluso nel Patrimonio dal Riepilogo.</p>
 
-      {tab === "stipendio" && (
+      {tab === "stipendio" && !st.jobs.length && !st.payslips.length && (
+        <Card className="p-4 sm:p-6 text-center">
+          <EmptyState text="Aggiungi il tuo contratto: da lì compili le buste paga, anche un anno intero in una volta." />
+          <BtnPrimary onClick={() => { setTab("contratti"); setJobEdit({}); }}>Aggiungi il contratto</BtnPrimary>
+        </Card>
+      )}
+      {tab === "stipendio" && (st.jobs.length > 0 || st.payslips.length > 0) && (
         <SezioneStipendio
           {...{
             st,
             anno,
             setBustaEdit,
-            eliminaBusta,
             setGenOpen,
           }}
         />
@@ -165,6 +175,7 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
         anno={anno}
         onClose={() => setBustaEdit(null)}
         onSave={salvaBusta}
+        onDelete={eliminaBusta}
         notify={notify}
       />
       <GeneraAnnoModal

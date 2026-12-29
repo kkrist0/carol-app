@@ -1,3 +1,5 @@
+import { SNAPSHOT_AUTO } from "../config/constants.js";
+
 export const APP_DATA_KEYS = [
   "transactions",
   "accounts",
@@ -23,12 +25,33 @@ export const APP_DATA_KEYS = [
 
 const MAP_KEYS = new Set(["budgets", "quotes", "settings"]);
 
+// il database riscrive gli orari a modo suo: "…00.120Z" torna "…00.12+00:00"
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:?\d{2})$/;
+
+// record che l'app riscrive da sé: cambiati da entrambe le parti si decidono senza chiedere
+const AUTOMATIC = {
+  // vince la quotazione più recente, lo storico si unisce giorno per giorno
+  quotes: (local, remote) => {
+    const eta = (quote) => Date.parse(quote.ts) || 0;
+    const [vecchia, nuova] = eta(local) > eta(remote) ? [remote, local] : [local, remote];
+    const giorni = new Map([...(vecchia.storico || []), ...(nuova.storico || [])].map((p) => [p.data, p]));
+    const storico = [...giorni.values()].sort((a, b) => String(a.data).localeCompare(String(b.data))).slice(-400);
+    return { ...vecchia, ...nuova, storico };
+  },
+  // un valore scritto a mano batte quello automatico; due scritti a mano si chiedono
+  portfolioSnapshots: (local, remote) => {
+    if (remote.note === SNAPSHOT_AUTO) return local.note === SNAPSHOT_AUTO ? remote : local;
+    return local.note === SNAPSHOT_AUTO ? remote : undefined;
+  },
+};
+
 function stableStringify(value) {
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
   if (value && typeof value === "object") {
     // campo assente e campo null sono uguali: il database restituisce null per i campi mai scritti
     return `{${Object.keys(value).filter((key) => value[key] != null).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
   }
+  if (typeof value === "string" && ISO_TIME.test(value)) return JSON.stringify(new Date(value));
   return JSON.stringify(value);
 }
 
@@ -78,8 +101,14 @@ function mergeCollection(collection, base, local, remote, conflicts) {
     const remoteChanged = hadBase ? hasRemote !== (baseValue !== undefined) || !sameValue(remoteValue, baseValue) : hasRemote;
 
     if (localChanged && remoteChanged && (hasLocal !== hasRemote || !sameValue(localValue, remoteValue))) {
-      conflicts.push({ collection, id: key, local: localValue, remote: remoteValue });
-      if (hasLocal) mergedEntries.push([key, localValue]);
+      const deciso = hasLocal && hasRemote && AUTOMATIC[collection]?.(localValue, remoteValue);
+      if (deciso) mergedEntries.push([key, deciso]);
+      // una quotazione sparisce solo con il suo strumento: a quella orfana pensa normalize
+      else if (collection === "quotes") mergedEntries.push([key, hasLocal ? localValue : remoteValue]);
+      else {
+        conflicts.push({ collection, id: key, local: localValue, remote: remoteValue });
+        if (hasLocal) mergedEntries.push([key, localValue]);
+      }
     } else if (localChanged) {
       // vale anche per le eliminazioni: senza copia locale il record non torna
       if (hasLocal) mergedEntries.push([key, localValue]);

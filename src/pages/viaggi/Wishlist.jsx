@@ -47,7 +47,7 @@ useEffect(() => {
     <div>
       <div className="flex items-center justify-between mb-4">
         <p className="text-sm text-muted">{list.length} {list.length === 1 ? "luogo" : "luoghi"} da visitare</p>
-        <BtnPrimary onClick={() => setWishEdit({})}><Plus className="h-4 w-4" aria-hidden="true" />Aggiungi</BtnPrimary>
+        <BtnPrimary onClick={() => setWishEdit({})}><Plus className="h-4 w-4" aria-hidden="true" />Aggiungi desiderio</BtnPrimary>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {list.map((w) => (
@@ -63,7 +63,7 @@ useEffect(() => {
               </div>
               {w.costo > 0 && <p className="text-xs text-muted mt-2 tabular-nums">Stima: {eur(w.costo)}</p>}
               {w.note && <p className="text-xs text-muted mt-1 line-clamp-2">{w.note}</p>}
-              <div className="flex gap-2 mt-3 flex-wrap">
+              <div className="flex gap-2 mt-4 flex-wrap">
                 <BtnPrimary onClick={() => onConvert(w)}>Trasforma in viaggio</BtnPrimary>
                 <button onClick={() => { setWishEdit(w); }} className="min-h-11 px-1 text-sm text-muted hover:text-ink">Modifica</button>
                 <button onClick={() => setConfirmDlg({ msg: `Rimuovere "${w.nome}" dai desideri?`, onOk: () => update((d) => { d.wishlist = d.wishlist.filter((x) => x.id !== w.id); return d; }) })} className="min-h-11 px-1 text-sm text-muted hover:text-down">Elimina</button>
@@ -77,13 +77,13 @@ useEffect(() => {
 
       <Modal open={!!wishEdit} onClose={() => { setWishEdit(null); setF(null); }} title={f?.id ? "Modifica luogo" : "Nuovo luogo da visitare"}>
         {f && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div><Label>Nome</Label><Input required data-modal-invalid={String(!f.nome.trim())} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} placeholder="es. C.A.R.O.L. boreale in Lapponia" /></div>
             <div className="relative">
               <Label>Destinazione</Label>
               <Input required data-modal-invalid={String(!f.paese)} data-modal-message="Seleziona una destinazione dall'elenco dei risultati." value={cityQ} onChange={(e) => setCityQ(e.target.value)} placeholder="Cerca una città…" />
               {matches.length > 0 && cityQ !== f.citta && (
-                <div className="absolute z-30 mt-1 w-full overflow-hidden rounded-[10px] border border-edge bg-raised shadow-lg">
+                <div className="absolute z-30 mt-1 w-full overflow-hidden rounded-xl border border-edge bg-raised shadow-raised">
                   {matches.map((p, i) => (
                     <button key={p.nome + i} onClick={() => { setF({ ...f, citta: p.nome, paese: p.paese, lat: p.lat, lon: p.lon }); setCityQ(p.nome); }} className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-field-muted transition-colors">
                       <span>{countryFlag(p.paese)}</span><span className="text-ink truncate">{p.nome}</span><span className="text-xs text-muted truncate">{countryLabel(p.paese)}</span>
@@ -93,7 +93,7 @@ useEffect(() => {
               )}
               {f.paese && <p className="text-xs text-muted mt-1">{countryFlag(f.paese)} {countryLabel(f.paese)}</p>}
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-4">
               <div><Label>Priorità</Label><Select value={f.priorita} onChange={(e) => setF({ ...f, priorita: e.target.value })}><option value="alta">Alta</option><option value="media">Media</option><option value="bassa">Bassa</option></Select></div>
               <div><Label>Costo stimato</Label><Input type="number" value={f.costo} onChange={(e) => setF({ ...f, costo: e.target.value })} placeholder="es. 1500" /></div>
             </div>
@@ -102,9 +102,9 @@ useEffect(() => {
             <div><Label>Note</Label><Input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Periodo migliore, cosa vedere…" /></div>
           </div>
         )}
-        <div className="modal-actions flex justify-end gap-3 mt-5">
+        <div className="modal-actions flex justify-end gap-3 mt-6">
           <BtnGhost onClick={() => { setWishEdit(null); setF(null); }}>Annulla</BtnGhost>
-          <BtnPrimary onClick={save}>Salva</BtnPrimary>
+          <BtnPrimary onClick={save}>Salva desiderio</BtnPrimary>
         </div>
       </Modal>
     </div>

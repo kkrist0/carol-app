@@ -64,7 +64,12 @@ export function normalize(d) {
   const assets = new Set(d.assets.map((asset) => asset.id));
   const contacts = new Set(d.contacts.map((contact) => contact.id));
   d.trades = d.trades.filter((trade) => assets.has(trade.assetId));
-  d.quotes = Object.fromEntries(Object.entries(d.quotes).filter(([id]) => assets.has(id)));
+  // la valuta sta nello strumento: nella quotazione il database non la salva
+  d.quotes = Object.fromEntries(Object.entries(d.quotes).filter(([id]) => assets.has(id)).map(([id, quote]) => {
+    const copia = { ...quote };
+    delete copia.valuta;
+    return [id, copia];
+  }));
   d.credits = d.credits.map((credit) => (
     credit.contattoId && !contacts.has(credit.contattoId) ? { ...credit, contattoId: null } : credit
   ));

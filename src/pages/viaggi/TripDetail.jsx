@@ -76,7 +76,7 @@ function MiniMap({ lat, lon, paese, colore = "#8B9DF9", height = 170 }) {
   const pinScale = Math.max(0.35, vb.h / 105); // marker di dimensione costante a schermo
 
   return (
-    <div className="theme-dark-surface relative rounded-[10px] overflow-hidden border border-line" style={{ height, background: "#0B111C" }}>
+    <div className="theme-dark-surface relative rounded-xl overflow-hidden border border-line" style={{ height, background: "#0B111C" }}>
       <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} className="w-full h-full" preserveAspectRatio="xMidYMid slice">
         <defs>
           <linearGradient id="mmSea" x1="0" y1="0" x2="0" y2="1">
@@ -100,7 +100,7 @@ function MiniMap({ lat, lon, paese, colore = "#8B9DF9", height = 170 }) {
           </g>
         )}
       </svg>
-      <div className="absolute bottom-2 left-2.5 flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs pointer-events-none" style={{ background: "rgba(10,14,22,.85)", backdropFilter: "blur(10px)" }}>
+      <div className="absolute bottom-2 left-3 flex items-center gap-2 px-2 py-1 rounded-lg text-xs pointer-events-none" style={{ background: "rgba(10,14,22,.85)", backdropFilter: "blur(10px)" }}>
         <span>{countryFlag(paese)}</span><span className="text-ink">{countryLabel(paese)}</span>
       </div>
     </div>
@@ -124,7 +124,7 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
     const m = {};
     expenses.forEach((expense) => {
       const category = travelExpenseCategory(expense, catById);
-      const current = m[category.nome] || { name: category.nome, value: 0, fill: category.colore, icona: category.icona };
+      const current = m[category.nome] || { name: category.nome, value: 0, fill: category.colore };
       current.value += expense.importo;
       m[category.nome] = current;
     });
@@ -195,7 +195,7 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
     >
       <div className="flex-1">
         <div
-          className="theme-dark-surface relative mb-4 h-40 overflow-hidden rounded-2xl sm:h-48"
+          className={`theme-dark-surface relative mb-4 overflow-hidden rounded-2xl ${trip.cover ? "h-40 sm:h-48" : "h-28"}`}
           style={{ background: `linear-gradient(135deg, ${trip.colore}55, transparent), #1e1e21` }}
         >
           {trip.cover && (
@@ -264,16 +264,16 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
             )}
             <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
               <Card className="p-4">
-                <h3 className="mb-3 text-sm font-semibold text-muted">Spese per categoria</h3>
+                <h3 className="mb-4 text-sm font-semibold text-muted">Spese per categoria</h3>
                 {byCat.length ? (
-                  <ul className="space-y-3">
+                  <ul className="space-y-4">
                     {byCat.map((c) => (
                       <li key={c.name}>
                         <div className="flex justify-between gap-2 text-sm">
                           <span className="truncate text-ink">{c.name}</span>
                           <span className="text-muted tabular-nums">{eur(c.value)}</span>
                         </div>
-                        <Meter className="mt-1 h-1.5" label={`${c.name}: ${eur(c.value)}`} max={totale} segments={[{ key: c.name, value: c.value, color: trip.colore }]} />
+                        <Meter className="mt-1 h-2" label={`${c.name}: ${eur(c.value)}`} max={totale} segments={[{ key: c.name, value: c.value, color: trip.colore }]} />
                       </li>
                     ))}
                   </ul>
@@ -290,7 +290,7 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
                   colore={trip.colore}
                   height={170}
                 />
-                <div className="grid grid-cols-2 gap-2 mt-3 text-xs">
+                <div className="grid grid-cols-2 gap-2 mt-4 text-xs">
                   <div>
                     <p className="text-muted">Persone</p>
                     <p className="text-ink">{trip.persone || 1}</p>
@@ -328,13 +328,13 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
               {expenses.map((e) => {
                 const c = travelExpenseCategory(e, catById);
                 return (
-                  <div key={e.id} className="flex items-center gap-3 py-2.5">
-                    <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c.colore }} />
+                  <div key={e.id} className="flex items-center gap-3 py-3">
+                    <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: c.colore }} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px] text-ink">{e.note || c.nome}</p>
+                      <p className="truncate text-body text-ink">{e.note || c.nome}</p>
                       <p className="truncate text-xs text-muted">{[c.nome, fmtDate(e.data), e.metodo].filter(Boolean).join(", ")}</p>
                     </div>
-                    <span className="text-[15px] tabular-nums text-ink">{eur(e.importo)}</span>
+                    <span className="text-body tabular-nums text-ink">{eur(e.importo)}</span>
                     <div className="flex">
                       <button onClick={() => setExpModal(e)} aria-label="Modifica spesa" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-field-muted hover:text-ink"><Pencil className="h-4 w-4" aria-hidden="true" /></button>
                       <button onClick={() => delExp(e.id)} aria-label="Elimina spesa" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
@@ -350,7 +350,7 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
         )}
 
         {tab === "timeline" && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {timeline.map((d, i) => (
               <div key={d.iso} className="flex gap-3">
                 <div className="flex flex-col items-center shrink-0">
@@ -374,13 +374,13 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
                     )}
                   </div>
                   {d.spese.length ? (
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    <div className="mt-2 flex flex-wrap gap-2">
                       {d.spese.map((e) => {
                         const c = travelExpenseCategory(e, catById);
                         return (
                           <span
                             key={e.id}
-                            className="rounded-full px-2.5 py-1 text-xs text-ink"
+                            className="rounded-full px-3 py-1 text-xs text-ink"
                             style={{ background: c.colore + "33" }}
                           >
                             {e.note || c.nome}, {eur(e.importo)}
@@ -389,7 +389,7 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
                       })}
                     </div>
                   ) : (
-                    <p className="text-xs text-muted mt-0.5">
+                    <p className="text-xs text-muted mt-1">
                       Nessuna spesa registrata
                     </p>
                   )}
@@ -410,7 +410,7 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
                   <button
                     key={i}
                     onClick={() => setLightbox(i)}
-                    className="aspect-square rounded-[10px] overflow-hidden border border-line group"
+                    className="aspect-square rounded-xl overflow-hidden border border-line group"
                   >
                     <img
                       src={f}
@@ -456,7 +456,7 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
         <img
           src={trip.foto[lightbox]}
           alt=""
-          className="max-w-[92vw] max-h-[86vh] object-contain rounded-[10px]"
+          className="max-w-[92vw] max-h-[86vh] object-contain rounded-xl"
         />
         <button
           onClick={(e) => {

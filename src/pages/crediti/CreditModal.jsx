@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { BtnGhost, BtnPrimary } from "../../components/ui/Buttons";
+import { BtnDanger, BtnGhost, BtnPrimary } from "../../components/ui/Buttons";
 import { Input, Label, Select } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
 import { Segmented } from "../../components/ui/Segmented";
 import { contactFullName } from "../../utils/contacts";
 import { eur, fmtDate, uid } from "../../utils/helpers";
+import { matchesQuery } from "../../utils/finance";
 
 function calculateAmountSplit(total, people) {
   const totalCents = Math.round((Number(total) || 0) * 100);
@@ -31,7 +32,7 @@ function calculateAmountSplit(total, people) {
   };
 }
 
-export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSave }) {
+export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSave, onDelete }) {
   const [form, setForm] = useState(() => ({
     descrizione: entry?.descrizione || "",
     scadenza: entry?.scadenza || "",
@@ -47,8 +48,12 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
   }]);
   const [amountMode, setAmountMode] = useState("individual");
   const [totalAmount, setTotalAmount] = useState("");
+  const [cerca, setCerca] = useState("");
   if (!entry) return null;
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  const collegata = expenses.find((transaction) => transaction.id === form.movimentoId);
+  // le spese arrivano dalla più recente
+  const trovate = expenses.filter((t) => !cerca.trim() || matchesQuery(t, t.note || "", cerca)).slice(0, cerca.trim() ? 6 : 3);
   const split = calculateAmountSplit(totalAmount, people);
   const setAmountModeAndValues = (mode) => {
     if (mode === "equal") {
@@ -131,8 +136,8 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
   };
   return (
     <Modal open onClose={onClose} title={entry.id ? "Modifica credito" : "Nuovi crediti"}>
-      <form onSubmit={save} className="space-y-3">
-        <div className="space-y-3">
+      <form onSubmit={save} className="space-y-4">
+        <div className="space-y-4">
           <div>
             <Label>Persone e importi</Label>
             {!entry.id && (
@@ -145,15 +150,15 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
               />
             )}
             {!entry.id && amountMode === "equal" && (
-              <div className="mt-3">
+              <div className="mt-4">
                 <Label>Importo totale €</Label>
                 <Input required data-modal-invalid={String(splitIsInvalid)} type="number" min={(people.length / 100).toFixed(2)} step="0.01" value={totalAmount} onChange={(event) => setTotalAmount(event.target.value)} />
                 <p className="text-xs text-muted mt-1">Le quote automatiche si dividono equamente il residuo; gli eventuali centesimi residui vengono distribuiti per mantenere il totale esatto.</p>
               </div>
             )}
             {people.map((person, index) => (
-              <div key={index} className="mt-2 rounded-[10px] border border-line bg-raised p-3">
-                <div className="mb-3">
+              <div key={index} className="mt-2 rounded-xl border border-line bg-raised p-3">
+                <div className="mb-4">
                   <Label>Contatto in Rubrica (facoltativo)</Label>
                   <Select
                     value={person.contattoId || ""}
@@ -172,7 +177,7 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
                   </Select>
                   {!availableContacts.length && <p className="mt-1 text-xs text-muted">Aggiungi prima un contatto nella Rubrica.</p>}
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-4">
                   <div><Label>Persona</Label><Input required data-modal-invalid={String(!person.persona.trim())} value={person.persona} onChange={(event) => setPerson(index, "persona", event.target.value)} placeholder="Es. Marco" /></div>
                   {entry.id || amountMode === "individual" ? (
                     <div><Label>Importo €</Label><Input required type="number" min="0.01" step="0.01" value={person.importo} onChange={(event) => setPerson(index, "importo", event.target.value)} /></div>
@@ -198,10 +203,10 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
                     </div>
                   )}
                 </div>
-                <div className="flex items-end gap-2 mt-3">
+                <div className="flex items-end gap-2 mt-4">
                   <div className="flex-1"><Label>Email (facoltativa)</Label><Input type="email" autoComplete="email" value={person.email} onChange={(event) => setPerson(index, "email", event.target.value)} placeholder="nome@esempio.it" /></div>
                   {!entry.id && people.length > 1 && (
-                    <button type="button" onClick={() => setPeople((current) => current.filter((_, personIndex) => personIndex !== index))} aria-label={`Rimuovi ${person.persona || "persona"}`} className="mb-0.5 rounded-full border border-line p-2 text-muted hover:text-down">
+                    <button type="button" onClick={() => setPeople((current) => current.filter((_, personIndex) => personIndex !== index))} aria-label={`Rimuovi ${person.persona || "persona"}`} className="mb-1 rounded-full border border-line p-2 text-muted hover:text-down">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}
@@ -238,27 +243,36 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
         </div>
         <div>
           <Label>Collega a una spesa (facoltativo)</Label>
-          <Select
-            value={form.movimentoId}
-            disabled={Number(entry?.riscosso) > 0}
-            onChange={(event) => set("movimentoId", event.target.value)}
-          >
-            <option value="">Nessun movimento collegato</option>
-            {form.movimentoId && !expenses.some((transaction) => transaction.id === form.movimentoId) && (
-              <option value={form.movimentoId}>Movimento non disponibile</option>
-            )}
-            {expenses.map((transaction) => (
-              <option key={transaction.id} value={transaction.id}>{fmtDate(transaction.data)} · {transaction.note || "Spesa"} · {eur(transaction.importo)}</option>
-            ))}
-          </Select>
+          {form.movimentoId ? (
+            <div className="flex items-center gap-2 rounded-xl border border-line bg-raised px-3">
+              <p className="min-w-0 flex-1 truncate py-2 text-sm text-ink">{collegata ? `${collegata.note || "Spesa"}, ${fmtDate(collegata.data)}, ${eur(collegata.importo)}` : "Movimento non disponibile"}</p>
+              <button type="button" disabled={Number(entry?.riscosso) > 0} onClick={() => set("movimentoId", "")} className="min-h-11 px-2 text-sm text-muted hover:text-ink disabled:opacity-40">Togli</button>
+            </div>
+          ) : !(Number(entry?.riscosso) > 0) && (
+            <>
+              <Input type="search" value={cerca} onChange={(event) => setCerca(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} placeholder="Cerca per descrizione, importo o data" />
+              <ul className="mt-1 divide-y divide-line">
+                {trovate.map((t) => (
+                  <li key={t.id}>
+                    <button type="button" onClick={() => set("movimentoId", t.id)} className="flex min-h-11 w-full items-center justify-between gap-3 px-1 text-left hover:bg-field-muted">
+                      <span className="min-w-0 truncate text-sm text-ink">{t.note || "Spesa"}</span>
+                      <span className="shrink-0 text-xs tabular-nums text-muted">{fmtDate(t.data)}, {eur(t.importo)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {!trovate.length && <p className="mt-1 text-xs text-muted">Nessuna spesa trovata.</p>}
+            </>
+          )}
           {form.movimentoId && <p className="text-xs text-muted mt-1">I rimborsi ridurranno l'importo di questa spesa e aggiorneranno il tag “Da prendere”.</p>}
           {!form.movimentoId && Number(entry?.riscosso) > 0 && <p className="text-xs text-muted mt-1">Non puoi collegare una spesa dopo aver registrato rimborsi non collegati.</p>}
         </div>
         <div><Label>Scadenza (facoltativa)</Label><Input type="date" value={form.scadenza} onChange={(event) => set("scadenza", event.target.value)} /></div>
         <div><Label>Note (facoltative)</Label><Input value={form.note} onChange={(event) => set("note", event.target.value)} /></div>
         <div className="modal-actions flex justify-end gap-2 pt-2">
+          {entry.id && <BtnDanger type="button" onClick={onDelete} className="mr-auto"><Trash2 className="h-4 w-4" aria-hidden="true" />Elimina</BtnDanger>}
           <BtnGhost type="button" onClick={onClose}>Annulla</BtnGhost>
-          <BtnPrimary type="submit" aria-disabled={splitIsInvalid} className={splitIsInvalid ? "opacity-40 cursor-not-allowed" : ""}>Salva</BtnPrimary>
+          <BtnPrimary type="submit" aria-disabled={splitIsInvalid} className={splitIsInvalid ? "opacity-40 cursor-not-allowed" : ""}>{entry.id ? "Salva credito" : "Aggiungi crediti"}</BtnPrimary>
         </div>
       </form>
     </Modal>

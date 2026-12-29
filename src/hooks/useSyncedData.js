@@ -188,7 +188,7 @@ export function useSyncedData({ notify }) {
           hint: e.hint || "",
           retriable: e.retriable !== false,
         });
-        if (!silent) notify("Sincronizzazione non riuscita");
+        if (!silent) notify("Sincronizzazione non riuscita", { error: true });
         return false;
       }
     },
@@ -269,7 +269,7 @@ export function useSyncedData({ notify }) {
         hint: e.hint || "",
         retriable: e.retriable !== false,
       });
-      notify("Lettura account non riuscita");
+      notify("Lettura account non riuscita", { error: true });
     }
   }, [notify, setSyncError]);
 

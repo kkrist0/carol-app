@@ -24,13 +24,11 @@ export function useCountUp(value, duration = 900) {
       const p = Math.min(1, (t - start) / duration);
       const e = 1 - Math.pow(1 - p, 3); // Easing cubico (ease-out)
       
-      setDisplay(from + (to - from) * e);
+      // si riparte da quello che si vede, anche se il valore cambia a metà corsa
+      prev.current = from + (to - from) * e;
+      setDisplay(prev.current);
       
-      if (p < 1) {
-        raf = requestAnimationFrame(tick);
-      } else {
-        prev.current = to;
-      }
+      if (p < 1) raf = requestAnimationFrame(tick);
     };
 
     raf = requestAnimationFrame(tick);

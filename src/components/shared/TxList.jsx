@@ -1,7 +1,7 @@
 import { TxRow } from "./TxRow";
 import { fmtDate } from "../../utils/helpers";
 
-export function TxList({ txs, catById, accById, onEdit }) {
+export function TxList({ txs, catById, accById, onEdit, selected }) {
   return (
     <div>
       {txs.map((t, i) => {
@@ -11,7 +11,7 @@ export function TxList({ txs, catById, accById, onEdit }) {
         return (
           <div key={t.id}>
             {showDate && <h3 className={`pb-1 text-sm font-semibold text-muted ${i === 0 ? "" : "mt-2 border-t border-line pt-4"}`}>{date}</h3>}
-            <TxRow t={t} c={catById[t.categoria]} conto={accById[t.conto]} contoDest={accById[t.contoDest]} onEdit={onEdit} />
+            <TxRow t={t} c={catById[t.categoria]} conto={accById[t.conto]} contoDest={accById[t.contoDest]} onEdit={onEdit} selected={selected?.has(t.id) ?? (selected ? false : undefined)} />
           </div>
         );
       })}

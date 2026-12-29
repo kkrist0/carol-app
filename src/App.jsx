@@ -1,16 +1,17 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, lazy, Suspense } from "react";
 
-import { eur, todayISO, monthKey, addMonthsMk, endOfMonthIso, getTxGroup, uid, applyTheme, setGlobalCurrency, ensureTravelCategory } from "./utils/helpers";
+import { eur, todayISO, monthKey, addMonthsMk, endOfMonthIso, firstYear, uid, applyTheme, setGlobalCurrency, ensureTravelCategory } from "./utils/helpers";
 
 import { DEFAULT_EXCHANGE_RATES, VIEW_MONTH_KEY } from "./config/constants";
 
 // --- SERVIZI ---
-import { balancesAt, countsFrom, keptContaDal, netDelta, netWorthAt, purgeableIds, mtdWindow } from "./utils/finance";
+import { balancesAt, countsFrom, keptContaDal, netDelta, netWorthAt, purgeableIds, mtdWindow, isExpense, isInvestment } from "./utils/finance";
 import { repository } from "./services/repository";
 
 // --- COMPONENTI UI COMUNI ---
 
-import { BtnPrimary, BtnGhost } from "./components/ui/Buttons";
+import { BtnGhost, BtnDanger } from "./components/ui/Buttons";
+import { Toast } from "./components/ui/Toast";
 import { ErrorBoundary } from "./components/layout/ErrorBoundary";
 import Modal from "./components/ui/Modal";
 
@@ -283,6 +284,8 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
   }, [page]);
   const [toast, setToast] = useState(null);
   const [txModal, setTxModal] = useState(null); // null | {} | tx
+  const [meseMovimenti, setMeseMovimenti] = useState(null); // "Vedi tutti" dal Riepilogo
+  const scordaMese = useCallback(() => setMeseMovimenti(null), []);
   const [catEditor, setCatEditor] = useState(null); // null | {cat?, prefillName?, prefillGroup?, onDone?}
   const [confirmDlg, setConfirmDlg] = useState(null); // {msg, onOk}
   const [menuOpen, setMenuOpen] = useState(false);
@@ -335,10 +338,14 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
   const [ rates, setRates] = useState(DEFAULT_EXCHANGE_RATES);
   const fetchedRatesRef = useRef(false);
 
-  const notify = useCallback((msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 2600);
-  }, []);
+  const toastTimer = useRef(null);
+  const closeToast = useCallback(() => setToast(null), []);
+  /** `error` cambia l'icona; `undo` aggiunge "Annulla" e lascia il tempo di toccarlo. */
+  const notify = useCallback((message, { error = false, undo } = {}) => {
+    clearTimeout(toastTimer.current);
+    setToast({ id: uid(), message, error, undo });
+    toastTimer.current = setTimeout(closeToast, undo ? 7000 : error ? 4500 : 2600);
+  }, [closeToast]);
 
   const {
     loadError, data, setData, update, saveState, syncCfg, syncState, syncError, setSyncError,
@@ -381,7 +388,7 @@ useEffect(() => {
 
   const sendDebtReminderBatch = useCallback(async (creditIds, requestId) => {
     if (!user?.id) {
-      throw new MailServiceError("AUTH_REQUIRED", "Accedi a un account Supabase per inviare i promemoria.");
+      throw new MailServiceError("AUTH_REQUIRED", "I promemoria sono disponibili con un account.");
     }
     const saved = await pushNow(data, true);
     if (!saved) {
@@ -415,18 +422,6 @@ useEffect(() => {
     [balances]
   );
 
-  const investito = useMemo(
-    () =>
-      txs
-        .filter(
-          (t) =>
-            t.tipo === "spesa" &&
-            getTxGroup(t, catById) === "Investimenti"
-        )
-        .reduce((s, t) => s + t.importo, 0),
-    [txs, catById]
-  );
-
   useEffect(() => {
     storage.set(VIEW_MONTH_KEY, selMonth).catch(() => {});
   }, [selMonth]);
@@ -438,18 +433,10 @@ useEffect(() => {
         .filter((t) => t.tipo === "entrata")
         .reduce((s, t) => s + t.importo, 0);
       const uscite = mt
-        .filter(
-          (t) =>
-            t.tipo === "spesa" &&
-            getTxGroup(t, catById) !== "Investimenti"
-        )
+        .filter((t) => isExpense(t, catById))
         .reduce((s, t) => s + t.importo, 0);
       const inv = mt
-        .filter(
-          (t) =>
-            t.tipo === "spesa" &&
-            getTxGroup(t, catById) === "Investimenti"
-        )
+        .filter((t) => isInvestment(t, catById))
         .reduce((s, t) => s + t.importo, 0);
       return { entrate, uscite, inv, risparmio: entrate - uscite - inv, mt };
     },
@@ -615,9 +602,7 @@ useEffect(() => {
     const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
     if (top)
       out.push(
-        `${catById[top[0]]?.icona || ""} ${
-          catById[top[0]]?.nome
-        } è la categoria più costosa del mese (${eur(top[1])}).`
+        `${catById[top[0]]?.nome} è la categoria più costosa del mese (${eur(top[1])}).`
       );
     return out;
   }, [cur, prev, catById]);
@@ -646,36 +631,15 @@ useEffect(() => {
     );
   };
 
+  // reversibile: invece di chiedere prima, si lascia il tempo di annullare
   const softDelete = (id, onSuccess) => {
-    const doDelete = () => {
-      update((d) => {
-        const t = d.transactions.find((x) => x.id === id);
-        if (t) t.deletedAt = new Date().toISOString();
-        return d;
-      });
-      notify("Spostato nel cestino");
-      if (onSuccess) onSuccess();
-    };
-
-    const isIOS =
-      typeof navigator !== "undefined" &&
-      (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
-        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
-
-    if (isIOS) {
-      if (
-        window.confirm(
-          "Spostare questo movimento nel cestino? Potrai ripristinarlo in qualsiasi momento."
-        )
-      ) {
-        doDelete();
-      }
-    } else {
-      setConfirmDlg({
-        msg: "Spostare questo movimento nel cestino? Potrai ripristinarlo in qualsiasi momento.",
-        onOk: doDelete,
-      });
-    }
+    update((d) => {
+      const t = d.transactions.find((x) => x.id === id);
+      if (t) t.deletedAt = new Date().toISOString();
+      return d;
+    });
+    notify("Movimento spostato nel cestino", { undo: () => restoreTx(id) });
+    if (onSuccess) onSuccess();
   };
 
   const restoreTx = (id) => {
@@ -689,35 +653,21 @@ useEffect(() => {
 
   const hardDelete = (id) => {
     if (!purgeableIds(data.transactions, data.credits).has(id)) {
-      notify("È collegato a un credito aperto: resta nel cestino");
+      notify("È collegato a un credito aperto: resta nel cestino", { error: true });
       return;
     }
-    const doDelete = () => {
-      update((d) => {
-        d.transactions = d.transactions.filter((x) => x.id !== id);
-        return d;
-      });
-      notify("Eliminato definitivamente");
-    };
-
-    const isIOS =
-      typeof navigator !== "undefined" &&
-      (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
-        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
-
-    const messaggio =
-      "Eliminare definitivamente? Questa azione non è reversibile.";
-
-    if (isIOS) {
-      if (window.confirm(messaggio)) {
-        doDelete();
-      }
-    } else {
-      setConfirmDlg({
-        msg: messaggio,
-        onOk: doDelete,
-      });
-    }
+    setConfirmDlg({
+      title: "Eliminare per sempre?",
+      msg: "Il movimento non si potrà più recuperare.",
+      ok: "Elimina per sempre",
+      onOk: () => {
+        update((d) => {
+          d.transactions = d.transactions.filter((x) => x.id !== id);
+          return d;
+        });
+        notify("Eliminato definitivamente");
+      },
+    });
   };
 
   const { backups, manualBackup, restoreBackup, exportJSON, exportCSV, importJSON } = useBackups({
@@ -752,8 +702,8 @@ useEffect(() => {
         <div className="w-full max-w-[2400px] mx-auto md:pl-56">
           <div className="skeleton h-4 w-24 rounded-md mb-2" />
           <div className="skeleton h-8 w-72 rounded-lg mb-6" />
-          <div className="skeleton h-64 w-full rounded-2xl mb-5" />
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+          <div className="skeleton h-64 w-full rounded-2xl mb-6" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
@@ -762,7 +712,7 @@ useEffect(() => {
               />
             ))}
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
             <div className="skeleton lg:col-span-3 h-72 rounded-2xl" />
             <div className="skeleton lg:col-span-2 h-72 rounded-2xl" />
           </div>
@@ -801,7 +751,7 @@ useEffect(() => {
         {/* Main Content Area */}
         <main
           ref={mainRef}
-          className="main-pad flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden p-4 pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] md:p-8 md:pt-[max(2rem,env(safe-area-inset-top,0px))] md:pr-[max(2rem,env(safe-area-inset-right,0px))]"
+          className="main-pad flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden p-4 pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] md:p-8 md:pt-[max(2rem,env(safe-area-inset-top,0px))] md:pr-[max(6rem,env(safe-area-inset-right,0px))]"
         >
           <div key={page}>
             {syncError && (
@@ -812,7 +762,7 @@ useEffect(() => {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-ink">{syncError.message}</p>
                   {syncError.hint && (
-                    <p className="text-sm text-muted mt-0.5">
+                    <p className="text-sm text-muted mt-1">
                       {syncError.hint}
                     </p>
                   )}
@@ -888,18 +838,20 @@ useEffect(() => {
                   catById,
                   accById,
                   insights,
-                  investito,
                   data,
                   update,
                   setTxModal,
                   softDelete,
                   setPage,
                 }}
+                openMonth={(mk) => { setMeseMovimenti(mk); setPage("movimenti"); }}
               />
             )}
             {page === "movimenti" && (
               <Movimenti
-                {...{ txs, catById, accById, data, setTxModal }}
+                {...{ txs, catById, accById, data, setTxModal, update, notify }}
+                meseIniziale={meseMovimenti}
+                onMeseUsato={scordaMese}
               />
             )}
             {page === "ricorrenti" && (
@@ -915,7 +867,7 @@ useEffect(() => {
               <Rubrica {...{ data, update, notify, setConfirmDlg }} />
             )}
             {page === "budget" && (
-              <BudgetPage {...{ data, update, cur, catById, notify }} />
+              <BudgetPage {...{ data, update, cur, catById, notify, selMonth, setSelMonth, setConfirmDlg }} minYear={firstYear(txs)} />
             )}
             {page === "categorie" && (
               <CategoriePage
@@ -923,7 +875,6 @@ useEffect(() => {
                   data,
                   update,
                   notify,
-                  setConfirmDlg,
                   txs,
                   setCatEditor,
                 }}
@@ -953,7 +904,7 @@ useEffect(() => {
             )}
             {page === "report" && (
               <Report
-                {...{ txs, catById, monthStats, patrimonio, data }}
+                {...{ txs, catById, monthStats, data, setTxModal }}
               />
             )}
             {page === "obiettivi" && (
@@ -996,18 +947,7 @@ useEffect(() => {
 
       <BottomBar {...{ page, setPage, orderedNav, menuTriggerRef }} onOpenMenu={() => setMenuOpen(true)} add={addProps} />
 
-      {/* Toast Notifiche */}
-      {toast && (
-        <div
-          className="fixed top-[max(1.25rem,calc(var(--clear-top,0px)+0.25rem))] left-1/2 w-max max-w-[calc(100vw-2rem)] z-120 rounded-full border border-edge bg-raised px-4 py-2.5 text-sm text-ink flex items-center gap-2 "
-          style={{
-            animation: "slideDown .35s cubic-bezier(.22,1,.36,1) both",
-          }}
-        >
-          <span className="w-2 h-2 shrink-0 rounded-full bg-up" />
-          {toast}
-        </div>
-      )}
+      <Toast toast={toast} onClose={closeToast} />
 
       {/* Modali Globali */}
       {quickTripExpense && (
@@ -1030,7 +970,7 @@ useEffect(() => {
         onClose={() => setTxModal(null)}
         onSave={saveTx}
         data={data}
-        setCatEditor={setCatEditor}
+        update={update}
         onDelete={softDelete}
       />
 
@@ -1057,21 +997,21 @@ useEffect(() => {
       <Modal
         open={!!confirmDlg}
         onClose={() => setConfirmDlg(null)}
-        title="Conferma"
+        title={confirmDlg?.title || "Confermi?"}
       >
-        <p className="text-[15px] text-ink mb-5">{confirmDlg?.msg}</p>
+        <p className="text-body text-ink mb-6">{confirmDlg?.msg}</p>
         <div className="modal-actions flex gap-3 justify-end">
-          <BtnGhost onClick={() => setConfirmDlg(null)}>Annulla</BtnGhost>
-          <BtnPrimary
-            autoFocus
+          <BtnGhost data-autofocus onClick={() => setConfirmDlg(null)}>Annulla</BtnGhost>
+          <BtnDanger
+            data-modal-submit
             onClick={() => {
               // prima si chiude: onOk può aprire una seconda conferma
               setConfirmDlg(null);
               confirmDlg.onOk();
             }}
           >
-            Conferma
-          </BtnPrimary>
+            {confirmDlg?.ok || "Elimina"}
+          </BtnDanger>
         </div>
       </Modal>
 

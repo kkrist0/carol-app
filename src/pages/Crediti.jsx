@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownRight, ChevronDown, CircleCheck, Mail, Plus, Trash2 } from "lucide-react";
+import { ArrowDownRight, ChevronDown, CircleCheck, Mail, Plus } from "lucide-react";
 import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
 import { Card } from "../components/ui/Card";
 import { Chip } from "../components/ui/Typography";
@@ -14,6 +14,8 @@ import { cents, usableExpense } from "../utils/finance";
 import { CreditModal } from "./crediti/CreditModal";
 import { CollectionModal, BulkCollectionModal } from "./crediti/CollectionModal";
 
+// crediti mostrati per persona prima di "Mostra tutti"
+const CREDITI_IN_VISTA = 3;
 const amountLabel = (amount) => Number(amount).toLocaleString("it-IT", { maximumFractionDigits: 2 });
 
 function refreshCreditTag(data, movementId) {
@@ -35,8 +37,9 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
   const [mailSettingsState, setMailSettingsState] = useState({ userId: null, status: null, error: null });
   const [gmailReconnectNeeded, setGmailReconnectNeeded] = useState(false);
   const [reconnectingGoogle, setReconnectingGoogle] = useState(false);
-  const [openCreditsOpen, setOpenCreditsOpen] = useState(true);
   const [archivedOpen, setArchivedOpen] = useState(false);
+  const [archivedLimit, setArchivedLimit] = useState(12);
+  const [expandedPeople, setExpandedPeople] = useState({});
   const userId = user?.id;
   const mailSettingsLoading = Boolean(userId && mailSettingsState.userId !== userId);
   const mailStatus = mailSettingsState.userId === userId ? mailSettingsState.status : null;
@@ -70,7 +73,6 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
       {String(name || "?").trim().slice(0, 1).toUpperCase()}
     </span>
   );
-  const openCredits = credits.filter((credit) => credit.importo > credit.riscosso);
   const archivedCredits = credits.filter((credit) => credit.importo <= credit.riscosso);
   const personSummaries = useMemo(() => {
     const byPerson = new Map();
@@ -98,13 +100,16 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
   const hasReminderIban = (data.accounts || []).some((account) => account.iban?.trim());
 
   const deleteCredit = (credit) => setConfirmDlg({
-    msg: `Eliminare il credito di "${credit.persona}"?`,
+    title: "Eliminare il credito?",
+    ok: "Elimina credito",
+    msg: `Il credito di ${credit.persona} viene eliminato.`,
     onOk: () => {
       update((d) => {
         d.credits = d.credits.filter((entry) => entry.id !== credit.id);
         if (credit.movimentoId) refreshCreditTag(d, credit.movimentoId);
         return d;
       });
+      setEditing(null);
       notify("Credito eliminato");
     },
   });
@@ -114,7 +119,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
       ? data.transactions.find((transaction) => transaction.id === credit.movimentoId)
       : null;
     if (credit.movimentoId && !usableExpense(linkedTransaction)) {
-      notify("Il movimento collegato non è disponibile: modifica il credito prima di registrare il rimborso");
+      notify("Il movimento collegato non è disponibile: modifica il credito prima di registrare il rimborso", { error: true });
       return;
     }
     update((d) => {
@@ -180,7 +185,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
   const recordBulkCollection = (person, form) => {
     const creditsToCollect = person.creditIds.map((id) => data.credits.find((credit) => credit.id === id));
     if (creditsToCollect.some((credit) => !credit || credit.importo <= credit.riscosso)) {
-      notify("Uno dei crediti non è più aperto. Aggiorna il riepilogo e riprova.");
+      notify("Uno dei crediti non è più aperto. Aggiorna il riepilogo e riprova.", { error: true });
       return;
     }
 
@@ -189,7 +194,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
       if (!credit.movimentoId) continue;
       const movement = data.transactions.find((transaction) => transaction.id === credit.movimentoId && usableExpense(transaction));
       if (!movement) {
-        notify("Un movimento collegato non è disponibile. Nessun rimborso è stato registrato.");
+        notify("Un movimento collegato non è disponibile. Nessun rimborso è stato registrato.", { error: true });
         return;
       }
       const amount = Math.max(0, credit.importo - credit.riscosso);
@@ -199,13 +204,13 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
     for (const [movementId, remaining] of remainingByMovement) {
       const movement = data.transactions.find((transaction) => transaction.id === movementId);
       if (remaining > Number(movement?.importo || 0) + 0.000001) {
-        notify("Il residuo dei crediti supera il movimento collegato. Nessun rimborso è stato registrato.");
+        notify("Il residuo dei crediti supera il movimento collegato. Nessun rimborso è stato registrato.", { error: true });
         return;
       }
     }
 
     if (!form.data || (creditsToCollect.some((credit) => !credit.movimentoId) && !form.conto)) {
-      notify("Seleziona la data e il conto per registrare i rimborsi.");
+      notify("Seleziona la data e il conto per registrare i rimborsi.", { error: true });
       return;
     }
 
@@ -242,7 +247,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
 
   const sendPersonReminder = async (person) => {
     if (!user?.id) {
-      notify("Accedi a un account Supabase per inviare i promemoria");
+      notify("I promemoria sono disponibili con un account", { error: true });
       return;
     }
     if (sendingReminderKey || !sendDebtReminderBatch) return;
@@ -283,12 +288,12 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
               },
             }
           : current);
-        notify("Accesso Gmail scaduto. Ricollega l’account dalle impostazioni.");
+        notify("Accesso Gmail scaduto. Ricollega l’account dalle impostazioni.", { error: true });
       } else if (error.code === "NO_EMAIL_PROVIDER") {
-        notify("Collega Google nelle Impostazioni per inviare i promemoria.");
+        notify("Collega Google nelle Impostazioni per inviare i promemoria.", { error: true });
         openSettings?.();
       } else {
-        notify(error.message || "Invio del promemoria non riuscito");
+        notify(error.message || "Invio del promemoria non riuscito", { error: true });
       }
     } finally {
       setSendingReminderKey(null);
@@ -301,12 +306,14 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
     try {
       await beginGoogleMailConnection(user);
     } catch (error) {
-      notify(error.message || "Ricollegamento Google non riuscito");
+      notify(error.message || "Ricollegamento Google non riuscito", { error: true });
       setReconnectingGoogle(false);
     }
   };
 
-  const renderCreditCards = (entries) => entries.map((credit) => {
+  // con `riga` il credito sta dentro la scheda della persona, che ne dice già nome ed email
+  const renderCreditCards = (entries, riga, unico) => entries.map((credit) => {
+    const Box = riga ? "div" : Card;
     const remaining = Math.max(0, credit.importo - credit.riscosso);
     const excessReceived = Math.max(0, credit.riscosso - credit.importo);
     const paid = remaining === 0;
@@ -314,39 +321,50 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
       ? [...credit.remindersSent].sort((a, b) => String(b.sentAt || "").localeCompare(String(a.sentAt || "")))
       : [];
     return (
-      <Card key={credit.id} className="p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            {initial(credit.persona)}
-            <div className="min-w-0">
-              <h3 className="truncate text-[15px] font-semibold text-ink">{credit.persona}</h3>
-              <p className="truncate text-sm text-muted">{credit.descrizione || "Credito personale"}</p>
+      <Box key={credit.id} className={riga ? "mt-4 border-t border-line pt-3" : "p-4"}>
+        {riga ? (
+          <>
+            <div className="flex items-baseline justify-between gap-3">
+              <h4 className="min-w-0 truncate text-sm font-semibold text-ink">{credit.descrizione || "Credito personale"}</h4>
+              {/* con un credito solo l'importo è già quello in testa */}
+              {!unico && <p className="shrink-0 text-sm tabular-nums text-ink">{eur(remaining)}</p>}
             </div>
+            {credit.riscosso > 0 && <p className="text-xs tabular-nums text-muted">Ricevuti {eur(credit.riscosso)} di {eur(credit.importo)}</p>}
+          </>
+        ) : (
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+              {initial(credit.persona)}
+              <div className="min-w-0">
+                <h3 className="truncate text-body font-semibold text-ink">{credit.persona}</h3>
+                <p className="truncate text-sm text-muted">{credit.descrizione || "Credito personale"}</p>
+              </div>
+            </div>
+            <Chip tone={paid ? "up" : "muted"}>{paid ? "Saldato" : "Aperto"}</Chip>
           </div>
-          <Chip tone={paid ? "up" : "muted"}>{paid ? "Saldato" : "Aperto"}</Chip>
-        </div>
-        <div className="mt-3 flex items-end justify-between gap-3">
+        )}
+        {!riga && <div className="mt-4 flex items-end justify-between gap-3">
           <div>
             <p className="text-sm text-muted">{excessReceived > 0 ? "Eccedenza ricevuta" : "Da ricevere"}</p>
             <p className={`font-display text-2xl tabular-nums ${paid ? "text-up" : "text-ink"}`}>{eur(excessReceived || remaining)}</p>
           </div>
           <p className="text-right text-xs text-muted">Totale {eur(credit.importo)}<br />Ricevuto {eur(credit.riscosso)}</p>
-        </div>
-        {credit.scadenza && <p className="text-xs text-muted mt-3">Scadenza {fmtDate(credit.scadenza)}</p>}
+        </div>}
+        {credit.scadenza && <p className="text-xs text-muted mt-4">Scadenza {fmtDate(credit.scadenza)}</p>}
         {credit.movimentoId && (
           <p className="mt-2 truncate text-xs text-muted">
             Spesa collegata: {data.transactions.find((transaction) => transaction.id === credit.movimentoId)?.note || "Spesa collegata"}
           </p>
         )}
-        {credit.email && <p className="text-xs text-muted mt-2 truncate">{credit.email}</p>}
+        {!riga && credit.email && <p className="text-xs text-muted mt-2 truncate">{credit.email}</p>}
         {reminderHistory.length > 0 && (
-          <div className="mt-3 rounded-[10px] border border-line bg-raised p-3">
-            <p className="mb-1.5 text-xs text-muted">
+          <div className="mt-4 rounded-xl border border-line bg-raised p-3">
+            <p className="mb-2 text-xs text-muted">
               Promemoria inviati: {reminderHistory.length}
             </p>
             <ul className="space-y-1">
               {reminderHistory.slice(0, 4).map((entry, historyIndex) => (
-                <li key={entry.id || `${entry.sentAt}-${historyIndex}`} className="text-xs text-muted">
+                <li key={entry.id || `${entry.sentAt}-${historyIndex}`} className="break-words text-xs text-muted">
                   {entry.sentAt ? new Date(entry.sentAt).toLocaleString("it-IT") : "Data non disponibile"}
                   {" · "}
                   {entry.provider === "gmail" ? "Gmail" : "Altro"}
@@ -365,33 +383,30 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
           {!paid && credit.movimentoId && !data.transactions.some((transaction) => transaction.id === credit.movimentoId && usableExpense(transaction)) && (
             <span className="text-xs text-down px-2 py-2">Movimento non disponibile</span>
           )}
-          {paid && <span className="text-xs text-up px-2 py-2"><CircleCheck className="w-3.5 h-3.5 inline mr-1" />Credito saldato</span>}
+          {paid && <span className="text-xs text-up px-2 py-2"><CircleCheck className="w-4 h-4 inline mr-1" />Credito saldato</span>}
           <BtnGhost onClick={() => setEditing(credit)}>Modifica</BtnGhost>
-          <button onClick={() => deleteCredit(credit)} aria-label={`Elimina credito di ${credit.persona}`} className="ml-auto grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down">
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-          </button>
         </div>
-      </Card>
+      </Box>
     );
   });
 
   return (
     <div className="w-full max-w-[2400px] mx-auto">
-      <PageHeader title="Crediti" primary={<BtnPrimary onClick={() => setEditing({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo</BtnPrimary>} />
+      <PageHeader title="Crediti" primary={<BtnPrimary onClick={() => setEditing({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo credito</BtnPrimary>} />
       {(gmailReconnectNeeded || gmailStatus === "expired") && (
-        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-warn/40 bg-warn/10 p-3 text-xs text-warn">
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn/40 bg-warn/10 p-3 text-xs text-warn">
           <span>Il token Gmail è scaduto. Ricollega Google per continuare a inviare i promemoria.</span>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={reconnectGoogle} disabled={reconnectingGoogle} className="rounded-full border border-warn/40 px-3 py-1.5 font-medium hover:bg-warn/10 disabled:opacity-50">
+            <button type="button" onClick={reconnectGoogle} disabled={reconnectingGoogle} className="rounded-full border border-warn/40 px-3 py-2 font-medium hover:bg-warn/10 disabled:opacity-50">
               {reconnectingGoogle ? "Ricollegamento…" : "Ricollega account Google"}
             </button>
-            <button type="button" onClick={openSettings} className="rounded-full border border-line px-3 py-1.5 text-ink hover:bg-field-muted">
+            <button type="button" onClick={openSettings} className="rounded-full border border-line px-3 py-2 text-ink hover:bg-field-muted">
               Impostazioni email
             </button>
           </div>
         </div>
       )}
-      <div className="mb-5">
+      <div className="mb-6">
         <StatGroup
           className="grid-cols-1 min-[360px]:grid-cols-2"
           items={[
@@ -400,22 +415,21 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
           ]}
         />
       </div>
-      <section className="mb-8" aria-label="Riepilogo crediti per persona">
-        <h2 className="mb-3 font-display text-lg text-ink">Per persona</h2>
+      <section className="mb-6" aria-label="Riepilogo crediti per persona">
+        <h2 className="mb-4 font-display text-lg text-ink">Da ricevere, per persona</h2>
         {personSummaries.length ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 items-start sm:grid-cols-2 xl:grid-cols-3 gap-4">
             {personSummaries.map((person) => (
               <Card key={person.key} className="p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex min-w-[9rem] flex-1 items-center gap-2.5">
+                  <div className="flex min-w-[9rem] flex-1 items-center gap-2">
                     {initial(person.name)}
                     <div className="min-w-0">
-                      <h3 className="truncate text-[15px] font-semibold text-ink">{person.name}</h3>
-                      <p className="text-xs text-muted">{person.count} {person.count === 1 ? "credito aperto" : "crediti aperti"}</p>
+                      <h3 className="truncate text-body font-semibold text-ink">{person.name}</h3>
                       <p className="truncate text-xs text-muted">{person.email || "Email non indicata"}</p>
                     </div>
                   </div>
-                  <p className="shrink-0 font-display text-lg tabular-nums text-ink">{eur(person.amount)}</p>
+                  <p className="max-w-full break-all font-display text-lg tabular-nums text-ink">{eur(person.amount)}</p>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   {person.count > 1 && (
@@ -429,7 +443,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
                   )}
                   {person.email && (
                     !user ? (
-                      <span className="text-xs text-muted">Accedi a un account Supabase per inviare il promemoria.</span>
+                      <span className="text-xs text-muted">Il promemoria è disponibile con un account.</span>
                     ) : !hasReminderIban ? (
                       <span className="text-xs text-muted">Aggiungi un IBAN ai conti per preparare l’email</span>
                     ) : mailSettingsLoading ? (
@@ -452,6 +466,21 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
                     )
                   )}
                 </div>
+                {/* pochi in vista: dati tanti o sbagliati non devono allungare la pagina */}
+                <div id={`crediti-${person.key}`} className={expandedPeople[person.key] ? "max-h-[28rem] overflow-y-auto overscroll-contain" : ""}>
+                  {renderCreditCards(expandedPeople[person.key] ? person.credits : person.credits.slice(0, CREDITI_IN_VISTA), true, person.count === 1)}
+                </div>
+                {person.credits.length > CREDITI_IN_VISTA && (
+                  <button
+                    type="button"
+                    aria-expanded={Boolean(expandedPeople[person.key])}
+                    aria-controls={`crediti-${person.key}`}
+                    onClick={() => setExpandedPeople((open) => ({ ...open, [person.key]: !open[person.key] }))}
+                    className="mt-2 min-h-11 w-full rounded-full text-sm font-semibold text-accent-ink hover:underline"
+                  >
+                    {expandedPeople[person.key] ? "Mostra meno" : `Mostra tutti (${person.credits.length})`}
+                  </button>
+                )}
               </Card>
             ))}
           </div>
@@ -459,37 +488,13 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
           <Card className="p-4 text-sm text-muted">Non ci sono crediti aperti.</Card>
         )}
       </section>
-      <section className="mb-8" aria-label="Crediti aperti">
-        <button
-          type="button"
-          aria-expanded={openCreditsOpen}
-          aria-controls="open-credit-list"
-          onClick={() => setOpenCreditsOpen((open) => !open)}
-          className="w-full flex items-center justify-between gap-3 rounded-[10px] p-3 -mx-3 text-left hover:bg-field-muted transition-colors"
-        >
-          <div>
-            <h2 className="font-display text-lg text-ink">Crediti aperti</h2>
-          </div>
-          <span className="flex items-center gap-2 shrink-0">
-            <Chip>{openCredits.length}</Chip>
-            <ChevronDown className={`w-4 h-4 text-muted transition-transform ${openCreditsOpen ? "rotate-180" : ""}`} />
-          </span>
-        </button>
-        <div id="open-credit-list" hidden={!openCreditsOpen} className="mt-3">
-          {openCredits.length ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{renderCreditCards(openCredits)}</div>
-          ) : (
-            <Card className="p-5 text-sm text-muted">Non ci sono crediti aperti.</Card>
-          )}
-        </div>
-      </section>
       <section aria-label="Crediti archiviati">
         <button
           type="button"
           aria-expanded={archivedOpen}
           aria-controls="archived-credit-list"
           onClick={() => setArchivedOpen((open) => !open)}
-          className="w-full flex items-center justify-between gap-3 rounded-[10px] p-3 -mx-3 text-left hover:bg-field-muted transition-colors"
+          className="w-full flex items-center justify-between gap-3 rounded-xl p-3 -mx-3 text-left hover:bg-field-muted transition-colors"
         >
           <div>
             <h2 className="font-display text-lg text-ink">Crediti archiviati</h2>
@@ -499,11 +504,16 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
             <ChevronDown className={`w-4 h-4 text-muted transition-transform ${archivedOpen ? "rotate-180" : ""}`} />
           </span>
         </button>
-        <div id="archived-credit-list" hidden={!archivedOpen} className="mt-3">
+        <div id="archived-credit-list" hidden={!archivedOpen} className="mt-4">
           {archivedCredits.length ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{renderCreditCards(archivedCredits)}</div>
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">{renderCreditCards(archivedCredits.slice(0, archivedLimit))}</div>
+              {archivedCredits.length > archivedLimit && (
+                <BtnGhost type="button" onClick={() => setArchivedLimit((limit) => limit + 12)} className="mt-4 w-full">Mostra altri {Math.min(12, archivedCredits.length - archivedLimit)}</BtnGhost>
+              )}
+            </>
           ) : (
-            <Card className="p-5 text-sm text-muted">Non ci sono crediti archiviati.</Card>
+            <Card className="p-4 sm:p-6 text-sm text-muted">Non ci sono crediti archiviati.</Card>
           )}
         </div>
       </section>
@@ -515,6 +525,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
           accounts={data.accounts}
           contacts={contacts}
           onClose={() => setEditing(null)}
+          onDelete={() => deleteCredit(editing)}
           onSave={(creditsToSave) => {
             const creditsToSaveList = Array.isArray(creditsToSave) ? creditsToSave : [creditsToSave];
             const replacedIds = new Set(creditsToSaveList.map((credit) => credit.id));
@@ -523,7 +534,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
             if (movementId) {
               const movement = data.transactions.find((transaction) => transaction.id === movementId && !transaction.deletedAt && transaction.tipo === "spesa");
               if (!movement) {
-                notify("Seleziona una spesa disponibile da collegare");
+                notify("Seleziona una spesa disponibile da collegare", { error: true });
                 return;
               }
               const linkedCredits = data.credits.filter((current) => current.movimentoId === movementId && !replacedIds.has(current.id));
@@ -532,7 +543,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
               const originalAmount = movement.importo + alreadyReceived + (previousCredit?.movimentoId === movementId ? previousCredit.riscosso : 0);
               const amountToCredit = creditsToSaveList.reduce((sum, credit) => sum + credit.importo, 0);
               if (amountAlreadyCredited + amountToCredit > originalAmount) {
-                notify("L'importo dei crediti collegati supera la spesa registrata");
+                notify("L'importo dei crediti collegati supera la spesa registrata", { error: true });
                 return;
               }
             }

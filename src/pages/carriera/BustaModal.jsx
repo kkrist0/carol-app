@@ -2,13 +2,13 @@ import { useState, useEffect } from "react";
 import { ChevronDown } from "lucide-react";
 import { eur, labelMk, parseMk, mkOf, todayISO, uid } from "../../utils/helpers";
 import { contrattoDelMese } from "../../hooks/useCarriera";
-import { BtnPrimary, BtnGhost } from "../../components/ui/Buttons";
+import { BtnPrimary, BtnGhost, BtnDanger } from "../../components/ui/Buttons";
 import { Input, Select, Label } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
 import { MESI } from "../../config/constants";
 import { CedolinoBox } from "./Cedolino";
 
-export function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify }) {
+export function BustaModal({ open, busta, jobs, anno, onClose, onSave, onDelete, notify }) {
   const [f, setF] = useState(null);
   const [showExtra, setShowExtra] = useState(false);
 
@@ -48,7 +48,8 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify })
       b.straordinari ||
       b.rimborsi ||
       b.tredicesima ||
-      b.quattordicesima
+      b.quattordicesima ||
+      b.note
     ) {
       setShowExtra(true);
     }
@@ -101,8 +102,8 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify })
       }
       wide
     >
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
           <div>
             <Label>Mese</Label>
             <Select
@@ -151,63 +152,48 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify })
             </Select>
           </div>
         )}
-        <div>
-          <Label>RAL del periodo</Label>
-          <Input
-            type="number"
-            inputMode="decimal"
-            placeholder="es. 34000"
-            value={f.ral}
-            onChange={(e) => set("ral", e.target.value)}
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           {campo("lordo", "Stipendio lordo")}
           {campo("trattenute", "Trattenute")}
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            {campo("tfr", "TFR maturato nel mese")}
-            <p className="text-xs text-muted mt-1 leading-tight">
-              Se vuoto, calcolato in automatico.
-            </p>
-          </div>
-          <div>
-            <Label>Note</Label>
-            <Input
-              placeholder="es. permessi non retribuiti"
-              value={f.note}
-              onChange={(e) => set("note", e.target.value)}
-            />
-          </div>
         </div>
 
         <div className="pt-2">
           <button
             type="button"
             onClick={() => setShowExtra(!showExtra)}
-            className="flex items-center gap-2 text-xs text-muted hover:text-ink transition-colors w-full text-left outline-none"
+            aria-expanded={showExtra}
+            className="flex min-h-11 items-center gap-2 text-sm text-muted hover:text-ink transition-colors w-full text-left"
           >
             <ChevronDown className={`h-4 w-4 transition-transform ${showExtra ? "" : "-rotate-90"}`} aria-hidden="true" />
-            Voci aggiuntive
+            Bonus, straordinari e altri dettagli
           </button>
 
           <div
             className={`grid transition-all duration-600 ease-in-out ${
               showExtra
-                ? "grid-rows-[1fr] opacity-100 mt-3"
+                ? "grid-rows-[1fr] opacity-100 mt-4"
                 : "grid-rows-[0fr] opacity-0 mt-0"
             }`}
           >
-            <div className="overflow-hidden">
-              <div className="grid grid-cols-2 gap-3 pb-1">
+            <div className="overflow-hidden" inert={!showExtra}>
+              <div className="grid grid-cols-2 gap-4 pb-1">
                 {campo("bonus", "Bonus")}
                 {campo("straordinari", "Straordinari")}
                 {campo("rimborsi", "Rimborso spese")}
                 {campo("tredicesima", "Tredicesima")}
                 {campo("quattordicesima", "Quattordicesima")}
+                <div>
+                  <Label>RAL del periodo</Label>
+                  <Input type="number" inputMode="decimal" placeholder="es. 34000" value={f.ral} onChange={(e) => set("ral", e.target.value)} />
+                </div>
+                <div>
+                  {campo("tfr", "TFR maturato nel mese")}
+                  <p className="mt-1 text-xs leading-tight text-muted">Se vuoto, calcolato in automatico.</p>
+                </div>
+                <div className="col-span-2">
+                  <Label>Note</Label>
+                  <Input placeholder="es. permessi non retribuiti" value={f.note} onChange={(e) => set("note", e.target.value)} />
+                </div>
               </div>
             </div>
           </div>
@@ -221,7 +207,7 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify })
           notify={notify}
         />
 
-        <div className="rounded-[10px] bg-raised border border-line p-3 flex items-center justify-between">
+        <div className="rounded-xl bg-raised border border-line p-3 flex items-center justify-between">
           <span className="text-xs text-muted">
             Totale percepito nel mese
           </span>
@@ -231,7 +217,9 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify })
         </div>
       </div>
 
-      <div className="modal-actions flex justify-end gap-3 mt-5">
+      <div className="modal-actions flex justify-end gap-3 mt-6">
+        {busta?.id && <BtnDanger onClick={() => onDelete(busta)}>Elimina busta</BtnDanger>}
+        <div className="flex-1" />
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
         <BtnPrimary
           onClick={() =>
@@ -257,7 +245,7 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, notify })
             }, f.allegato)
           }
         >
-          {busta?.id ? "Salva modifiche" : "Aggiungi"}
+          {busta?.id ? "Salva busta" : "Aggiungi busta"}
         </BtnPrimary>
       </div>
     </Modal>

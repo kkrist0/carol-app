@@ -7,10 +7,10 @@ export function BottomBar({ page, setPage, orderedNav, onOpenMenu, menuTriggerRe
     <>
       {/* Barra in basso (telefono) */}
       <div
-        className="md:hidden fixed left-0 right-0 w-full px-5 z-40 flex gap-2.5 items-stretch"
+        className="md:hidden fixed left-0 right-0 w-full px-5 z-40 flex gap-2 items-stretch"
         style={{ bottom: "max(1rem, env(safe-area-inset-bottom))" }}
       >
-        <nav className="mobile-nav flex h-14 flex-1 items-center justify-around gap-1 rounded-full border border-edge bg-card px-2 ">
+        <nav className="mobile-nav flex h-14 flex-1 items-center justify-around gap-1 rounded-full border border-edge bg-card px-2 shadow-raised">
           {orderedNav.slice(0, 4).map((n) => (
             <button
               key={n.id}

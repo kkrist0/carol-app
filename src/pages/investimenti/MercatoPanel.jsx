@@ -88,7 +88,7 @@ export function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="font-display text-lg text-ink">Mercato</h2>
-            <p className="text-xs text-muted mt-0.5">I principali ETF europei con prezzo e andamento a 90 giorni. Aggiungine uno al portafoglio per registrare i tuoi acquisti.</p>
+            <p className="text-xs text-muted mt-1">I principali ETF europei con prezzo e andamento a 90 giorni. Aggiungine uno al portafoglio per registrare i tuoi acquisti.</p>
           </div>
           <div className="flex gap-2 shrink-0">
             <Input placeholder="Filtra…" value={filtro} onChange={(e) => setFiltro(e.target.value)} className="w-32!" />
@@ -100,23 +100,23 @@ export function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
           </div>
         </div>
         {progresso && (
-          <div className="mt-3">
+          <div className="mt-4">
             <div className="flex justify-between text-xs text-muted mb-1">
               <span>Carico {progresso.corrente}…</span>
               <span className="tabular-nums">{progresso.fatti} / {progresso.totale}</span>
             </div>
-            <Meter className="h-1.5" label="Avanzamento del caricamento" max={progresso.totale} segments={[{ key: "fatti", value: progresso.fatti, color: "var(--accent)" }]} />
+            <Meter className="h-2" label="Avanzamento del caricamento" max={progresso.totale} segments={[{ key: "fatti", value: progresso.fatti, color: "var(--accent)" }]} />
           </div>
         )}
         {errore && (
-          <div className="mt-3 rounded-[10px] border border-warn/40 bg-warn/10 p-3">
+          <div className="mt-4 rounded-xl border border-warn/40 bg-warn/10 p-3">
             <p className="text-xs text-warn">{Object.keys(dati).length ? "Alcune quotazioni non sono arrivate." : "Nessuna quotazione recuperata."}</p>
-            <p className="text-xs text-muted mt-0.5">{errore}</p>
+            <p className="text-xs text-muted mt-1">{errore}</p>
           </div>
         )}
       </Card>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {lista.map((e) => {
           const q = dati[e.t];
           const su = (q?.variazione ?? 0) >= 0;
@@ -129,19 +129,19 @@ export function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
                     <span className="text-xs font-semibold text-muted">{e.t}</span>
                     {gia && <Chip tone="up">in portafoglio</Chip>}
                   </div>
-                  <p className="text-sm text-ink truncate mt-0.5">{e.nome}</p>
+                  <p className="text-sm text-ink truncate mt-1">{e.nome}</p>
                   <p className="text-xs text-muted truncate">{[e.isin, e.borsa, e.em].filter(Boolean).join(", ")}</p>
                 </div>
                 <Sparkline punti={q?.storico} />
               </div>
-              <div className="flex items-end justify-between gap-2 mt-3">
+              <div className="flex items-end justify-between gap-2 mt-4">
                 <div>
                   {q ? (
                     <>
                       <p className="font-display text-lg text-ink tabular-nums">{eur(q.prezzo)}</p>
                       <p className={`text-xs tabular-nums ${su ? "text-up" : "text-down"}`}>
                         {q.variazione != null ? `${su ? "+" : "−"}${Math.abs(q.variazione).toFixed(2)}%` : "—"}
-                        <span className="text-muted ml-1.5">{q.fonte}</span>
+                        <span className="text-muted ml-2">{q.fonte}</span>
                       </p>
                     </>
                   ) : (

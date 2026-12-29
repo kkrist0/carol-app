@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Check, Pause, Play, Plus, Trash2 } from "lucide-react";
-import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
+import { BtnDanger, BtnGhost, BtnPrimary } from "../components/ui/Buttons";
 import { Card } from "../components/ui/Card";
 import { Input, Label, Select } from "../components/ui/Forms";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -8,7 +8,7 @@ import { StatGroup } from "../components/ui/StatGroup";
 import Modal from "../components/ui/Modal";
 import { DescrizioneConLogo } from "../components/shared/DescrizioneConLogo";
 import { eur, fmtDate, todayISO, uid } from "../utils/helpers";
-import { nextOccurrence } from "../utils/finance";
+import { dueLabel, nextOccurrence, upcomingPayments } from "../utils/finance";
 
 const FREQUENCIES = [
   { value: "weekly", label: "Ogni settimana" },
@@ -49,19 +49,20 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
 
   const recordPayment = (item) => {
     if (!data.accounts.length) {
-      notify("Aggiungi un conto prima di registrare il pagamento");
+      notify("Aggiungi un conto prima di registrare il pagamento", { error: true });
       return;
     }
     if (!data.accounts.some((account) => account.id === item.conto)) {
-      notify("Il conto di questo pagamento non esiste più: scegline un altro");
+      notify("Il conto di questo pagamento non esiste più: scegline un altro", { error: true });
       setEditing(item);
       return;
     }
+    const txId = uid();
     update((d) => {
       const current = d.recurringPayments.find((entry) => entry.id === item.id);
       if (!current) return d;
       d.transactions.unshift({
-        id: uid(),
+        id: txId,
         tipo: "spesa",
         importo: current.importo,
         data: todayISO(),
@@ -86,9 +87,19 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
       }
       return d;
     });
+    // il movimento appena creato sparisce e il pagamento torna com'era
+    const annulla = () => {
+      update((d) => {
+        d.transactions = d.transactions.filter((t) => t.id !== txId);
+        const index = d.recurringPayments.findIndex((entry) => entry.id === item.id);
+        if (index >= 0) d.recurringPayments[index] = { ...item };
+        return d;
+      });
+      notify("Pagamento annullato");
+    };
     notify(item.rateRimanenti === 1
       ? `Ultima rata di ${item.nome} registrata: finanziamento completato`
-      : `Pagamento di ${item.nome} registrato`);
+      : `Pagamento di ${item.nome} registrato`, { undo: annulla });
   };
 
   const toggleActive = (item) => update((d) => {
@@ -98,33 +109,39 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
   });
 
   const deleteItem = (item) => setConfirmDlg({
-    msg: `Eliminare il pagamento ricorrente "${item.nome}"?`,
+    title: "Eliminare il pagamento?",
+    ok: "Elimina pagamento",
+    msg: `"${item.nome}" non verrà più proposto. I movimenti già registrati restano.`,
     onOk: () => {
       update((d) => {
         d.recurringPayments = d.recurringPayments.filter((entry) => entry.id !== item.id);
         return d;
       });
+      setEditing(null);
       notify("Pagamento ricorrente eliminato");
     },
   });
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
-      <PageHeader title="Ricorrenti" primary={<BtnPrimary onClick={() => setEditing({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo</BtnPrimary>} />
-      <div className="mb-5">
+      <PageHeader title="Ricorrenti" primary={<BtnPrimary onClick={() => setEditing({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo pagamento</BtnPrimary>} />
+      <div className="mb-4">
         <StatGroup className="grid-cols-1" items={[{ label: "Impegno mensile stimato", value: eur(monthlyTotal) }]} />
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {items.map((item) => {
           const overdue = item.attivo && item.prossimaData < todayISO();
+          const quando = dueLabel(item.prossimaData, todayISO());
+          // rosa solo dove c'è da fare: scaduti e in arrivo entro una settimana
+          const Segna = upcomingPayments([item], todayISO(), 7).length ? BtnPrimary : BtnGhost;
           const completed = item.rateRimanenti === 0;
           const hasRates = Number.isInteger(item.rateRimanenti) && item.rateRimanenti > 0;
           return (
             <Card key={item.id} className="flex flex-col p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="truncate text-[15px] font-semibold text-ink">{item.nome}</h2>
-                  <p className="mt-0.5 text-sm text-muted">
+                  <h2 className="truncate text-body font-semibold text-ink">{item.nome}</h2>
+                  <p className="mt-1 text-sm text-muted">
                     {FREQUENCIES.find((frequency) => frequency.value === item.frequenza)?.label || "Ogni mese"}
                     {", "}{data.accounts.find((account) => account.id === item.conto)?.nome || "conto non disponibile"}
                   </p>
@@ -133,17 +150,17 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
               </div>
               <div className="mt-auto pt-3 text-sm">
                 <p className={overdue ? "text-down" : "text-ink"}>
-                  {item.attivo ? `${overdue ? "Scaduto il " : "Prossimo il "}${fmtDate(item.prossimaData)}` : completed ? "Finanziamento completato" : "In pausa"}
+                  {item.attivo ? `${quando ? `${quando[0].toUpperCase()}${quando.slice(1)}` : "Prossimo"}, il ${fmtDate(item.prossimaData)}` : completed ? "Finanziamento completato" : "In pausa"}
                 </p>
                 {hasRates && (
-                  <p className="mt-0.5 text-xs text-muted">
+                  <p className="mt-1 text-xs text-muted">
                     {item.rateRimanenti} {item.rateRimanenti === 1 ? "rata rimanente" : "rate rimanenti"} ({eur(item.importo * item.rateRimanenti)}), fino al {fmtDate(finalOccurrence(item.prossimaData, item.frequenza, item.rateRimanenti, item.giorno))}
                   </p>
                 )}
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
                 {item.attivo && (
-                  <BtnPrimary onClick={() => recordPayment(item)}><Check className="h-4 w-4" aria-hidden="true" />Segna pagato</BtnPrimary>
+                  <Segna onClick={() => recordPayment(item)}><Check className="h-4 w-4" aria-hidden="true" />Segna pagato</Segna>
                 )}
                 <BtnGhost onClick={() => setEditing(item)}>Modifica</BtnGhost>
                 <div className="ml-auto flex items-center">
@@ -152,9 +169,6 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
                       {item.attivo ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
                     </button>
                   )}
-                  <button type="button" onClick={() => deleteItem(item)} aria-label={`Elimina ${item.nome}`} title="Elimina" className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down">
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
                 </div>
               </div>
             </Card>
@@ -162,7 +176,7 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
         })}
         {!items.length && (
           <Card className="p-6 text-center sm:col-span-2 xl:col-span-3">
-            <p className="text-[15px] text-ink">Nessun pagamento ricorrente</p>
+            <p className="text-body text-ink">Nessun pagamento ricorrente</p>
             <p className="mt-1 text-sm text-muted">Aggiungi abbonamenti, bollette o altre spese periodiche.</p>
           </Card>
         )}
@@ -175,6 +189,7 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
           accounts={data.accounts}
           history={history}
           onClose={() => setEditing(null)}
+          onDelete={() => deleteItem(editing)}
           onSave={(entry) => {
             update((d) => {
               const index = d.recurringPayments.findIndex((current) => current.id === entry.id);
@@ -197,7 +212,7 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
   );
 }
 
-function RecurringModal({ entry, categories, accounts, history, onClose, onSave }) {
+function RecurringModal({ entry, categories, accounts, history, onClose, onSave, onDelete }) {
   const [form, setForm] = useState(() => ({
     nome: entry?.nome || "",
     importo: entry?.importo ?? "",
@@ -233,7 +248,7 @@ function RecurringModal({ entry, categories, accounts, history, onClose, onSave 
   };
   return (
     <Modal open onClose={onClose} title={entry.id ? "Modifica pagamento ricorrente" : "Nuovo pagamento ricorrente"}>
-      <form onSubmit={save} className="space-y-3">
+      <form onSubmit={save} className="space-y-4">
         <DescrizioneConLogo
           label="Nome"
           required
@@ -245,7 +260,7 @@ function RecurringModal({ entry, categories, accounts, history, onClose, onSave 
           onCompagnia={(value) => set("compagnia", value)}
           history={history.filter((item) => item.id !== entry.id)}
         />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <div><Label>Importo €</Label><Input required type="number" min="0.01" step="0.01" value={form.importo} onChange={(event) => set("importo", event.target.value)} /></div>
           <div><Label>Frequenza</Label><Select value={form.frequenza} onChange={(event) => set("frequenza", event.target.value)}>{FREQUENCIES.map((frequency) => <option key={frequency.value} value={frequency.value}>{frequency.label}</option>)}</Select></div>
         </div>
@@ -255,7 +270,7 @@ function RecurringModal({ entry, categories, accounts, history, onClose, onSave 
           <Input type="number" min={entry.rateRimanenti === 0 ? "0" : "1"} step="1" value={form.rateRimanenti} onChange={(event) => set("rateRimanenti", event.target.value)} placeholder="Es. 24 · lascia vuoto per sempre" />
           <p className="text-xs text-muted mt-1">Il conteggio diminuisce a ogni pagamento; alla fine il finanziamento viene completato.</p>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <div><Label>Categoria</Label><Select value={form.categoria} onChange={(event) => setForm((current) => ({ ...current, categoria: event.target.value, sottocategoria: "" }))}><option value="">Nessuna</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.nome}</option>)}</Select></div>
           <div><Label>Conto</Label><Select required value={form.conto} onChange={(event) => set("conto", event.target.value)}><option value="">Seleziona</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.nome}</option>)}</Select></div>
         </div>
@@ -270,8 +285,9 @@ function RecurringModal({ entry, categories, accounts, history, onClose, onSave 
         )}
         {!accounts.length && <p className="text-xs text-warn">Crea prima un conto per poter registrare il pagamento nei movimenti.</p>}
         <div className="modal-actions flex justify-end gap-2 pt-2">
+          {entry.id && <BtnDanger type="button" onClick={onDelete} className="mr-auto"><Trash2 className="h-4 w-4" aria-hidden="true" />Elimina</BtnDanger>}
           <BtnGhost type="button" onClick={onClose}>Annulla</BtnGhost>
-          <BtnPrimary type="submit" disabled={!accounts.length}>Salva</BtnPrimary>
+          <BtnPrimary type="submit" disabled={!accounts.length}>{entry.id ? "Salva pagamento" : "Crea pagamento"}</BtnPrimary>
         </div>
       </form>
     </Modal>

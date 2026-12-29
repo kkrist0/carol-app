@@ -1,25 +1,28 @@
 import { useState, useRef, useMemo } from "react";
-import { Copy, GripVertical, Plus, Trash2, X } from "lucide-react";
-import { dropCategory, eur, getCategoryGroups, uid } from "../utils/helpers";
-import { CATEGORY_GROUPS, EMOJI_SET } from "../config/constants";
+import { GripVertical, Plus, Trash2, X } from "lucide-react";
+import { budgetKey, dropCategory, eur, getCategoryGroups, moveGroup, renameSubcategory, uid } from "../utils/helpers";
+import { CATEGORY_GROUPS } from "../config/constants";
 import { Card } from "../components/ui/Card";
-import { BtnPrimary, BtnGhost } from "../components/ui/Buttons";
+import { BtnPrimary, BtnGhost, BtnDanger } from "../components/ui/Buttons";
 import { Input, Label } from "../components/ui/Forms";
 import Modal from "../components/ui/Modal";
 import { PageHeader } from "../components/ui/PageHeader";
-import { ColorPicker, EmojiPicker } from "../components/ui/SwatchPicker";
+import { ColorPicker } from "../components/ui/SwatchPicker";
+import { Dot } from "../components/ui/ListRow";
+
+const CHIP = "relative inline-flex min-h-8 min-w-11 items-center justify-center gap-1 rounded-full border px-3 text-xs after:absolute after:inset-x-0 after:-inset-y-1.5";
 
 export function CategoriePage({
   data,
   update,
   notify,
-  setConfirmDlg,
   txs,
   setCatEditor,
 }) {
-  const dragId = useRef(null);
-  const dragModeRef = useRef("move");
+  const dragged = useRef(null); // { id, group }: la categoria trascinata e il gruppo da cui parte
   const [dragOver, setDragOver] = useState(null);
+  const [groupsFor, setGroupsFor] = useState(null);
+  const [subFor, setSubFor] = useState(null); // { cat, sub }: senza `sub` se ne aggiunge una
 
   const usage = useMemo(() => {
     const m = {};
@@ -44,29 +47,20 @@ export function CategoriePage({
   }, [data]);
 
   const onDrop = (targetId, targetGroup) => {
-    const id = dragId.current;
-    const mode = dragModeRef.current;
-    dragId.current = null;
-    dragModeRef.current = "move";
+    const { id, group } = dragged.current || {};
+    dragged.current = null;
     setDragOver(null);
     if (!id || id === targetId) return;
     update((d) => {
       const ordered = [...d.categories].sort((a, b) => a.ordine - b.ordine);
-      const dragged = ordered.find((c) => c.id === id);
-      if (!dragged) return d;
+      const moved = ordered.find((c) => c.id === id);
+      if (!moved) return d;
       const rest = ordered.filter((c) => c.id !== id);
-      const groups = getCategoryGroups(dragged).filter(Boolean);
-      const nextGroups =
-        mode === "copy"
-          ? [...new Set([...groups, targetGroup].filter(Boolean))]
-          : groups.includes(targetGroup)
-          ? groups
-          : [targetGroup];
-      dragged.gruppo = nextGroups.join("|");
+      moved.gruppo = moveGroup(getCategoryGroups(moved), group, targetGroup).join("|");
       const idx = targetId
         ? rest.findIndex((c) => c.id === targetId)
         : rest.length;
-      rest.splice(idx < 0 ? rest.length : idx, 0, dragged);
+      rest.splice(idx < 0 ? rest.length : idx, 0, moved);
       rest.forEach((c, i) => {
         const orig = d.categories.find((x) => x.id === c.id);
         orig.ordine = i;
@@ -76,55 +70,74 @@ export function CategoriePage({
     });
   };
 
-  const removeCatFromGroup = (c, g) => {
-    const groups = getCategoryGroups(c).filter((x) => x !== g);
-    const msg = groups.length
-      ? `Rimuovere "${c.nome}" solo dal gruppo "${g}"? Rimarrà disponibile nei gruppi: ${groups.join(", ")}.`
-      : `Rimuovere "${c.nome}" da "${g}"? Non resterà in nessun gruppo, quindi verrà eliminata completamente.`;
-    setConfirmDlg({
-      msg,
-      onOk: () => {
-        update((d) => {
-          const cat = d.categories.find((x) => x.id === c.id);
-          if (!cat) return d;
-          const nextGroups = getCategoryGroups(cat).filter((x) => x !== g);
-          if (nextGroups.length) {
-            cat.gruppo = nextGroups.join("|");
-          } else {
-            dropCategory(d, c.id);
-          }
-          return d;
-        });
-        notify(
-          groups.length ? `Categoria rimossa da "${g}"` : `Categoria eliminata`
-        );
-      },
+  const saveGroups = (cat, groups) => {
+    const prima = cat.gruppo;
+    const scrivi = (gruppo) => update((d) => {
+      const found = d.categories.find((x) => x.id === cat.id);
+      if (found) found.gruppo = gruppo;
+      return d;
+    });
+    scrivi(groups.join("|"));
+    setGroupsFor(null);
+    notify("Gruppi aggiornati", { undo: () => scrivi(prima) });
+  };
+
+  const saveSub = (cat, prima, nome) => {
+    update((d) => {
+      if (prima) renameSubcategory(d, cat.id, prima, nome);
+      else d.categories.find((x) => x.id === cat.id)?.sottocategorie.push(nome);
+      return d;
+    });
+    setSubFor(null);
+    notify(prima ? "Sottocategoria rinominata" : "Sottocategoria aggiunta");
+  };
+
+  const removeSub = (cat, sub) => {
+    const posto = cat.sottocategorie.indexOf(sub);
+    const key = budgetKey(cat.id, sub);
+    const budget = data.budgets[key];
+    const usata = [...data.transactions, ...(data.recurringPayments || [])].filter((x) => x.categoria === cat.id && x.sottocategoria === sub);
+    const ids = new Set(usata.map((x) => x.id));
+    update((d) => {
+      renameSubcategory(d, cat.id, sub);
+      return d;
+    });
+    setSubFor(null);
+    const movimenti = data.transactions.filter((t) => ids.has(t.id) && !t.deletedAt).length;
+    notify(movimenti ? `Sottocategoria eliminata: ${movimenti} movimenti restano in ${cat.nome}` : "Sottocategoria eliminata", {
+      undo: () => update((d) => {
+        const found = d.categories.find((x) => x.id === cat.id);
+        if (found && !found.sottocategorie.includes(sub)) found.sottocategorie.splice(posto, 0, sub);
+        for (const x of [...d.transactions, ...(d.recurringPayments || [])]) if (ids.has(x.id)) x.sottocategoria = sub;
+        if (budget !== undefined) d.budgets[key] = budget;
+        return d;
+      }),
     });
   };
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">
-      <PageHeader title="Categorie" primary={<BtnPrimary onClick={() => setCatEditor({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuova</BtnPrimary>} />
+      <PageHeader title="Categorie" primary={<BtnPrimary onClick={() => setCatEditor({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuova categoria</BtnPrimary>} />
       <p className="mb-4 text-sm text-muted">
-        Tocca una categoria per modificarla. Con il mouse puoi trascinarla in un altro gruppo, o trascinare l’icona di copia per aggiungerla a un secondo gruppo.
+        Tocca una categoria o una sottocategoria per modificarla. Con «Gruppi» sposti la categoria o la metti in più gruppi.
+        <span className="max-sm:hidden"> Trascinala per spostarla o riordinarla.</span>
       </p>
 
+      {/* due colonne sugli schermi larghi: mentre trascini vedi dove arrivi */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {CATEGORY_GROUPS.map((g) => (
-        <Card key={g} className="mb-4 p-4">
+        // tutto il riquadro riceve il trascinamento, non solo le righe
+        <div key={g} className="[&>*]:h-full" onDragOver={(e) => e.preventDefault()} onDrop={() => onDrop(null, g)}>
+        <Card className="p-4">
           <h2 className="mb-2 font-display text-lg text-ink">{g}</h2>
-          <div
-            className="space-y-1"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={() => onDrop(null, g)}
-          >
+          <div className="space-y-1">
             {(byGroup[g] || []).map((c) => (
               <div
                 key={c.id}
                 draggable
                 onDragStart={(e) => {
                   e.stopPropagation();
-                  dragId.current = c.id;
-                  dragModeRef.current = "move";
+                  dragged.current = { id: c.id, group: g };
                 }}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -138,24 +151,20 @@ export function CategoriePage({
                   e.stopPropagation();
                   onDrop(c.id, g);
                 }}
-                onClick={() => setCatEditor({ cat: c })}
-                className={`group flex items-center gap-3 p-2 rounded-[10px] cursor-grab active:cursor-grabbing transition-all border ${
+                className={`group p-2 rounded-xl cursor-grab active:cursor-grabbing transition-all border ${
                   dragOver === c.id
                     ? "border-accent bg-accent-soft"
                     : "border-transparent hover:bg-field-muted"
                 }`}
               >
+                <div className="flex items-center gap-3">
                 <GripVertical className="hidden h-4 w-4 shrink-0 text-muted sm:block" aria-hidden="true" />
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-base" style={{ background: c.colore + "33" }}>
-                  {c.icona}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] text-ink">{c.nome}</p>
-                  <p className="truncate text-xs text-muted">
+                <button type="button" onClick={() => setCatEditor({ cat: c })} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left">
+                <Dot color={c.colore} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-body text-ink">{c.nome}</span>
+                  <span className="block truncate text-xs text-muted">
                     {[
-                      c.sottocategorie.length
-                        ? `${c.sottocategorie.length} sottocategorie`
-                        : null,
                       data.budgets[c.id]
                         ? `budget ${eur(data.budgets[c.id])}`
                         : null,
@@ -165,52 +174,110 @@ export function CategoriePage({
                     ]
                       .filter(Boolean)
                       .join(", ")}
-                  </p>
-                </div>
-                <span
-                  draggable
-                  title="Trascina per aggiungere questo gruppo"
-                  onDragStart={(e) => {
-                    e.stopPropagation();
-                    dragId.current = c.id;
-                    dragModeRef.current = "copy";
-                  }}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setDragOver(c.id);
-                  }}
-                  onDrop={(e) => {
-                    e.stopPropagation();
-                    onDrop(c.id, g);
-                  }}
-                  className="hidden h-9 w-9 shrink-0 cursor-copy place-items-center rounded-full text-muted hover:bg-field-muted hover:text-ink sm:grid"
-                >
-                  <Copy className="h-4 w-4" aria-hidden="true" />
+                  </span>
                 </span>
+                </button>
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    removeCatFromGroup(c, g);
-                  }}
-                  aria-label={`Rimuovi ${c.nome} da ${g}`}
-                  title={`Rimuovi da ${g}`}
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down"
+                  onClick={() => setGroupsFor(c)}
+                  aria-label={`Gruppi di ${c.nome}`}
+                  className="min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-accent-ink hover:underline"
                 >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  Gruppi
                 </button>
+                </div>
+                {/* rientrate fino al nome della categoria */}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-3 py-1 pl-5 sm:pl-12">
+                  {c.sottocategorie.map((sub) => (
+                    <button key={sub} type="button" onClick={() => setSubFor({ cat: c, sub })} aria-label={`Modifica la sottocategoria ${sub} di ${c.nome}`} className={`${CHIP} max-w-full border-line bg-raised text-ink hover:border-edge`}>
+                      <span className="truncate">{sub}</span>
+                    </button>
+                  ))}
+                  <button type="button" onClick={() => setSubFor({ cat: c })} aria-label={`Nuova sottocategoria di ${c.nome}`} className={`${CHIP} border-dashed border-edge text-muted hover:text-ink`}>
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    {c.sottocategorie.length === 0 && "Sottocategoria"}
+                  </button>
+                </div>
               </div>
             ))}
             {(byGroup[g] || []).length === 0 && (
               <p className="text-xs text-muted py-2 px-2">
-                Gruppo vuoto: trascina qui una categoria.
+                Gruppo vuoto.
+                <span className="max-sm:hidden"> Trascina qui una categoria.</span>
+                <span className="sm:hidden"> Tocca “Nuova categoria”.</span>
               </p>
             )}
           </div>
         </Card>
+        </div>
+      ))}
+      </div>
+
+      {groupsFor && <GroupsModal cat={groupsFor} onClose={() => setGroupsFor(null)} onSave={saveGroups} />}
+      {subFor && <SubModal {...subFor} onClose={() => setSubFor(null)} onSave={saveSub} onDelete={removeSub} />}
+    </div>
+  );
+}
+
+/** Le spunte dei gruppi: i nuovi vanno in coda, perché il primo decide come si contano i movimenti. */
+function GroupChecks({ value, onChange }) {
+  return (
+    <div
+      className="grid grid-cols-2 gap-2 mt-1"
+      data-modal-invalid={String(value.length === 0)}
+      data-modal-message="Seleziona almeno un gruppo per la categoria."
+    >
+      {CATEGORY_GROUPS.map((g) => (
+        <label
+          key={g}
+          className={`flex min-h-10 items-center gap-2 px-3 rounded-full border text-xs transition-all ${
+            value.includes(g)
+              ? "border-accent bg-accent-soft text-ink"
+              : "border-line bg-raised text-muted"
+          }`}
+        >
+          <input
+            type="checkbox"
+            checked={value.includes(g)}
+            onChange={(e) => onChange(e.target.checked ? [...value, g] : value.filter((x) => x !== g))}
+          />
+          <span>{g}</span>
+        </label>
       ))}
     </div>
+  );
+}
+
+function GroupsModal({ cat, onClose, onSave }) {
+  const [groups, setGroups] = useState(() => getCategoryGroups(cat));
+  return (
+    <Modal open onClose={onClose} title={`Gruppi di ${cat.nome}`}>
+      <p className="mb-2 text-sm text-muted">Scegline uno per spostarla, più di uno per averla in tutti quelli selezionati.</p>
+      <GroupChecks value={groups} onChange={setGroups} />
+      <div className="modal-actions mt-6 flex justify-end gap-2">
+        <BtnGhost type="button" onClick={onClose}>Annulla</BtnGhost>
+        <BtnPrimary type="button" onClick={() => onSave(cat, groups)}>Salva</BtnPrimary>
+      </div>
+    </Modal>
+  );
+}
+
+function SubModal({ cat, sub, onClose, onSave, onDelete }) {
+  const [nome, setNome] = useState(sub || "");
+  const pulito = nome.trim();
+  const doppia = pulito !== sub && cat.sottocategorie.includes(pulito);
+  return (
+    <Modal open onClose={onClose} title={sub ? `Sottocategoria di ${cat.nome}` : `Nuova sottocategoria di ${cat.nome}`}>
+      <div data-modal-invalid={String(!pulito || doppia)} data-modal-message={doppia ? "Questa sottocategoria esiste già." : "Scrivi il nome della sottocategoria."}>
+        <Label>Nome</Label>
+        <Input required value={nome} onChange={(e) => setNome(e.target.value)} placeholder="es. Bollette luce" />
+      </div>
+      <div className="modal-actions mt-6 flex justify-end gap-2">
+        {sub && <BtnDanger type="button" onClick={() => onDelete(cat, sub)} className="mr-auto"><Trash2 className="h-4 w-4" aria-hidden="true" />Elimina</BtnDanger>}
+        <BtnGhost type="button" onClick={onClose}>Annulla</BtnGhost>
+        <BtnPrimary type="button" onClick={() => (pulito === sub ? onClose() : onSave(cat, sub, pulito))}>Salva</BtnPrimary>
+      </div>
+    </Modal>
   );
 }
 
@@ -242,7 +309,6 @@ function CatForm({
     return {
       nome: cat?.nome || prefillName || "",
       gruppi: initialGroups,
-      icona: cat?.icona || "✨",
       colore: cat?.colore || "#8B9DF9",
       sottocategorie: [...(cat?.sottocategorie || [])],
       budget:
@@ -267,20 +333,21 @@ function CatForm({
       const gruppi = (f.gruppi || []).filter(Boolean);
       if (isEdit) {
         const c = d.categories.find((x) => x.id === id);
+        const tolte = c.sottocategorie.filter((s) => !f.sottocategorie.includes(s));
         Object.assign(c, {
           nome: f.nome.trim(),
           gruppo: gruppi.join("|"),
-          icona: f.icona,
           colore: f.colore,
           sottocategorie: f.sottocategorie,
         });
+        // i movimenti e i budget non devono restare sul nome tolto
+        tolte.forEach((s) => renameSubcategory(d, id, s));
       } else {
         id = uid();
         d.categories.push({
           id,
           nome: f.nome.trim(),
           gruppo: gruppi.join("|"),
-          icona: f.icona,
           colore: f.colore,
           sottocategorie: f.sottocategorie,
           ordine:
@@ -300,6 +367,8 @@ function CatForm({
   const remove = () => {
     const n = data.transactions.filter((t) => t.categoria === cat.id).length;
     setConfirmDlg({
+      title: "Eliminare la categoria?",
+      ok: "Elimina categoria",
       msg: n
         ? `"${cat.nome}" è usata in ${n} movimenti: resteranno nello storico come "Senza categoria". Eliminare la categoria?`
         : `Eliminare la categoria "${cat.nome}"?`,
@@ -334,61 +403,22 @@ function CatForm({
         </div>
         <div>
           <Label>Gruppi</Label>
-          <div
-            className="flex flex-wrap gap-2 mt-1"
-            data-modal-invalid={String(f.gruppi.length === 0)}
-            data-modal-message="Seleziona almeno un gruppo per la categoria."
-          >
-            {CATEGORY_GROUPS.map((g) => (
-              <label
-                key={g}
-                className={`flex items-center gap-2 px-2.5 py-1.5 rounded-full border text-xs transition-all ${
-                  f.gruppi.includes(g)
-                    ? "border-accent bg-accent-soft text-ink"
-                    : "border-line bg-raised text-muted"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={f.gruppi.includes(g)}
-                  onChange={(e) =>
-                    set(
-                      "gruppi",
-                      e.target.checked
-                        ? [...f.gruppi, g]
-                        : f.gruppi.filter((x) => x !== g)
-                    )
-                  }
-                />
-                <span>{g}</span>
-              </label>
-            ))}
-          </div>
+          <GroupChecks value={f.gruppi} onChange={(gruppi) => set("gruppi", gruppi)} />
         </div>
       </div>
-      <div className="mt-4">
-        <Label>Icona</Label>
-        <EmojiPicker icons={EMOJI_SET} value={f.icona} onChange={(icon) => set("icona", icon)} className="grid-cols-8 sm:grid-cols-11">
-          <input
-            value={f.icona}
-            onChange={(e) => set("icona", e.target.value)}
-            maxLength={4}
-            className="aspect-square rounded-[10px] bg-raised border border-line text-center text-base outline-none focus:border-accent min-w-0"
-            title="Emoji personalizzata"
-          />
-        </EmojiPicker>
-      </div>
-      <div className="mt-4">
+      <details open={isEdit || undefined} className="mt-2">
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted hover:text-ink">Altri dettagli: colore, sottocategorie, budget</summary>
+      <div className="mt-2">
         <Label>Colore</Label>
         <ColorPicker value={f.colore} onChange={(color) => set("colore", color)} />
       </div>
       <div className="mt-4">
         <Label>Sottocategorie</Label>
-        <div className="flex flex-wrap gap-1.5 mb-2">
+        <div className="flex flex-wrap gap-2 mb-2">
           {f.sottocategorie.map((s) => (
             <span
               key={s}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-raised border border-line text-ink"
+              className="flex items-center gap-2 px-3 py-1 rounded-full text-xs bg-raised border border-line text-ink"
             >
               {s}
               <button
@@ -401,7 +431,7 @@ function CatForm({
                 aria-label={`Rimuovi ${s}`}
                 className="grid h-7 w-7 place-items-center rounded-full text-muted hover:text-down"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </span>
           ))}
@@ -416,7 +446,7 @@ function CatForm({
             placeholder="es. Bollette luce"
             value={subInput}
             onChange={(e) => setSubInput(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && addSub()}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addSub(); } }}
           />
           <BtnGhost onClick={addSub}>Aggiungi</BtnGhost>
         </div>
@@ -430,19 +460,15 @@ function CatForm({
           onChange={(e) => set("budget", e.target.value)}
         />
       </div>
+      </details>
       <div className="modal-actions flex items-center gap-3 mt-6">
         {isEdit && (
-          <button
-            onClick={remove}
-            className="text-xs text-down hover:text-down transition-colors"
-          >
-            Elimina categoria
-          </button>
+          <BtnDanger type="button" onClick={remove}><Trash2 className="h-4 w-4" aria-hidden="true" />Elimina</BtnDanger>
         )}
         <div className="flex-1" />
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
         <BtnPrimary onClick={save}>
-          {isEdit ? "Salva modifiche" : "Crea categoria"}
+          {isEdit ? "Salva categoria" : "Crea categoria"}
         </BtnPrimary>
       </div>
     </Modal>

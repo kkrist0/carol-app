@@ -68,11 +68,11 @@ export function TripModal({ open, trip, onClose, onSave }) {
 
   return (
     <Modal open={open} onClose={onClose} title={f.id ? "Modifica viaggio" : "Nuovo viaggio"} wide>
-      <div className="space-y-3">
+      <div className="space-y-4">
         <div><Label>Nome del viaggio</Label><Input required data-modal-invalid={String(!f.nome.trim())} value={f.nome} onChange={(e) => set("nome", e.target.value)} placeholder="es. Estate in Grecia" /></div>
 
         <div ref={boxRef} className="relative">
-          <Label>Destinazione (le coordinate sono automatiche)</Label>
+          <Label>Destinazione</Label>
           <div className="relative">
             <Input required data-modal-invalid={String(!f.paese)} data-modal-message="Seleziona una destinazione dall'elenco dei risultati."
               value={cityQ} onChange={(e) => { setCityQ(e.target.value); setCityOpen(true); }}
@@ -81,15 +81,15 @@ export function TripModal({ open, trip, onClose, onSave }) {
             {searching && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted"><Spinner /></span>}
           </div>
           {cityOpen && matches.length > 0 && (
-            <div className="absolute z-30 mt-1 w-full overflow-hidden rounded-[10px] border border-edge bg-raised shadow-lg max-h-64 overflow-y-auto">
+            <div className="absolute z-30 mt-1 w-full overflow-hidden rounded-xl border border-edge bg-raised shadow-raised max-h-64 overflow-y-auto">
               {matches.map((p, i) => (
                 <button key={p.nome + p.lat + i} onClick={() => pickCity(p)} className="w-full flex items-start gap-2 px-3 py-2 text-sm text-left hover:bg-field-muted transition-colors border-b border-line last:border-0">
-                  <span className="mt-0.5">{countryFlag(p.paese)}</span>
+                  <span className="mt-1">{countryFlag(p.paese)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="text-ink block truncate">{p.nome}</span>
                     <span className="text-xs text-muted block truncate">{p.etichetta || countryLabel(p.paese)}</span>
                   </span>
-                  <span className="text-xs text-muted shrink-0 mt-0.5">{p.tipo}</span>
+                  <span className="text-xs text-muted shrink-0 mt-1">{p.tipo}</span>
                 </button>
               ))}
             </div>
@@ -98,31 +98,34 @@ export function TripModal({ open, trip, onClose, onSave }) {
           {f.paese && <p className="text-xs text-muted mt-1">{countryFlag(f.paese)} {countryLabel(f.paese)}{f.lat != null ? `, a ${(haversine(HOME_BASE, [f.lat, f.lon])).toLocaleString("it-IT")} km da casa` : ""}</p>}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
           <div className="col-span-2 min-w-0 sm:col-span-1"><Label>Data di inizio</Label><Input required type="date" value={f.partenza} onChange={(e) => { set("partenza", e.target.value); if (e.target.value > f.ritorno) set("ritorno", e.target.value); }} /></div>
           <div className="col-span-2 min-w-0 sm:col-span-1"><Label>Data di fine</Label><Input required type="date" value={f.ritorno} min={f.partenza} onChange={(e) => set("ritorno", e.target.value)} /></div>
           <div className="col-span-2 min-w-0 sm:col-span-1"><Label>Persone</Label><Input type="number" inputMode="numeric" min="1" value={f.persone} onChange={(e) => set("persone", Number(e.target.value) || 1)} /></div>
         </div>
         {gg > 0 && <p className="text-xs text-muted -mt-1">{gg} {gg === 1 ? "giorno" : "giorni"} di viaggio</p>}
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <div><Label>Budget previsto</Label><Input type="number" inputMode="decimal" placeholder="es. 1200" value={f.budget} onChange={(e) => set("budget", e.target.value)} /></div>
           <div><Label>Valuta</Label><Select value={f.valuta} onChange={(e) => set("valuta", e.target.value)}>{["EUR", "USD", "GBP", "CHF", "JPY", "THB", "Altro"].map((v) => <option key={v}>{v}</option>)}</Select></div>
         </div>
 
+        <details open={!!f.id || undefined}>
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted hover:text-ink">Altri dettagli: colore, foto, descrizione</summary>
+        <div className="space-y-4">
         <div><Label>Colore</Label>
           <ColorPicker value={f.colore} onChange={(color) => set("colore", color)} />
         </div>
 
         <div>
-          <div className="flex items-center justify-between gap-2 mb-1.5">
+          <div className="flex items-center justify-between gap-2 mb-2">
             <label className="text-sm text-muted">Foto di copertina</label>
-            <button onClick={() => { setAutoCover((v) => !v); }} className={`text-xs px-2 py-0.5 rounded-full border transition-all ${autoCover ? "text-accent-ink border-accent bg-accent-soft" : "text-muted border-line"}`}>
+            <button onClick={() => { setAutoCover((v) => !v); }} className={`text-xs px-2 py-1 rounded-full border transition-all ${autoCover ? "text-accent-ink border-accent bg-accent-soft" : "text-muted border-line"}`}>
               {autoCover ? "automatica" : "manuale"}
             </button>
           </div>
           <div className="flex gap-2 items-start">
-            <div className="w-24 h-16 rounded-[10px] overflow-hidden shrink-0 border border-line grid place-items-center" style={{ background: f.colore + "33" }}>
+            <div className="w-24 h-16 rounded-xl overflow-hidden shrink-0 border border-line grid place-items-center" style={{ background: f.colore + "33" }}>
               {coverState === "loading" ? <Spinner size={16} />
                 : f.cover ? <img src={f.cover} alt="" className="w-full h-full object-cover" onError={() => set("cover", "")} />
                 : <ImageIcon className="h-5 w-5 text-muted" aria-hidden="true" />}
@@ -136,7 +139,7 @@ export function TripModal({ open, trip, onClose, onSave }) {
                   setAlt(list);
                   const i = (list.indexOf(f.cover) + 1) % list.length;
                   setF((x) => ({ ...x, cover: list[i], coverAuto: true }));
-                }} className="mt-1.5 flex min-h-9 items-center gap-1.5 text-sm text-accent-ink"><RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />Prova un’altra foto</button>
+                }} className="mt-2 flex min-h-9 items-center gap-2 text-sm text-accent-ink"><RefreshCw className="h-4 w-4" aria-hidden="true" />Prova un’altra foto</button>
               )}
               <p className="text-xs mt-1 text-muted">
                 {coverState === "loading" ? "Cerco una foto della destinazione…"
@@ -149,27 +152,29 @@ export function TripModal({ open, trip, onClose, onSave }) {
         </div>
         <div><Label>Album fotografico</Label>
           {f.foto.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mb-2">
+            <div className="flex flex-wrap gap-2 mb-2">
               {f.foto.map((u, i) => (
                 <span key={i} className="relative h-14 w-14 overflow-hidden rounded-lg border border-line">
                   <img src={u} alt="" className="w-full h-full object-cover" onError={(e) => (e.currentTarget.style.opacity = ".2")} />
-                  <button onClick={() => set("foto", f.foto.filter((_, j) => j !== i))} aria-label="Togli la foto" className="theme-dark-surface absolute right-0 top-0 grid h-6 w-6 place-items-center rounded-bl-lg bg-black/70"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                  <button onClick={() => set("foto", f.foto.filter((_, j) => j !== i))} aria-label="Togli la foto" className="theme-dark-surface absolute right-0 top-0 grid h-6 w-6 place-items-center rounded-bl-lg bg-black/70"><X className="h-4 w-4" aria-hidden="true" /></button>
                 </span>
               ))}
             </div>
           )}
           <div className="flex gap-2">
-            <Input placeholder="Incolla il link di una foto" value={fotoInput} onChange={(e) => setFotoInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && fotoInput.trim()) { set("foto", [...f.foto, fotoInput.trim()]); setFotoInput(""); } }} />
+            <Input placeholder="Incolla il link di una foto" value={fotoInput} onChange={(e) => setFotoInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && fotoInput.trim()) { e.preventDefault(); set("foto", [...f.foto, fotoInput.trim()]); setFotoInput(""); } }} />
             <BtnGhost onClick={() => { if (fotoInput.trim()) { set("foto", [...f.foto, fotoInput.trim()]); setFotoInput(""); } }}>Aggiungi</BtnGhost>
           </div>
         </div>
 
         <div><Label>Descrizione</Label><Input placeholder="Due righe di ricordo…" value={f.descrizione} onChange={(e) => set("descrizione", e.target.value)} /></div>
+        </div>
+        </details>
 
       </div>
-      <div className="modal-actions flex justify-end gap-3 mt-5">
+      <div className="modal-actions flex justify-end gap-3 mt-6">
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
-        <BtnPrimary onClick={() => { if (!f.nome.trim() || !f.paese) return; onSave({ ...f, id: f.id || uid(), nome: f.nome.trim(), budget: Number(f.budget) || 0 }); }}>{f.id ? "Salva modifiche" : "Crea viaggio"}</BtnPrimary>
+        <BtnPrimary onClick={() => { if (!f.nome.trim() || !f.paese) return; onSave({ ...f, id: f.id || uid(), nome: f.nome.trim(), budget: Number(f.budget) || 0 }); }}>{f.id ? "Salva viaggio" : "Crea viaggio"}</BtnPrimary>
       </div>
     </Modal>
   );

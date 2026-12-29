@@ -27,6 +27,8 @@ export const n = (v) => { const x = Number(String(v ?? "").replace(/\s/g, "").re
 export const s = (v) => (v == null ? "" : String(v));
 export const splitGroups = (v) => (v == null ? [] : String(v).split(/[|,]/).map((g) => g.trim()).filter(Boolean));
 export const getCategoryGroups = (cat) => (cat ? splitGroups(cat.gruppo) : []);
+/** Gruppi di una categoria trascinata da `from` a `to`: cambia solo quello di partenza. */
+export const moveGroup = (groups, from, to) => [...new Set(groups.includes(from) ? groups.map((g) => (g === from ? to : g)) : [...groups, to])];
 export const getCategoryGroupLabel = (cat) => { const groups = getCategoryGroups(cat); return groups.length > 1 ? groups.join(" / ") : groups[0] || "Wants"; };
 export const getTxGroup = (tx, catById) => (tx?.gruppo || (tx?.categoria ? getCategoryGroups(catById?.[tx.categoria])[0] : "") || "");
 export function ensureTravelCategory(data) {
@@ -79,6 +81,19 @@ export const toCsv = (rows) => rows
   .join("\n");
 export const budgetKey = (categoryId, subcategory = "") => subcategory ? `${categoryId}::${subcategory}` : categoryId;
 export const parseBudgetKey = (key) => { const [categoryId, ...parts] = String(key).split("::"); return { categoryId, subcategory: parts.join("::") }; };
+
+/** Rinomina una sottocategoria ovunque è scritta; senza `dopo` la toglie. */
+export function renameSubcategory(data, categoryId, prima, dopo = "") {
+  const category = data.categories.find((c) => c.id === categoryId);
+  if (category) category.sottocategorie = category.sottocategorie.map((s) => (s === prima ? dopo : s)).filter(Boolean);
+  for (const record of [...data.transactions, ...(data.recurringPayments || [])]) {
+    if (record.categoria === categoryId && record.sottocategoria === prima) record.sottocategoria = dopo;
+  }
+  const key = budgetKey(categoryId, prima);
+  if (data.budgets?.[key] === undefined) return;
+  if (dopo) data.budgets[budgetKey(categoryId, dopo)] = data.budgets[key];
+  delete data.budgets[key];
+}
 export const annoCorr = String(new Date().getFullYear());
 export const dayCount = (a, b) => { if (!a || !b) return 0; const d = Math.round((new Date(b + "T12:00") - new Date(a + "T12:00")) / 86400000) + 1; return d > 0 ? d : 0; };
 export const tripStatus = (t) => { const o = todayISO(); return t.partenza > o ? "futuro" : t.ritorno < o ? "passato" : "corso"; };
@@ -122,13 +137,18 @@ export function eur(val, currency, rates) {
   const formatted = new Intl.NumberFormat("it-IT", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
+    useGrouping: "always",
   }).format(convertedVal);
 
+  // spazio non separabile: il simbolo non va a capo da solo
   if (activeCurrency === "USD" || activeCurrency === "GBP") {
-    return `${currInfo.symbol} ${formatted}`;
+    return `${currInfo.symbol}\u00a0${formatted}`;
   }
-  return `${formatted} ${currInfo.symbol}`;
+  return `${formatted}\u00a0${currInfo.symbol}`;
 }
+
+export const pct = (value, digits = 1) =>
+  `${Number(value).toLocaleString("it-IT", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
 
 /** Elimina una categoria insieme ai suoi budget, anche quelli delle sottocategorie. */
 export function dropCategory(data, categoryId) {

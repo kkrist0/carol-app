@@ -61,21 +61,21 @@ export function AssetModal({ open, asset, onClose, onSave }) {
 
   return (
     <Modal open={open} onClose={onClose} title={f.id ? "Modifica strumento" : "Nuovo strumento"} wide>
-      <div className="space-y-3">
+      <div className="space-y-4">
         {!f.id && (
           <div className="relative">
             <Label>Cerca lo strumento</Label>
             <Input value={ricerca} onChange={(e) => setRicerca(e.target.value)} placeholder="Scrivi VWCE, SWDA, CSSPX, EIMI, un ISIN o un nome…" />
             {risultati.length > 0 && (
-              <div className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-[10px] border border-edge bg-raised shadow-lg" style={{ animation: "popIn .18s both" }}>
+              <div className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-edge bg-raised shadow-raised" style={{ animation: "popIn .18s both" }}>
                 {risultati.map((e) => (
                   <button key={e.t + e.borsa} onClick={() => scegli(e)} className="w-full flex items-start gap-2 px-3 py-2 text-left hover:bg-field-muted transition-colors border-b border-line last:border-0">
-                    <span className="text-xs font-semibold text-accent-ink w-14 shrink-0 mt-0.5">{e.t}</span>
+                    <span className="text-xs font-semibold text-accent-ink w-14 shrink-0 mt-1">{e.t}</span>
                     <span className="min-w-0 flex-1">
                       <span className="text-sm text-ink block truncate">{e.nome}</span>
                       <span className="text-xs text-muted block truncate">{[e.isin, e.borsa, e.em].filter(Boolean).join(", ")}</span>
                     </span>
-                    <span className="text-xs text-muted shrink-0 mt-0.5">{e.val}</span>
+                    <span className="text-xs text-muted shrink-0 mt-1">{e.val}</span>
                   </button>
                 ))}
               </div>
@@ -84,26 +84,31 @@ export function AssetModal({ open, asset, onClose, onSave }) {
           </div>
         )}
         <div><Label>Nome</Label><Input required data-modal-invalid={String(!f.nome.trim())} value={f.nome} onChange={(e) => set("nome", e.target.value)} placeholder="es. Vanguard FTSE All-World" /></div>
-        <div className="grid grid-cols-2 gap-3">
+        <div><Label>Tipo</Label><Select value={f.tipo} onChange={(e) => set("tipo", e.target.value)}>{assetTypesList.map((t) => <option key={t}>{t}</option>)}</Select></div>
+        <details open={!!f.id || undefined}>
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted hover:text-ink">Altri dettagli</summary>
+        <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
           <div><Label>Ticker</Label><Input value={f.ticker} onChange={(e) => set("ticker", e.target.value.toUpperCase())} placeholder="es. VWCE.DE" /></div>
           <div><Label>ISIN</Label><Input value={f.isin} onChange={(e) => set("isin", e.target.value.toUpperCase())} placeholder="IE00BK5BQT80" /></div>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div><Label>Tipo</Label><Select value={f.tipo} onChange={(e) => set("tipo", e.target.value)}>{assetTypesList.map((t) => <option key={t}>{t}</option>)}</Select></div>
+        <div className="grid grid-cols-3 gap-4">
           <div><Label>Mercato</Label><Input value={f.mercato} onChange={(e) => set("mercato", e.target.value)} placeholder="Xetra" /></div>
           <div><Label>Valuta</Label><Select value={f.valuta} onChange={(e) => set("valuta", e.target.value)}><option>EUR</option></Select></div>
           <div><Label>Broker</Label><Input value={f.broker} onChange={(e) => set("broker", e.target.value)} placeholder="Fineco" /></div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <div><Label>Area</Label><Select value={f.area} onChange={(e) => set("area", e.target.value)}>{areeList.map((a) => <option key={a}>{a}</option>)}</Select></div>
           <div><Label>Settore</Label><Select value={f.settore} onChange={(e) => set("settore", e.target.value)}>{settoriList.map((s2) => <option key={s2}>{s2}</option>)}</Select></div>
         </div>
         <div><Label>Note</Label><Input value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="TER, politica dividendi, strategia…" /></div>
         <p className="text-xs text-muted">Scegliendo dall'elenco, i simboli per le quotazioni vengono impostati da soli.</p>
+        </div>
+        </details>
       </div>
-      <div className="modal-actions flex justify-end gap-3 mt-5">
+      <div className="modal-actions flex justify-end gap-3 mt-6">
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
-        <BtnPrimary onClick={() => { if (!f.nome.trim()) return; onSave({ ...f, id: f.id || uid(), nome: f.nome.trim() }); }}>{f.id ? "Salva" : "Aggiungi"}</BtnPrimary>
+        <BtnPrimary onClick={() => { if (!f.nome.trim()) return; onSave({ ...f, id: f.id || uid(), nome: f.nome.trim() }); }}>{f.id ? "Salva strumento" : "Aggiungi strumento"}</BtnPrimary>
       </div>
     </Modal>
   );

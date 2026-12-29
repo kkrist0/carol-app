@@ -5,7 +5,7 @@ import { Input, Label } from "../ui/Forms";
 import { knownCompanies, POPULAR_COMPANIES, recognizeCompany } from "../../utils/companies";
 import { hasLogoDevKey } from "../../utils/logoDev";
 
-const VOCE = "flex min-h-11 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[15px] text-ink hover:bg-field-muted";
+const VOCE = "flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-body text-ink hover:bg-field-muted";
 const TONDO = "grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full bg-field-muted text-muted";
 
 /**
@@ -67,7 +67,7 @@ export function DescrizioneConLogo({ label, value, onChange, compagnia, onCompag
             aria-expanded={open}
             aria-label={compagnia ? `Logo di ${compagnia}: cambia` : "Scegli il logo"}
             title={compagnia || "Scegli il logo"}
-            className="absolute inset-y-0 left-0 grid w-12 place-items-center rounded-[10px]"
+            className="absolute inset-y-0 left-0 grid w-12 place-items-center rounded-xl"
           >
             <span className={TONDO}>
               <CompanyLogo name={compagnia} alt="" fallbackNode={<Building2 className="h-4 w-4" aria-hidden="true" />} />
@@ -79,7 +79,7 @@ export function DescrizioneConLogo({ label, value, onChange, compagnia, onCompag
 
       {open && logo && (
         <div
-          className="absolute left-0 right-0 z-50 mt-1.5 rounded-2xl border border-edge bg-card p-1.5"
+          className="absolute left-0 right-0 z-50 mt-2 rounded-2xl border border-edge bg-card shadow-raised p-2"
           onKeyDown={(e) => {
             // Esc chiude solo la scelta, non la finestra sotto
             if (e.key === "Escape") { e.stopPropagation(); setOpen(false); }

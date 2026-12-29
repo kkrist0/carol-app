@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
-import { RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
+import { Check, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 import { axisDate, eur, firstYear, fmtDate, monthKey, todayISO, addMonthsMk, labelMk, labelMkShort, parseBudgetKey } from "../utils/helpers";
-import { countsFrom, applyQuotes, mtdWindow } from "../utils/finance";
+import { countsFrom, applyQuotes, dueLabel, mtdWindow, oldPricesDate, staleQuotes, upcomingPayments } from "../utils/finance";
 import { Card } from "../components/ui/Card";
 import { ChartTip } from "../components/charts/ChartTip";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContainer } from "recharts";
@@ -9,7 +9,7 @@ import { usePortfolio } from "../hooks/usePortfolio";
 import { useCarrieraStats } from "../hooks/useCarriera";
 import { marketData } from "../services/markets";
 import { MonthNavigator } from "../components/shared/MonthNavigator";
-import { CountEur, EmptyState } from "../components/ui/Typography";
+import { CountEur, CountPct, EmptyState } from "../components/ui/Typography";
 import { TxList } from "../components/shared/TxList";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Segmented } from "../components/ui/Segmented";
@@ -17,8 +17,10 @@ import { Meter } from "../components/ui/Meter";
 import { StatGroup } from "../components/ui/StatGroup";
 import { Dot, ListRow } from "../components/ui/ListRow";
 import { AXIS } from "../components/charts/chartTheme";
+import { PrimiPassi } from "../components/shared/PrimiPassi";
+import { BtnGhost } from "../components/ui/Buttons";
 
-export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, cur, series, chartRange, setChartRange, txs, catById, accById, data, update, setTxModal, setPage }) {
+export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, cur, series, chartRange, setChartRange, txs, catById, accById, data, update, setTxModal, setPage, openMonth }) {
   const budgetEntries = Object.entries(data.budgets || {});
   const monthTxs = useMemo(() => txs.filter((t) => monthKey(t.data) === selMonth).slice(0, 6), [txs, selMonth]);
   const openCredits = useMemo(
@@ -28,12 +30,9 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
     [data.credits]
   );
   const creditsDue = openCredits.reduce((sum, credit) => sum + credit.importo - credit.riscosso, 0);
-  const monthRecurring = useMemo(
-    () => (data.recurringPayments || [])
-      .filter((payment) => payment.attivo && payment.prossimaData?.slice(0, 7) === selMonth)
-      .sort((a, b) => a.prossimaData.localeCompare(b.prossimaData)),
-    [data.recurringPayments, selMonth]
-  );
+  // le scadenze guardano avanti da oggi, qualunque mese si stia sfogliando
+  const inScadenza = useMemo(() => upcomingPayments(data.recurringPayments || [], todayISO()), [data.recurringPayments]);
+  const primoAvvio = !data.accounts.length || (!data.categories.length && !txs.length);
 
   /* La Dashboard può mostrare qualsiasi combinazione delle componenti patrimoniali. */
   const savedToggles = data.settings?.patrimonioToggles || {};
@@ -92,7 +91,6 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
         nuoviDati[a.id] = {
           prezzo: q.prezzo,
           varGiorno: q.variazione,
-          valuta: q.valuta || a.valuta,
           fonte: q.fonte,
           ts: new Date().toISOString()
         };
@@ -111,7 +109,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
 
   // All'apertura aggiorna solo le quotazioni più vecchie di 15 minuti: ogni richiesta finisce anche sul cloud
   useEffect(() => {
-    const stale = (pf.aperte || []).filter((a) => !(Date.now() - Date.parse(data.quotes?.[a.id]?.ts) < 15 * 60000));
+    const stale = staleQuotes(pf.aperte || []);
     if (!stale.length) return undefined;
     const timer = setTimeout(() => forceUpdateQuotes(stale), 0);
     return () => clearTimeout(timer);
@@ -241,13 +239,28 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
   const activeComponents = patrimonioComponents.filter((item) => patrimonioToggles[item.key]);
   const activeTotal = activeComponents.reduce((sum, item) => sum + Math.max(0, item.val), 0);
   const ranges = [
-    ...(isCurrentMonth ? [{ label: "MTD", value: "MTD" }] : []),
-    { label: "1M", value: 30 },
-    { label: "3M", value: 90 },
-    { label: "1A", value: 365 },
-    { label: "Tutto", value: "all" },
+    ...(isCurrentMonth ? [{ label: "MTD", value: "MTD", title: "Dall'inizio del mese" }] : []),
+    { label: "30G", value: 30, title: "Ultimi 30 giorni" },
+    { label: "3M", value: 90, title: "Ultimi 3 mesi" },
+    { label: "1Y", value: 365, title: "Ultimo anno" },
+    { label: "TUTTO", value: "all", title: "Tutto lo storico" },
   ];
-  const openPage = "-my-1 min-h-11 text-sm font-semibold text-accent-ink hover:underline";
+  const openPage = "-my-1 min-h-11 min-w-11 text-sm font-semibold text-accent-ink hover:underline";
+  const dalGiorno = chiusuraMtd || seriePatrimonio[0]?.iso;
+
+  if (primoAvvio) {
+    return (
+      <div className="mx-auto w-full max-w-2xl">
+        <PageHeader title="Riepilogo" />
+        <Card className="p-4 sm:p-6">
+          <h2 className="mb-1 font-display text-lg text-ink">Per cominciare</h2>
+          <p className="mb-6 text-sm text-muted">Due passi e puoi registrare il primo movimento.</p>
+          <PrimiPassi data={data} update={update} />
+          <p className="mt-6 text-sm text-muted">Hai già uno storico? <button type="button" onClick={() => setPage("impostazioni")} className={openPage}>Importalo dalle Impostazioni</button></p>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-[2400px] mx-auto">
@@ -255,7 +268,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
         <MonthNavigator value={selMonth} onChange={setSelMonth} max={monthKey(new Date())} minYear={firstYear(txs)} />
       </PageHeader>
 
-      <Card className="p-5 sm:p-6 mb-4">
+      <Card className="p-4 sm:p-6 mb-4">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
           <div className="lg:col-span-5">
             <div className="flex items-center gap-1">
@@ -277,21 +290,25 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
               )}
             </div>
 
-            <CountEur value={patrimonioVisualizzato} cls="mt-1 block font-display text-[2.375rem] sm:text-5xl leading-none text-ink tabular-nums" />
+            <CountEur value={patrimonioVisualizzato} cls="mt-1 block break-words font-display text-[2.375rem] sm:text-5xl leading-none text-ink tabular-nums" />
 
-            <p className={`mt-2 flex items-center gap-1.5 text-sm font-semibold tabular-nums ${deltaPatrimonio >= 0 ? "text-up" : "text-down"}`}>
+            <p className={`mt-2 flex items-center gap-2 text-sm font-semibold tabular-nums ${deltaPatrimonio >= 0 ? "text-up" : "text-down"}`}>
               {deltaPatrimonio >= 0 ? <TrendingUp className="h-4 w-4" aria-hidden="true" /> : <TrendingDown className="h-4 w-4" aria-hidden="true" />}
               {deltaPatrimonio >= 0 ? "+" : "−"}{eur(Math.abs(deltaPatrimonio))}
-              <span className="font-normal text-muted">nel periodo del grafico</span>
+              <span className="font-normal text-muted">{dalGiorno ? `dal ${new Date(`${dalGiorno}T00:00`).toLocaleDateString("it-IT", { day: "numeric", month: "short", ...(dalGiorno.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) })}` : ""}</span>
             </p>
 
+            {isCurrentMonth && patrimonioToggles.investimenti && oldPricesDate(pf.aperte || [], today) && (
+              <p className="mt-1 text-xs text-warn">Investimenti ai prezzi del {fmtDate(oldPricesDate(pf.aperte || [], today))}</p>
+            )}
+
             <Meter
-              className="h-3 mt-5"
+              className="h-3 mt-6"
               label="Composizione del patrimonio"
               segments={activeComponents.map((item) => ({ key: item.key, value: item.val, color: item.color }))}
             />
 
-            <div className="mt-3 grid grid-cols-1 sm:max-md:grid-cols-2 gap-x-6">
+            <div className="mt-4 grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-1 gap-x-3">
               {patrimonioComponents.map((item) => {
                 const active = patrimonioToggles[item.key];
                 const pct = active && activeTotal > 0 ? Math.round((Math.max(0, item.val) / activeTotal) * 100) : null;
@@ -301,12 +318,16 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
                     type="button"
                     aria-pressed={active}
                     onClick={() => togglePatrimonio(item.key)}
-                    className="flex min-h-11 w-full items-center gap-2.5 rounded-[10px] px-1 text-left hover:bg-field-muted"
+                    className="flex min-h-12 w-full items-center gap-2 rounded-xl px-1 py-1 text-left hover:bg-field-muted"
                   >
-                    <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full border-2" style={{ borderColor: active ? item.color : "var(--edge)", background: active ? item.color : "transparent" }} />
-                    <span className={`min-w-0 flex-1 truncate text-[15px] ${active ? "text-ink" : "text-muted"}`}>{item.label}</span>
-                    {pct != null && <span className="text-xs tabular-nums text-muted">{pct}%</span>}
-                    <span className={`shrink-0 text-[15px] font-semibold tabular-nums ${active ? "text-ink" : "text-muted"}`}>{eur(item.val)}</span>
+                    <span aria-hidden="true" className="grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 text-page" style={{ borderColor: active ? item.color : "var(--edge)", background: active ? item.color : "transparent" }}>
+                      {active && <Check className="h-4 w-4" strokeWidth={3} />}
+                    </span>
+                    {/* sul telefono su due righe, così le quattro voci stanno in due file */}
+                    <span className="flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:gap-2">
+                      <span className={`min-w-0 flex-1 text-sm md:text-body ${active ? "text-ink" : "text-muted"}`}>{item.label}<CountPct value={pct} cls="ml-2 text-xs tabular-nums text-muted" /></span>
+                      <span className={`shrink-0 text-body font-semibold tabular-nums ${active ? "text-ink" : "text-muted"}`}>{eur(item.val)}</span>
+                    </span>
                   </button>
                 );
               })}
@@ -317,7 +338,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
             <Segmented label="Periodo del grafico" className="lg:ml-auto" options={ranges} value={chartRange} onChange={setChartRange} />
 
             {activeComponents.length === 0 ? (
-              <div className="h-60 md:h-72 flex flex-col items-center justify-center rounded-[10px] border border-dashed border-edge p-6 text-center">
+              <div className="h-60 md:h-72 flex flex-col items-center justify-center rounded-xl border border-dashed border-edge p-6 text-center">
                 <p className="font-display text-ink">Nessun dato da mostrare</p>
                 <p className="mt-1 max-w-xs text-sm text-muted">Scegli almeno una voce tra Liquidità, Investimenti, TFR e Crediti.</p>
               </div>
@@ -339,7 +360,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
               const dataAsse = axisDate(primo, seriePatrimonio.at(-1)?.iso);
 
               return (
-                <div className="h-60 md:h-72 w-full lg:h-auto lg:min-h-72 lg:flex-1">
+                <div className="h-48 md:h-72 w-full lg:h-auto lg:min-h-72 lg:flex-1">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={seriePatrimonio} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
                       <XAxis dataKey="iso" {...AXIS} minTickGap={40} tickFormatter={dataAsse} />
@@ -348,7 +369,8 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
                       {chiusuraMtd && primo < chiusuraMtd && (
                         <ReferenceLine x={chiusuraMtd} stroke="var(--muted)" strokeDasharray="4 4" label={{ value: "inizio mese", position: "insideTopRight", fill: "var(--muted)", fontSize: 12 }} />
                       )}
-                      <Area type="monotone" dataKey="valore" name="Patrimonio" stroke="var(--accent)" strokeWidth={2.5} fill="var(--accent)" fillOpacity={0.12} animationDuration={600} activeDot={{ r: 5, fill: "var(--accent)", stroke: "var(--card)", strokeWidth: 2 }} />
+                      {/* l'area si riempie solo se l'asse parte da zero: altrimenti un +7% sembra un raddoppio */}
+                      <Area type="linear" dataKey="valore" name="Patrimonio" stroke="var(--accent)" strokeWidth={2.5} fill="var(--accent)" fillOpacity={yMin === 0 ? 0.12 : 0} animationDuration={600} activeDot={{ r: 5, fill: "var(--accent)", stroke: "var(--card)", strokeWidth: 2 }} />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -362,17 +384,17 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
         <StatGroup
           items={[
             { label: "Entrate del mese", value: <CountEur value={cur.entrate} />, tone: "text-up" },
-            { label: "Uscite del mese", value: <CountEur value={cur.uscite} />, tone: "text-down" },
+            { label: "Spese del mese", value: <CountEur value={cur.uscite} />, tone: "text-down" },
             { label: "Risparmio", value: <CountEur value={cur.risparmio} />, tone: cur.risparmio >= 0 ? "text-ink" : "text-down" },
             { label: "Investito nel mese", value: <CountEur value={cur.inv} /> },
           ]}
         />
       </div>
 
-      <section className="mb-4" aria-label={`Crediti e pagamenti ricorrenti di ${labelMk(selMonth)}`}>
-        <h2 className="mb-3 font-display text-lg text-ink">Da tenere d’occhio</h2>
+      <section className="mb-4" aria-label="Crediti e pagamenti ricorrenti">
+        <h2 className="mb-4 flex items-baseline gap-2 font-display text-lg text-ink">Da tenere d’occhio <span className="font-sans text-sm font-normal text-muted">a oggi</span></h2>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <Card className="p-5 min-w-0">
+          <Card className="p-4 sm:p-6 min-w-0">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-sm text-muted">Crediti da ricevere</h3>
@@ -387,7 +409,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
                   onClick={() => setPage("crediti")}
                   title={credit.persona}
                   meta={<span className="truncate">{credit.descrizione || "Credito aperto"}{credit.scadenza ? ` · entro ${fmtDate(credit.scadenza)}` : ""}</span>}
-                  trailing={<span className="shrink-0 text-[15px] font-semibold text-ink tabular-nums">{eur(credit.importo - credit.riscosso)}</span>}
+                  trailing={<span className="shrink-0 text-body font-semibold text-ink tabular-nums">{eur(credit.importo - credit.riscosso)}</span>}
                 />
               ))}
               {openCredits.length === 0 && <p className="pt-2 text-sm text-muted">Non hai crediti aperti.</p>}
@@ -395,43 +417,51 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
             </div>
           </Card>
 
-          <Card className="p-5 min-w-0">
+          <Card className="p-4 sm:p-6 min-w-0">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-sm text-muted">Pagamenti ricorrenti in scadenza</h3>
-                <p className="mt-1 font-display text-2xl text-ink">{monthRecurring.length} <span className="font-sans text-sm font-normal text-muted">{monthRecurring.length === 1 ? "pagamento" : "pagamenti"}</span></p>
+                <p className="mt-1 font-display text-2xl text-ink">{inScadenza.length} <span className="font-sans text-sm font-normal text-muted">{inScadenza.length === 1 ? "pagamento" : "pagamenti"} entro 30 giorni</span></p>
               </div>
               <button type="button" onClick={() => setPage("ricorrenti")} className={openPage}>Apri</button>
             </div>
             <div className="mt-2 divide-y divide-line">
-              {monthRecurring.slice(0, 4).map((payment) => (
+              {inScadenza.slice(0, 4).map((payment) => (
                 <ListRow
                   key={payment.id}
                   onClick={() => setPage("ricorrenti")}
                   title={payment.nome}
-                  meta={<span>{fmtDate(payment.prossimaData)}</span>}
-                  trailing={<span className="shrink-0 text-[15px] font-semibold text-ink tabular-nums">{eur(payment.importo)}</span>}
+                  meta={<span className={payment.prossimaData < today ? "text-down" : ""}>{fmtDate(payment.prossimaData)} · {dueLabel(payment.prossimaData, today)}</span>}
+                  trailing={<span className="shrink-0 text-body font-semibold text-ink tabular-nums">{eur(payment.importo)}</span>}
                 />
               ))}
-              {monthRecurring.length === 0 && <p className="pt-2 text-sm text-muted">Nessun pagamento in scadenza questo mese.</p>}
-              {monthRecurring.length > 4 && <button type="button" onClick={() => setPage("ricorrenti")} className={openPage}>Vedi tutti i {monthRecurring.length} pagamenti</button>}
+              {inScadenza.length === 0 && <p className="pt-2 text-sm text-muted">Nessun pagamento in scadenza nei prossimi 30 giorni.</p>}
+              {inScadenza.length > 4 && <button type="button" onClick={() => setPage("ricorrenti")} className={openPage}>Vedi tutti i {inScadenza.length} pagamenti</button>}
             </div>
           </Card>
         </div>
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-        <Card className="lg:col-span-3 p-5 min-w-0">
-          <div className="mb-3 flex items-center justify-between gap-3">
+        <Card className="lg:col-span-3 p-4 sm:p-6 min-w-0">
+          <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="font-display text-lg text-ink">Movimenti del mese</h2>
-            <button type="button" onClick={() => setPage("movimenti")} className={openPage}>Vedi tutti</button>
+            <button type="button" onClick={() => openMonth(selMonth)} className={openPage}>Vedi tutti</button>
           </div>
           <TxList txs={monthTxs} catById={catById} accById={accById} onEdit={setTxModal} />
-          {monthTxs.length === 0 && <EmptyState text={`Nessun movimento a ${labelMk(selMonth).toLowerCase()}. Tocca + per registrarne uno.`} />}
+          {monthTxs.length === 0 && (
+            <div className="text-center">
+              <EmptyState text={`Nessun movimento a ${labelMk(selMonth).toLowerCase()}.`} />
+              <BtnGhost onClick={() => setTxModal({})}>Nuovo movimento</BtnGhost>
+            </div>
+          )}
         </Card>
 
-        <Card className="lg:col-span-2 p-5 min-w-0">
-          <h2 className="mb-1 font-display text-lg text-ink">Budget del mese</h2>
+        <Card className="lg:col-span-2 p-4 sm:p-6 min-w-0">
+          <div className="mb-1 flex items-center justify-between gap-3">
+            <h2 className="font-display text-lg text-ink">Budget del mese</h2>
+            <button type="button" onClick={() => setPage("budget")} className={openPage}>Apri</button>
+          </div>
           <div className="divide-y divide-line">
             {budgetEntries.map(([categoryId, limit]) => {
               const { categoryId: parentCategoryId, subcategory } = parseBudgetKey(categoryId);
@@ -447,8 +477,8 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
               return (
                 <div key={categoryId} className="py-3">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3">
-                    <span className="flex min-w-0 items-center gap-2 text-[15px] text-ink">
-                      {category?.icona ? <span aria-hidden="true">{category.icona}</span> : <Dot color={color} />}
+                    <span className="flex min-w-0 items-center gap-2 text-body text-ink">
+                      <Dot color={color} />
                       <span className="min-w-0 break-words">{name}</span>
                     </span>
                     <span className={`ml-auto shrink-0 text-sm font-semibold tabular-nums ${over ? "text-down" : "text-ink"}`}>
@@ -456,14 +486,19 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
                     </span>
                   </div>
                   <Meter label={`Budget ${name}`} max={budget} segments={[{ key: "speso", value: spent, color }]} />
-                  <p className={`mt-1.5 text-xs ${over ? "text-down" : "text-muted"}`}>
+                  <p className={`mt-2 text-xs ${over ? "text-down" : "text-muted"}`}>
                     Speso {eur(spent)} su {eur(budget)}
                   </p>
                 </div>
               );
             })}
           </div>
-          {budgetEntries.length === 0 && <EmptyState text="Nessun budget impostato." />}
+          {budgetEntries.length === 0 && (
+            <div className="text-center">
+              <EmptyState text="Nessun budget impostato." />
+              <BtnGhost onClick={() => setPage("budget")}>Imposta un budget</BtnGhost>
+            </div>
+          )}
         </Card>
       </div>
     </div>

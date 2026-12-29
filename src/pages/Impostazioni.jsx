@@ -36,7 +36,9 @@ export function Impostazioni({
   const trash = data.transactions.filter((t) => t.deletedAt);
   const purgeable = purgeableIds(trash, data.credits);
   const emptyTrash = () => setConfirmDlg({
-    msg: `Eliminare definitivamente ${purgeable.size} ${purgeable.size === 1 ? "movimento" : "movimenti"} del cestino? Questa azione non è reversibile.`,
+    title: "Svuotare il cestino?",
+    ok: "Svuota cestino",
+    msg: `${purgeable.size} ${purgeable.size === 1 ? "movimento verrà eliminato" : "movimenti verranno eliminati"} per sempre.`,
     onOk: () => {
       setData((d) => ({ ...d, transactions: withoutPurged(d.transactions, purgeable) }));
       notify("Cestino svuotato");
@@ -52,6 +54,8 @@ export function Impostazioni({
     <div className="mx-auto w-full max-w-[2400px]">
       <PageHeader title="Impostazioni" />
 
+      {/* due sezioni con un solo riquadro: sugli schermi larghi stanno affiancate */}
+      <div className="xl:grid xl:grid-cols-2 xl:gap-4">
       <SettingsSection
         id="settings-preferences"
         title="Preferenze"
@@ -71,13 +75,14 @@ export function Impostazioni({
           <Card className="p-4 text-sm text-muted sm:p-5">Modalità locale: i dati restano in questo browser.</Card>
         )}
       </SettingsSection>
+      </div>
 
       <SettingsSection
         id="settings-data"
         title="Dati e backup"
         description="Esporta i tuoi dati, importa un archivio o ripristina una copia."
       >
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-6">
           <div className="divide-y divide-line">
             <DataAction
               title="Esporta i movimenti"
@@ -134,18 +139,18 @@ export function Impostazioni({
           )}
         </Card>
 
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-6">
           <DataAction
             title="Backup automatici"
             description="Creati periodicamente durante l’uso: si ripristinano con un clic."
             action="Crea ora"
             onClick={manualBackup}
           />
-          <div className="mt-3 space-y-2">
+          <div className="mt-4 divide-y divide-line">
             {backups.map((b) => (
               <div
                 key={b.slot}
-                className="flex items-center justify-between gap-3 p-3 rounded-[10px] bg-raised border border-line"
+                className="flex items-center justify-between gap-3 py-3"
               >
                 <div>
                   <p className="text-sm text-ink">
@@ -175,16 +180,16 @@ export function Impostazioni({
         title="Manutenzione"
         description="Recupera o elimina definitivamente i dati."
       >
-        <Card className="p-4 sm:p-5">
-          <h3 className="text-[15px] font-semibold text-ink">Cestino</h3>
-          <p className="mt-0.5 mb-3 text-sm text-muted">
+        <Card className="p-4 sm:p-6">
+          <h3 className="text-body font-semibold text-ink">Cestino</h3>
+          <p className="mt-1 mb-4 text-sm text-muted">
             I movimenti eliminati restano qui finché non decidi tu.
           </p>
           <div className="space-y-2">
             {trash.map((t) => (
               <div
                 key={t.id}
-                className="flex flex-col gap-2 p-3 rounded-[10px] bg-raised border border-line sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                className="flex flex-col gap-2 p-3 rounded-xl bg-raised border border-line sm:flex-row sm:items-center sm:justify-between sm:gap-3"
               >
                 <div className="min-w-0">
                   <p className="text-sm text-ink truncate">
@@ -215,18 +220,18 @@ export function Impostazioni({
             )}
           </div>
           {trash.length > purgeable.size && (
-            <p className="text-xs text-muted mt-3">
+            <p className="text-xs text-muted mt-4">
               I movimenti collegati a un credito aperto restano nel cestino anche svuotandolo.
             </p>
           )}
           {purgeable.size > 0 && (
-            <BtnGhost onClick={emptyTrash} className="mt-3">
+            <BtnGhost onClick={emptyTrash} className="mt-4">
               Svuota cestino
             </BtnGhost>
           )}
         </Card>
 
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-6">
           <DataAction
             title="Azzera tutti i dati"
             description="Cancella tutto e riparte da zero. Chiede due conferme e prima crea un backup."
@@ -234,8 +239,12 @@ export function Impostazioni({
             Button={BtnDanger}
             onClick={() =>
               setConfirmDlg({
-                msg: "Azzerare TUTTI i dati e ripartire da zero? Viene creato un backup automatico prima dell'azzeramento.",
+                title: "Azzerare tutti i dati?",
+                ok: "Continua",
+                msg: "Si riparte da zero. Prima viene creato un backup automatico.",
                 onOk: () => setConfirmDlg({
+                  title: "Ultima conferma",
+                  ok: "Azzera tutto",
                   msg: "Ultima conferma: movimenti, conti e tutto il resto verranno cancellati, anche dall'account.",
                   onOk: async () => {
                     // senza backup non si cancella nulla
@@ -257,23 +266,23 @@ function DataAction({ title, description, action, onClick, disabled, Button = Bt
   return (
     <div className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <div className="min-w-0">
-        <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
-        <p className="mt-0.5 text-sm text-muted">{description}</p>
+        <h3 className="text-body font-semibold text-ink">{title}</h3>
+        <p className="mt-1 text-sm text-muted">{description}</p>
       </div>
       <Button onClick={onClick} disabled={disabled} className="shrink-0 whitespace-nowrap self-start sm:self-center">{action}</Button>
     </div>
   );
 }
 
-// sugli schermi larghi il titolo della sezione sta a sinistra, così le righe non si allargano troppo
+// sugli schermi larghi i riquadri di una sezione si affiancano, così le righe non si allargano troppo
 function SettingsSection({ id, title, description, children }) {
   return (
-    <section aria-labelledby={id} className="mb-8 last:mb-0 xl:grid xl:grid-cols-[15rem_minmax(0,48rem)] xl:gap-8">
-      <div className="mb-3">
+    <section aria-labelledby={id} className="mb-6">
+      <div className="mb-4">
         <h2 id={id} className="font-display text-xl text-ink">{title}</h2>
-        <p className="mt-0.5 text-sm text-muted">{description}</p>
+        <p className="mt-1 text-sm text-muted">{description}</p>
       </div>
-      <div className="min-w-0 max-w-3xl space-y-4">{children}</div>
+      <div className="grid min-w-0 gap-4 xl:grid-cols-2 xl:items-start [&>*]:min-w-0 [&>*:only-child]:col-span-full">{children}</div>
     </section>
   );
 }

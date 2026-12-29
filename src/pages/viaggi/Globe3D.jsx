@@ -61,6 +61,8 @@ function paintGlobe(el, visitati, inProgramma, completi) {
 
 const VISTA_MONDO = { lat: 30, lng: 10, altitude: 2.1 };
 
+const evidenziato = (d, id) => d.tipo !== "wish" && d.trips.some((t) => t.id === id);
+
 export function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, height = 470, onFallback }) {
   const holder = useRef(null);
   const globeRef = useRef(null);
@@ -159,19 +161,29 @@ export function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, he
     g.globeImageUrl(paintGlobe(holder.current, paesi(false), paesi(true), completi));
   }, [visibili, completi, status]);
 
+  /* ---- viaggio scelto: cambia solo la classe, ricreare i segnaposto li fa lampeggiare ---- */
+  const sceltoRef = useRef(selectedTripId);
+  const bottoni = useRef(new Map()); // segnaposto → il suo pulsante
+  useEffect(() => {
+    sceltoRef.current = selectedTripId;
+    for (const [d, bottone] of bottoni.current) bottone.classList.toggle("gm-sel", evidenziato(d, selectedTripId));
+  }, [selectedTripId]);
+
   /* ---- segnaposto con il nome della meta ---- */
   useEffect(() => {
     const g = globeRef.current;
     if (status !== "ready" || !g) return;
+    bottoni.current.clear();
     g.htmlElementsData(allMarkers)
       .htmlLat("lat").htmlLng("lng").htmlAltitude(0.012)
       .htmlElement((d) => {
-        const isSel = d.tipo !== "wish" && d.trips.some((t) => t.id === selectedTripId);
+        const isSel = evidenziato(d, sceltoRef.current);
         const many = d.tipo !== "wish" && d.trips.length > 1;
         const nome = d.tipo === "wish" ? d.nome : many ? `${d.trips.length} viaggi` : d.trips[0].citta || countryLabel(d.trips[0].paese);
         const el = document.createElement("div");
         el.style.cssText = "position:relative;width:0;height:0;pointer-events:auto;";
         el.innerHTML = `<button type="button" class="gm gm-${d.tipo}${many ? " gm-many" : ""}${isSel ? " gm-sel" : ""}${d.oro ? " gm-oro" : ""}" aria-label="${escapeHtml(nome)}"><span class="gm-dot">${many ? d.trips.length : ""}</span><span class="gm-label">${escapeHtml(nome)}</span></button>`;
+        bottoni.current.set(d, el.firstElementChild);
         el.firstElementChild.addEventListener("click", (ev) => {
           ev.stopPropagation();
           if (d.tipo === "wish") return;
@@ -181,7 +193,7 @@ export function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, he
         });
         return el;
       });
-  }, [allMarkers, status, selectedTripId]);
+  }, [allMarkers, status]);
 
   /* ---- vola verso il viaggio in evidenza ---- */
   useEffect(() => {
@@ -207,14 +219,14 @@ export function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, he
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div className="relative h-[340px] overflow-hidden rounded-2xl border border-line bg-card sm:h-[470px] lg:h-auto lg:min-h-0 lg:flex-1">
+      <div className="relative h-[340px] overflow-hidden rounded-2xl border border-line bg-card shadow-card sm:h-[472px] lg:h-auto lg:min-h-0 lg:flex-1">
         <div ref={holder} className="absolute inset-x-0 top-0 bottom-8" />
 
         {status === "loading" && (
           <div className="absolute inset-0 grid place-items-center">
             <div className="text-center">
               <div className="w-14 h-14 mx-auto rounded-full border-2 border-edge border-t-accent" style={{ animation: "spin 1s linear infinite" }} />
-              <p className="text-xs text-muted mt-3">Carico il globo terrestre…</p>
+              <p className="text-xs text-muted mt-4">Carico il globo terrestre…</p>
             </div>
           </div>
         )}
@@ -226,7 +238,7 @@ export function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, he
             </button>
             <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
               {legenda.map(([testo, stile]) => (
-                <span key={testo} className="flex items-center gap-1.5"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${stile}`} />{testo}</span>
+                <span key={testo} className="flex items-center gap-2"><span aria-hidden="true" className={`h-2 w-2 rounded-full ${stile}`} />{testo}</span>
               ))}
             </div>
           </>
@@ -238,11 +250,11 @@ export function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, he
           const scelto = filtro.includes(nome);
           const stile = completo ? `border-gold bg-gold text-on-accent ${scelto ? "ring-2 ring-inset ring-on-accent" : ""}` : `text-ink ${scelto ? "border-accent bg-accent-soft" : "border-line bg-card hover:border-edge"}`;
           return (
-            <button key={nome} type="button" aria-pressed={scelto} title={`${visti} di ${tot} paesi visitati${completo ? ": continente completato" : ""}`} onClick={() => toggleCont(nome)} className={`flex min-h-14 min-w-0 flex-col items-center justify-center rounded-2xl border px-0.5 py-1.5 text-center leading-tight transition-colors ${stile}`}>
+            <button key={nome} type="button" aria-pressed={scelto} title={`${visti} di ${tot} paesi visitati${completo ? ": continente completato" : ""}`} onClick={() => toggleCont(nome)} className={`flex min-h-14 min-w-0 flex-col items-center justify-center rounded-2xl border px-1 py-2 text-center leading-tight transition-colors ${stile}`}>
               <span className="whitespace-nowrap text-xs min-[360px]:text-sm">{nome}</span>
               <span className={`flex items-center gap-1 whitespace-nowrap text-xs tabular-nums ${completo ? "" : "text-muted"}`}>
                 {completo
-                  ? <Crown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ? <Crown className="h-4 w-4 shrink-0" aria-hidden="true" />
                   : <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: CONTINENT_COLORS[nome] }} />}
                 {pct}%<span className="max-[359px]:hidden"> visitato</span>
               </span>

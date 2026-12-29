@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyQuotes, balancesAt, cents, countsFrom, groupByYear, investedCost, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
+import { applyQuotes, dueLabel, isInvestment, recategorize, matchesQuery, totals, upcomingPayments, suggestTx, oldPricesDate, staleQuotes, balancesAt, cents, countsFrom, groupByYear, investedCost, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
 import { axisDate, dropCategory, escapeHtml, toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
@@ -149,4 +149,85 @@ test("month to date starts at the previous month's close and never shows less th
 test("chart dates show the day on short spans and month with year beyond six months", () => {
   assert.equal(axisDate("2026-01-01", "2026-03-31")("2026-01-07"), "07 gen");
   assert.equal(axisDate("2025-01-01", "2026-01-01")("2025-01-07"), "gen 25");
+});
+
+test("an investment is neither a regular expense nor savings spent twice", () => {
+  const catById = { pac: { id: "pac", gruppo: "Investimenti" }, spesa: { id: "spesa", gruppo: "Needs" } };
+  const list = [
+    { tipo: "entrata", importo: 3380 },
+    { tipo: "spesa", categoria: "spesa", importo: 1642 },
+    { tipo: "spesa", categoria: "pac", importo: 200 },
+    { tipo: "trasferimento", importo: 150 },
+  ];
+  assert.equal(isInvestment(list[2], catById), true);
+  assert.deepEqual(totals(list, catById), { spese: 1642, investito: 200, entrate: 3380, saldo: 1538 });
+});
+
+test("upcoming payments include overdue ones and the next 30 days, whatever the month", () => {
+  const payments = [
+    { id: "nextYear", attivo: true, prossimaData: "2027-01-02" },
+    { id: "overdue", attivo: true, prossimaData: "2026-11-20" },
+    { id: "far", attivo: true, prossimaData: "2027-03-01" },
+    { id: "paused", attivo: false, prossimaData: "2026-12-30" },
+  ];
+  assert.deepEqual(upcomingPayments(payments, "2026-12-29").map((p) => p.id), ["overdue", "nextYear"]);
+});
+
+test("says how close a due date is", () => {
+  const today = "2026-12-29";
+  assert.equal(dueLabel("2026-12-30", today), "domani");
+  assert.equal(dueLabel("2026-12-29", today), "oggi");
+  assert.equal(dueLabel("2027-01-02", today), "tra 4 giorni");
+  assert.equal(dueLabel("2026-12-28", today), "scaduto ieri");
+  assert.equal(dueLabel("2026-12-19", today), "scaduto da 10 giorni");
+  assert.equal(dueLabel("2027-03-01", today), "");
+});
+
+test("the search also finds amounts and dates", () => {
+  const t = { importo: 1540.5, data: "2026-12-04" };
+  assert.ok(matchesQuery(t, "Spesa settimanale", "sett"));
+  assert.ok(matchesQuery(t, "", "1540,5"));
+  assert.ok(matchesQuery(t, "", "1.540"));
+  assert.ok(matchesQuery(t, "", "04/12"));
+  assert.ok(!matchesQuery(t, "Spesa", "540"));
+});
+
+test("quotazioni da rifare dopo 15 minuti, e data dei prezzi se non sono di oggi", () => {
+  const now = Date.parse("2026-12-29T12:00:00");
+  const fresca = { aggiornato: new Date(now - 60000).toISOString() };
+  const vecchia = { aggiornato: new Date("2026-12-27T10:00:00").toISOString() };
+  const senza = {};
+  assert.deepEqual(staleQuotes([fresca, vecchia, senza], now), [vecchia, senza]);
+  assert.equal(oldPricesDate([fresca, vecchia, senza], "2026-12-29"), "2026-12-27");
+  assert.equal(oldPricesDate([fresca], "2026-12-29"), "");
+  assert.equal(oldPricesDate([senza], "2026-12-29"), "");
+});
+
+test("propone conto, metodo e categoria dai movimenti già fatti", () => {
+  const conti = [{ id: "banca", tipo: "Conto corrente" }, { id: "cassa", tipo: "Contanti" }];
+  const storia = [
+    { tipo: "spesa", note: "ETF", conto: "banca", metodo: "Investimento", categoria: "etf" },
+    { tipo: "spesa", note: "Bar Roma", conto: "banca", metodo: "Wallet Digitale", categoria: "bar", gruppo: "Wants" },
+    { tipo: "spesa", note: "Esselunga", conto: "banca", metodo: "Carta di Credito", categoria: "spesa", sottocategoria: "Casa" },
+    { tipo: "spesa", note: "Vecchio", conto: "sparito", metodo: "SDD", categoria: "x" },
+  ];
+  assert.deepEqual(suggestTx(storia, conti, { tipo: "spesa" }), { conto: "banca", metodo: "Wallet Digitale", categoria: "", sottocategoria: "", gruppo: "" });
+  assert.deepEqual(suggestTx(storia, conti, { tipo: "spesa", note: "essel" }), { conto: "banca", metodo: "Carta di Credito", categoria: "spesa", sottocategoria: "Casa", gruppo: "" });
+  // conto scelto a mano: il metodo segue il conto, e sui contanti non è la carta
+  assert.equal(suggestTx(storia, conti, { tipo: "spesa", note: "bar roma", conto: "cassa" }).metodo, "Contanti");
+  assert.equal(suggestTx([], conti, { tipo: "entrata" }).metodo, "Bonifico");
+});
+
+test("cambia categoria a più movimenti dello stesso verso e permette di tornare indietro", () => {
+  const list = [
+    { id: "a", tipo: "spesa", categoria: "vecchia", sottocategoria: "Bar", gruppo: "Needs" },
+    { id: "b", tipo: "spesa", categoria: "vecchia", gruppo: "Wants" },
+    { id: "c", tipo: "entrata", categoria: "stipendio", gruppo: "Entrate" },
+    { id: "d", tipo: "trasferimento", categoria: null },
+    { id: "e", tipo: "spesa", categoria: "vecchia" },
+  ];
+  const prima = recategorize(list, new Set(["a", "b", "c", "d"]), { id: "nuova", gruppo: "Wants" });
+  assert.deepEqual(list.map((t) => t.categoria), ["nuova", "nuova", "stipendio", null, "vecchia"]);
+  assert.deepEqual([list[0].gruppo, list[0].sottocategoria], ["Wants", ""]);
+  assert.deepEqual(prima.map((t) => [t.id, t.categoria, t.gruppo]), [["a", "vecchia", "Needs"], ["b", "vecchia", "Wants"]]);
 });

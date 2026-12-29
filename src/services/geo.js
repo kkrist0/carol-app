@@ -63,7 +63,9 @@ const haversine = (a, b) => {
 };
 
 const countryLabel = (nm) => (COUNTRY_META[nm] ? COUNTRY_META[nm][0] : nm);
-const countryFlag = (nm) => (COUNTRY_META[nm] ? COUNTRY_META[nm][1] : "🌍");
+// Windows non disegna le bandiere: mostrerebbe "us", "ca"
+const conBandiere = !/^Win/.test(globalThis.navigator?.platform || "");
+const countryFlag = (nm) => (!conBandiere ? "" : COUNTRY_META[nm] ? COUNTRY_META[nm][1] : "🌍");
 const countryRegion = (nm) => (COUNTRY_META[nm] ? COUNTRY_META[nm][2] : "");
 
 /* solo fotografie: stemmi, bandiere e cartine sono quasi sempre SVG o PNG, oppure lo dicono nel nome */

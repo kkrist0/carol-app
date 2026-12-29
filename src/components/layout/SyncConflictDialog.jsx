@@ -28,6 +28,14 @@ const LABELS = {
 
 const AMOUNTS = ["importo", "netto", "lordo", "prezzo", "target", "saldoIniziale", "valore", "ral", "budget"];
 
+const CAMPI = {
+  categoria: "categoria", sottocategoria: "sottocategoria", sottocategorie: "sottocategorie", conto: "conto", contoDest: "conto di arrivo",
+  metodo: "metodo", note: "descrizione", deletedAt: "eliminato il", tripId: "viaggio", contaDal: "conta dal", compagnia: "logo",
+  saldoIniziale: "saldo iniziale", iban: "IBAN", salvato: "messo da parte", target: "traguardo", riscosso: "ricevuto", movimentoId: "spesa collegata",
+  contattoId: "contatto", contoRimborso: "conto del rimborso", prossimaData: "prossima scadenza", rateRimanenti: "rate rimanenti",
+  citta: "città", quantita: "quantità", ral: "RAL", remindersSent: "promemoria inviati", icona: "icona", colore: "colore",
+};
+
 /** Nomi leggibili degli id citati dai record. */
 function namesOf(data) {
   const lists = [data?.categories, data?.accounts, data?.trips, data?.assets, data?.contacts, data?.jobs];
@@ -40,6 +48,7 @@ function show(value, names, field) {
   if (typeof value === "object") return "modificato";
   if (typeof value === "boolean") return value ? "sì" : "no";
   if (AMOUNTS.includes(field)) return eur(value);
+  if (/^\d{4}-\d{2}-\d{2}/.test(value)) return fmtDate(value.slice(0, 10));
   return names.get(value) || String(value);
 }
 
@@ -63,7 +72,7 @@ function differences(mine, other, names) {
   if (typeof mine !== "object" || typeof other !== "object" || !mine || !other) return "";
   return Object.keys(mine)
     .filter((key) => key !== "id" && JSON.stringify(mine[key] ?? null) !== JSON.stringify(other[key] ?? null))
-    .map((key) => `${key}: ${show(mine[key], names, key)}`)
+    .map((key) => `${CAMPI[key] || key}: ${show(mine[key], names, key)}`)
     .join(" · ");
 }
 
@@ -84,20 +93,20 @@ export function SyncConflictDialog({ conflicts, data, onResolve }) {
   ));
 
   return (
-    <Modal open onClose={() => {}} title="Modifiche da confrontare">
+    <Modal open title="Modifiche da confrontare">
       <p className="mb-4 text-sm text-ink">
         Due dispositivi hanno modificato gli stessi dati mentre erano offline.
         Scegli quale copia mantenere per ogni elemento; le altre modifiche non coinvolte restano unite.
       </p>
-      <div className="max-h-[55vh] space-y-3 overflow-y-auto">
+      <div className="max-h-[55vh] space-y-4 overflow-y-auto">
         {conflicts.map((conflict) => {
           const key = `${conflict.collection}:${conflict.id}`;
           const choice = choices[key];
           return (
-            <section key={key} className="rounded-[10px] border border-line bg-raised p-3">
+            <section key={key} className="rounded-xl border border-line bg-raised p-3">
               <h2 className="text-sm font-semibold text-ink">{title(conflict, names)}</h2>
               <dl className="mt-1 space-y-1 text-xs text-muted">
-                {[["Locale", conflict.local, conflict.remote], ["Cloud", conflict.remote, conflict.local]].map(([side, mine, other]) => (
+                {[["Questo dispositivo", conflict.local, conflict.remote], ["Cloud", conflict.remote, conflict.local]].map(([side, mine, other]) => (
                   <div key={side}>
                     <dt className="inline font-semibold text-ink">{side}: </dt>
                     <dd className="inline">
@@ -107,14 +116,14 @@ export function SyncConflictDialog({ conflicts, data, onResolve }) {
                   </div>
                 ))}
               </dl>
-              <div className="mt-3 flex gap-2">
+              <div className="mt-4 flex gap-2">
                 <BtnGhost
                   type="button"
                   aria-pressed={choice === "local"}
                   className={choice === "local" ? "!border-accent !bg-accent-soft !text-accent-ink" : ""}
                   onClick={() => setChoices((current) => ({ ...current, [key]: "local" }))}
                 >
-                  Mantieni locale
+                  Tieni questo dispositivo
                 </BtnGhost>
                 <BtnGhost
                   type="button"
@@ -122,14 +131,14 @@ export function SyncConflictDialog({ conflicts, data, onResolve }) {
                   className={choice === "remote" ? "!border-accent !bg-accent-soft !text-accent-ink" : ""}
                   onClick={() => setChoices((current) => ({ ...current, [key]: "remote" }))}
                 >
-                  Mantieni cloud
+                  Tieni il cloud
                 </BtnGhost>
               </div>
             </section>
           );
         })}
       </div>
-      <div className="modal-actions mt-5 flex justify-end">
+      <div className="modal-actions mt-6 flex justify-end">
         <BtnPrimary type="button" disabled={!allResolved} onClick={() => onResolve(choices)}>
           Applica le scelte
         </BtnPrimary>
