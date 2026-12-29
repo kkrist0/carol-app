@@ -9,6 +9,7 @@ import { ColorPicker } from "../../components/ui/SwatchPicker";
 import { Input, Label } from "../../components/ui/Forms";
 import { Spinner } from "../../components/ui/Spinner";
 import { useAutoCover, usePlaceSearch } from "./luoghi";
+import { Dettagli } from "../../components/ui/Dettagli";
 
 /* ---- Editor viaggio con ricerca città (coordinate automatiche) ---- */
 export function TripModal({ open, trip, onClose, onSave }) {
@@ -103,10 +104,9 @@ export function TripModal({ open, trip, onClose, onSave }) {
         </div>
         {gg > 0 && <p className="text-xs text-muted -mt-1">{gg} {gg === 1 ? "giorno" : "giorni"} di viaggio</p>}
 
-        <div><Label>Budget previsto</Label><Input type="number" inputMode="decimal" placeholder="es. 1200" value={f.budget} onChange={(e) => set("budget", e.target.value)} /></div>
+        <div><Label>Budget previsto €</Label><Input type="number" inputMode="decimal" placeholder="es. 1200" value={f.budget} onChange={(e) => set("budget", e.target.value)} /></div>
 
-        <details open={!!f.id || undefined}>
-        <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted hover:text-ink">Altri dettagli: colore, foto, descrizione</summary>
+        <Dettagli label="Altri dettagli: colore, foto, descrizione" open={!!f.id}>
         <div className="space-y-4">
         <div><Label>Colore</Label>
           <ColorPicker value={f.colore} onChange={(color) => set("colore", color)} />
@@ -164,7 +164,7 @@ export function TripModal({ open, trip, onClose, onSave }) {
 
         <div><Label>Descrizione</Label><Input placeholder="Due righe di ricordo…" value={f.descrizione} onChange={(e) => set("descrizione", e.target.value)} /></div>
         </div>
-        </details>
+        </Dettagli>
 
       </div>
       <div className="modal-actions flex justify-end gap-3 mt-6">

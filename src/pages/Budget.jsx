@@ -11,7 +11,7 @@ import { Meter } from "../components/ui/Meter";
 import Modal from "../components/ui/Modal";
 import { MonthNavigator } from "../components/shared/MonthNavigator";
 
-export function BudgetPage({ data, update, cur, catById, notify, selMonth, setSelMonth, minYear }) {
+export function BudgetPage({ data, update, cur, catById, notify, selMonth, setSelMonth, minYear, openMovimenti }) {
   const [form, setForm] = useState(null); // null | { key?, categoria, sotto, limite }
   const spendCats = data.categories.filter((c) => !getCategoryGroups(c).includes("Entrate"));
   const selectedCat = spendCats.find((c) => c.id === form?.categoria);
@@ -51,6 +51,7 @@ export function BudgetPage({ data, update, cur, catById, notify, selMonth, setSe
   };
 
   const nuovo = () => setForm({ categoria: "", sotto: "", limite: "" });
+  // shortcut: nei movimenti la sottocategoria si cerca come testo, quindi può entrare una nota che inizia uguale; se dà fastidio, serve un filtro apposta
   const colore = (r) => (r.speso > r.limite ? "var(--down)" : r.speso > r.limite * 0.8 ? "var(--warn)" : r.c?.colore || "var(--muted)");
 
   return (
@@ -74,8 +75,8 @@ export function BudgetPage({ data, update, cur, catById, notify, selMonth, setSe
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {righe.map((r) => (
-          <Card key={r.key}>
-            <button type="button" onClick={() => setForm({ key: r.key, categoria: r.categoryId, sotto: r.subcategory, limite: String(r.limite) })} aria-label={`Modifica il budget ${r.nome}`} className="block h-full w-full rounded-2xl p-4 text-left hover:bg-field-muted">
+          <Card key={r.key} className="flex flex-col">
+            <button type="button" onClick={() => setForm({ key: r.key, categoria: r.categoryId, sotto: r.subcategory, limite: String(r.limite) })} aria-label={`Modifica il budget ${r.nome}`} className="block w-full flex-1 rounded-2xl p-4 pb-2 text-left hover:bg-field-muted">
               <span className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
                 <span className="flex min-w-0 items-center gap-2 text-body font-semibold text-ink"><Dot color={r.c?.colore || "var(--muted)"} />{r.nome}</span>
                 <span className="ml-auto text-sm tabular-nums text-muted">{eur(r.speso)} di {eur(r.limite)}</span>
@@ -83,6 +84,7 @@ export function BudgetPage({ data, update, cur, catById, notify, selMonth, setSe
               <Meter label={`Budget ${r.nome}`} max={r.limite} segments={[{ key: "speso", value: r.speso, color: colore(r) }]} />
               <span className={`mt-2 block text-sm ${r.speso > r.limite ? "text-down" : "text-muted"}`}>{r.speso > r.limite ? `Sforato di ${eur(r.speso - r.limite)}` : `Restano ${eur(r.limite - r.speso)}`}</span>
             </button>
+            <button type="button" onClick={() => openMovimenti({ pmode: "mese", pMk: selMonth, fCat: r.categoryId, fTipo: "spesa", q: r.subcategory || "" })} aria-label={`Movimenti di ${r.nome}`} className="min-h-11 self-start px-4 pb-2 text-sm font-semibold text-accent-ink hover:underline">Vedi i movimenti</button>
           </Card>
         ))}
         {righe.length === 0 && (

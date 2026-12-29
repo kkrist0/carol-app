@@ -5,7 +5,7 @@ import { BtnGhost } from "../../components/ui/Buttons";
 import { Chip, EmptyState } from "../../components/ui/Typography";
 import { ChartTip } from "../../components/charts/ChartTip";
 import { StatGroup } from "../../components/ui/StatGroup";
-import { AXIS, CURSOR, GRID } from "../../components/charts/chartTheme";
+import { AXIS, CURSOR, GRID, AXIS_Y } from "../../components/charts/chartTheme";
 
 export function SezioneTfr({ st, anno, setTfrEdit }) {
   const serieAnno = st.tfrSerie.filter((t) => t.mk.startsWith(String(anno)));
@@ -30,7 +30,7 @@ export function SezioneTfr({ st, anno, setTfrEdit }) {
         </p>
         <div className="h-52 sm:h-60">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={st.tfrSerie.slice(-36)}>
+            <ComposedChart aria-label="TFR accumulato nel tempo" data={st.tfrSerie.slice(-36)}>
               <CartesianGrid vertical={false} stroke={GRID} />
               <XAxis
                 dataKey="mese"
@@ -38,7 +38,7 @@ export function SezioneTfr({ st, anno, setTfrEdit }) {
                 minTickGap={20}
               />
               <YAxis
-                {...AXIS}
+                {...AXIS_Y}
                 width={48}
               />
               <Tooltip content={<ChartTip />} />
@@ -62,14 +62,14 @@ export function SezioneTfr({ st, anno, setTfrEdit }) {
           <h2 className="mb-4 font-display text-lg text-ink">Proiezione</h2>
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={st.proiezione}>
+              <BarChart aria-label="Proiezione del TFR" data={st.proiezione}>
                 <CartesianGrid vertical={false} stroke={GRID} />
                 <XAxis
                   dataKey="anno"
                   {...AXIS}
                 />
                 <YAxis
-                  {...AXIS}
+                  {...AXIS_Y}
                   width={48}
                 />
                 <Tooltip

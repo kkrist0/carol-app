@@ -12,24 +12,24 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { Segmented } from "../components/ui/Segmented";
 import { StatGroup } from "../components/ui/StatGroup";
 import { Meter } from "../components/ui/Meter";
-import { AXIS, CURSOR, GRID } from "../components/charts/chartTheme";
+import { AXIS, CURSOR, GRID, AXIS_Y } from "../components/charts/chartTheme";
 import { isExpense, matchesQuery, totals } from "../utils/finance";
 import { FiltriMovimenti } from "./movimenti/FiltriMovimenti";
 import { StoricoPerAnno } from "./movimenti/StoricoPerAnno";
 import { SelezioneMovimenti } from "./movimenti/SelezioneMovimenti";
 
-export function Movimenti({ txs, catById, accById, data, setTxModal, update, notify, meseIniziale, onMeseUsato }) {
+export function Movimenti({ txs, catById, accById, data, setTxModal, update, notify, iniziale, onInizialeUsato }) {
   const [nowMk] = useState(() => monthKey(new Date()));
   const [vuoto] = useState(() => {
     const year = new Date().getFullYear();
     // pmode: tutto | mese | anno | intervallo
     return { pmode: "tutto", pMk: nowMk, pYear: year, pFrom: mkOf(year, 0), pTo: nowMk, fTipo: "", fCat: "", fConto: "" };
   });
-  // "Vedi tutti" dal Riepilogo arriva già filtrato sul mese
-  useEffect(() => { onMeseUsato?.(); }, [onMeseUsato]);
-  const [q, setQ] = useState("");
+  // chi arriva da un numero (un conto, una categoria, un giorno) trova già i filtri
+  useEffect(() => { onInizialeUsato?.(); }, [onInizialeUsato]);
+  const [q, setQ] = useState(iniziale?.q || "");
   const dq = useDeferredValue(q);
-  const [filtri, setFiltri] = useState(() => (meseIniziale ? { ...vuoto, pmode: "mese", pMk: meseIniziale } : vuoto));
+  const [filtri, setFiltri] = useState(() => ({ ...vuoto, ...iniziale, q: undefined }));
   const { pmode, pMk, pYear, pFrom, pTo, fTipo, fCat, fConto } = filtri;
   const [view, setView] = useState("gruppi"); // gruppi | lista
   const [limit, setLimit] = useState(60);
@@ -137,10 +137,10 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, update, not
           <h2 className="mb-4 font-display text-lg text-ink">Spese mese per mese</h2>
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData}>
+              <BarChart aria-label="Spese mese per mese" data={chartData}>
                 <CartesianGrid vertical={false} stroke={GRID} />
                 <XAxis dataKey="mese" {...AXIS} minTickGap={10} />
-                <YAxis {...AXIS} width={44} />
+                <YAxis {...AXIS_Y} width={44} />
                 <Tooltip content={<ChartTip />} cursor={CURSOR} />
                 <Bar dataKey="Spese" fill="var(--down)" radius={[6, 6, 0, 0]} maxBarSize={46} animationDuration={900} />
               </BarChart>

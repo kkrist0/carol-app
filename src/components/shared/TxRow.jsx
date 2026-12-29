@@ -1,6 +1,6 @@
 import { memo, useState } from "react";
 import { ArrowRight, ArrowRightLeft, Check } from "lucide-react";
-import { eur, todayISO } from "../../utils/helpers";
+import { categoryName, todayISO } from "../../utils/helpers";
 import { countsFrom } from "../../utils/finance";
 import { CompanyLogo } from "./CompanyLogo";
 import { Dot, ListRow } from "../ui/ListRow";
@@ -20,8 +20,9 @@ const Account = ({ account, fallback }) => (
   </span>
 );
 
-// `selected` c'è solo mentre si scelgono più movimenti: i trasferimenti non si scelgono
-export const TxRow = memo(function TxRow({ t, c, conto, contoDest, onEdit, selected }) {
+// `selected` c'è solo mentre si scelgono più movimenti: i trasferimenti non si scelgono.
+// `importo` arriva già scritto: con `memo`, la riga non si accorgerebbe che è cambiata la valuta.
+export const TxRow = memo(function TxRow({ t, c, conto, contoDest, onEdit, selected, importo }) {
   const isIn = t.tipo === "entrata";
   const isTr = t.tipo === "trasferimento";
   const futuro = t.data > todayISO() ? (countsFrom(t) > todayISO() ? "in programma" : "già nel saldo") : null;
@@ -58,7 +59,7 @@ export const TxRow = memo(function TxRow({ t, c, conto, contoDest, onEdit, selec
           )}
         </span>
       )}
-      title={t.note || (isTr ? "Trasferimento tra conti" : c?.nome || "Movimento")}
+      title={t.note || (isTr ? "Trasferimento tra conti" : categoryName(t, c))}
       meta={
         <>
           {futuro && <span className="shrink-0 rounded-full border border-edge px-2">{futuro}</span>}
@@ -72,7 +73,7 @@ export const TxRow = memo(function TxRow({ t, c, conto, contoDest, onEdit, selec
             ) : (
               <>
                 <Category color={categoryColor}>
-                  <span className={t.sottocategoria ? "hidden sm:inline" : undefined}>{c?.nome || "Senza categoria"}</span>
+                  <span className={t.sottocategoria ? "hidden sm:inline" : undefined}>{categoryName(t, c)}</span>
                   {t.sottocategoria && (
                     <>
                       <span className="hidden sm:inline"> › </span>
@@ -89,7 +90,7 @@ export const TxRow = memo(function TxRow({ t, c, conto, contoDest, onEdit, selec
       }
       trailing={
         <span className={`shrink-0 whitespace-nowrap text-body font-semibold tabular-nums ${isIn ? "text-up" : isTr ? "text-muted" : "text-down"}`}>
-          {isIn ? "+" : isTr ? "" : "−"}{eur(t.importo)}
+          {isIn ? "+" : isTr ? "" : "−"}{importo}
         </span>
       }
     />

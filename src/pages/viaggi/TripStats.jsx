@@ -8,7 +8,7 @@ import { Bar, CartesianGrid, Cell, ComposedChart, Pie, PieChart, ResponsiveConta
 import { ChartTip } from "../../components/charts/ChartTip";
 import { StatGroup } from "../../components/ui/StatGroup";
 import { Meter } from "../../components/ui/Meter";
-import { AXIS, CURSOR, GRID } from "../../components/charts/chartTheme";
+import { AXIS, CURSOR, GRID, AXIS_Y, tinted } from "../../components/charts/chartTheme";
 import { travelExpenseCategory } from "./comune";
 
 /* ---- Statistiche viaggi ---- */
@@ -58,10 +58,10 @@ export function TripStats({ st, trips, expenses, categoriesById }) {
           <h2 className="mb-4 font-display text-lg text-ink">Viaggi e spesa per anno</h2>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={perAnno}>
+              <ComposedChart aria-label="Viaggi e spese per anno" data={perAnno}>
                 <CartesianGrid vertical={false} stroke={GRID} />
                 <XAxis dataKey="anno" {...AXIS} />
-                <YAxis {...AXIS} width={44} />
+                <YAxis {...AXIS_Y} width={44} />
                 <Tooltip content={<ChartTip />} cursor={CURSOR} />
                 <Bar dataKey="Spesa" fill="var(--muted)" radius={[6, 6, 0, 0]} maxBarSize={46} animationDuration={900} />
               </ComposedChart>
@@ -73,7 +73,7 @@ export function TripStats({ st, trips, expenses, categoriesById }) {
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <div className="h-40 sm:h-56 w-full sm:w-1/2 shrink-0">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart><Pie data={perContinente} dataKey="value" innerRadius="50%" outerRadius="82%" paddingAngle={4} animationDuration={1000}>{perContinente.map((e, i) => <Cell key={i} fill={e.fill} stroke="transparent" />)}</Pie><Tooltip content={<ChartTip />} /></PieChart>
+                <PieChart aria-label="Viaggi per continente"><Pie data={perContinente} dataKey="value" innerRadius="50%" outerRadius="82%" paddingAngle={4} animationDuration={1000}>{perContinente.map((e, i) => <Cell key={i} fill={tinted(e.fill)} stroke="transparent" />)}</Pie><Tooltip content={<ChartTip />} /></PieChart>
               </ResponsiveContainer>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-2 text-xs flex-1">

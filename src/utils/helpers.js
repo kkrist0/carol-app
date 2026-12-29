@@ -10,7 +10,6 @@ export const addMonthsMk = (mk, n) => { const { y, m } = parseMk(mk); const d = 
 export const endOfMonthIso = (mk) => { const { y, m } = parseMk(mk); return `${y}-${String(m + 1).padStart(2, "0")}-${String(new Date(y, m + 1, 0).getDate()).padStart(2, "0")}`; };
 export const labelMk = (mk) => { const { y, m } = parseMk(mk); const s = new Date(y, m, 1).toLocaleDateString("it-IT", { month: "long", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
 export const labelMkShort = (mk) => { const { y, m } = parseMk(mk); return new Date(y, m, 1).toLocaleDateString("it-IT", { month: "short", year: "2-digit" }); };
-export const labelMkShortEn = (mk) => { const { y, m } = parseMk(mk); const s = new Date(y, m, 1).toLocaleDateString("en-US", { month: "short", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
 /** Date sull'asse di un grafico: sotto i sei mesi giorno e mese, oltre mese e anno. */
 export const axisDate = (first, last) => {
   const lungo = Date.parse(last) - Date.parse(first) > 183 * 86400000;
@@ -23,12 +22,23 @@ export const firstYear = (txs) => txs.reduce((min, t) => {
 }, YEAR_MIN);
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 export const todayISO = (d = new Date()) => `${monthKey(d)}-${String(d.getDate()).padStart(2, "0")}`;
-export const n = (v) => { const x = Number(String(v ?? "").replace(/\s/g, "").replace(",", ".")); return Number.isFinite(x) ? x : 0; };
+/** Importo scritto a mano: "1.234" vale milleduecentotrentaquattro, "1,234" uno virgola. null se non si legge. */
+export const parseNumber = (text) => {
+  let v = String(text ?? "").replace(/€|eur|\s|'/gi, "");
+  const segno = v.startsWith("-") ? -1 : 1;
+  if (segno < 0) v = v.slice(1);
+  if (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(v)) v = v.replace(/\./g, "").replace(",", ".");
+  else if (/^[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(v) || /^[1-9]\d{0,2}(,\d{3}){2,}$/.test(v)) v = v.replace(/,/g, "");
+  else if (/^\d+,\d+$/.test(v)) v = v.replace(",", ".");
+  return /^\d+(\.\d+)?$/.test(v) ? segno * Number(v) : null;
+};
 export const s = (v) => (v == null ? "" : String(v));
 export const splitGroups = (v) => (v == null ? [] : String(v).split(/[|,]/).map((g) => g.trim()).filter(Boolean));
 export const getCategoryGroups = (cat) => (cat ? splitGroups(cat.gruppo) : []);
 /** Gruppi di una categoria trascinata da `from` a `to`: cambia solo quello di partenza. */
 export const moveGroup = (groups, from, to) => [...new Set(groups.includes(from) ? groups.map((g) => (g === from ? to : g)) : [...groups, to])];
+/** Nome da mostrare: un rimborso senza categoria non è un movimento dimenticato. */
+export const categoryName = (t, cat) => cat?.nome || (t.tipo === "entrata" && t.tags?.includes("credito") ? "Rimborso" : "Senza categoria");
 export const getCategoryGroupLabel = (cat) => { const groups = getCategoryGroups(cat); return groups.length > 1 ? groups.join(" / ") : groups[0] || "Wants"; };
 export const getTxGroup = (tx, catById) => (tx?.gruppo || (tx?.categoria ? getCategoryGroups(catById?.[tx.categoria])[0] : "") || "");
 export function ensureTravelCategory(data) {
@@ -120,6 +130,15 @@ export function setGlobalCurrency(currency = "EUR", rates = DEFAULT_EXCHANGE_RAT
   }
 }
 
+/** Tacche degli assi: "950", "1,5k", "2 M", nella valuta scelta. */
+export function axisNumber(val) {
+  const n = val * (EXCHANGE_RATES[CURRENT_CURRENCY] ?? 1);
+  const abs = Math.abs(n);
+  const [divisore, sigla] = abs >= 1e6 ? [1e6, " M"] : abs >= 1000 ? [1000, "k"] : [1, ""];
+  const testo = (abs / divisore).toLocaleString("it-IT", { maximumFractionDigits: divisore === 1 ? 0 : 2 });
+  return `${n < 0 ? "−" : ""}${testo}${sigla}`;
+}
+
 export function eur(val, currency, rates) {
   if (val == null || isNaN(val)) val = 0;
 
@@ -137,7 +156,7 @@ export function eur(val, currency, rates) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
     useGrouping: "always",
-  }).format(convertedVal);
+  }).format(convertedVal).replace("-", "−");
 
   // spazio non separabile: il simbolo non va a capo da solo
   if (activeCurrency === "USD" || activeCurrency === "GBP") {

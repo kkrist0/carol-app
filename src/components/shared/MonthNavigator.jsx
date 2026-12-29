@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PeriodStepper } from "../ui/PeriodStepper";
 
-export function MonthNavigator({ value, onChange, max, minYear = YEAR_MIN }) {
+export function MonthNavigator({ value, onChange, max, minYear = YEAR_MIN, compact }) {
   const [open, setOpen] = useState(false);
   const [viewY, setViewY] = useState(parseMk(value).y);
   const [pos, setPos] = useState({ top: 0, left: 0 });
@@ -24,25 +24,27 @@ export function MonthNavigator({ value, onChange, max, minYear = YEAR_MIN }) {
   useEffect(() => {
     if (!open) return;
     const onDown = (e) => { if (!btnRef.current?.contains(e.target) && !panelRef.current?.contains(e.target)) setOpen(false); };
-    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); setOpen(false); } };
     const onMove = () => place();
     document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     window.addEventListener("resize", onMove);
     window.addEventListener("scroll", onMove, true);
-    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); window.removeEventListener("resize", onMove); window.removeEventListener("scroll", onMove, true); };
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey, true); window.removeEventListener("resize", onMove); window.removeEventListener("scroll", onMove, true); };
   }, [open, place]);
 
   const { m: selM, y: selY } = parseMk(value);
   const nowMk = monthKey(new Date());
   const maxY = max ? parseMk(max).y : YEAR_MAX;
+  const breve = `${MESI[selM]} ${selY}`;
 
   return (
     <>
       <PeriodStepper
         ref={btnRef}
         className="w-full sm:w-auto"
-        label={labelMk(value)}
+        compact={compact}
+        label={compact === "sempre" ? breve : compact ? <><span className="whitespace-nowrap sm:hidden">{breve}</span><span className="max-sm:hidden">{labelMk(value)}</span></> : labelMk(value)}
         onPrev={() => onChange(addMonthsMk(value, -1))}
         onNext={() => onChange(addMonthsMk(value, 1))}
         nextDisabled={Boolean(max && value >= max)}
@@ -50,7 +52,7 @@ export function MonthNavigator({ value, onChange, max, minYear = YEAR_MIN }) {
         open={open}
       />
       {open && createPortal(
-        <div ref={panelRef} className="fixed z-[95] w-72 rounded-2xl border border-edge bg-card shadow-raised p-3 " style={{ top: pos.top, left: pos.left, animation: "popIn .2s cubic-bezier(.22,1,.36,1) both" }}>
+        <div ref={panelRef} className="fixed z-[110] w-72 rounded-2xl border border-edge bg-card shadow-raised p-3 " style={{ top: pos.top, left: pos.left, animation: "popIn .2s cubic-bezier(.22,1,.36,1) both" }}>
           <div className="mb-4 flex items-center justify-between">
             <button onClick={() => setViewY((y) => Math.max(minYear, y - 1))} disabled={viewY <= minYear} aria-label="Anno precedente" className="grid h-9 w-9 place-items-center rounded-full text-muted transition-colors hover:bg-field-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
             <div className="flex gap-1">

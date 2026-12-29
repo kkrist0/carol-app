@@ -73,7 +73,7 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, onDelete 
 
   const campo = (k, label) => (
     <div key={k}>
-      <Label>{label}</Label>
+      <Label>{label} €</Label>
       <Input
         type="number"
         inputMode="decimal"
@@ -177,7 +177,7 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, onDelete 
                 {campo("tredicesima", "Tredicesima")}
                 {campo("quattordicesima", "Quattordicesima")}
                 <div>
-                  <Label>RAL del periodo</Label>
+                  <Label>RAL del periodo €</Label>
                   <Input type="number" inputMode="decimal" placeholder="es. 34000" value={f.ral} onChange={(e) => set("ral", e.target.value)} />
                 </div>
                 <div>

@@ -10,7 +10,7 @@ import { nettoTotale } from "../../hooks/useCarriera";
 import { Segmented } from "../../components/ui/Segmented";
 import { StatGroup } from "../../components/ui/StatGroup";
 import { Meter } from "../../components/ui/Meter";
-import { AXIS, CURSOR, GRID } from "../../components/charts/chartTheme";
+import { AXIS, CURSOR, GRID, AXIS_Y } from "../../components/charts/chartTheme";
 
 const SERIE = [
   ["nettoBase", "Netto base", "var(--up)"],
@@ -148,10 +148,10 @@ export function SezioneStipendio({
         </div>
         <div className="h-56 sm:h-64">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={vista === "mensile" ? chartDataMesi : chartDataAnni}>
+            <BarChart aria-label="Stipendio netto e trattenute" data={vista === "mensile" ? chartDataMesi : chartDataAnni}>
               <CartesianGrid vertical={false} stroke={GRID} />
               <XAxis dataKey={vista === "mensile" ? "mese" : "anno"} {...AXIS} />
-              <YAxis {...AXIS} width={48} />
+              <YAxis {...AXIS_Y} width={48} />
               <Tooltip content={<ChartTip />} cursor={CURSOR} />
               {SERIE.map(([key, name, color], i) => (
                 <Bar key={key} dataKey={key} name={name} stackId="1" fill={color} maxBarSize={32} radius={i === SERIE.length - 1 ? [4, 4, 0, 0] : 0} animationDuration={800} />

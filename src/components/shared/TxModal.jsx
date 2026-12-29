@@ -8,21 +8,24 @@ import { metodiEntrata, metodiSpesa } from "../../config/constants";
 import { PrimiPassi } from "./PrimiPassi";
 import { DescrizioneConLogo } from "./DescrizioneConLogo";
 import { ContaSubito } from "./ContaSubito";
-import { keptContaDal, suggestTx } from "../../utils/finance";
+import { activeAccounts, keptContaDal, suggestTx } from "../../utils/finance";
 
 export function TxModal(props) {
   const { open, tx, data, update, onClose } = props;
   if (!open) return null;
   // senza conti o categorie il modulo non si può compilare: si creano qui e poi compare
   if (!tx?.id && (!data.accounts.length || (!data.categories.length && tx?.tipo !== "trasferimento"))) {
-    return <Modal open onClose={onClose} title="Prima di iniziare"><PrimiPassi data={data} update={update} /></Modal>;
+    return <Modal open onClose={onClose} title="Prima di iniziare" giaSalvato><PrimiPassi data={data} update={update} /></Modal>;
   }
   // montato solo da aperto: i campi non si azzerano se i dati cambiano mentre si scrive
   return <TxForm key={tx?.id || "new"} {...props} />;
 }
 
-function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
+function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
   const isEdit = !!tx?.id;
+  const conti = (keep) => activeAccounts(data.accounts, keep);
+  // una copia non va su un conto archiviato
+  const aperto = (id) => (conti().some((a) => a.id === id) ? id : undefined);
 
   const getTransferNote = useCallback((contoId, contoDestId) => {
     const nomeOrigine = data.accounts.find((a) => a.id === contoId)?.nome || "";
@@ -35,7 +38,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
   // nei movimenti nuovi, i campi non ancora toccati seguono la descrizione e le abitudini
   const proponi = (f) => {
     if (isEdit || f.tipo === "trasferimento") return f;
-    const s = suggestTx(history, data.accounts, { tipo: f.tipo, note: f.note, conto: f.scelti.conto ? f.conto : undefined });
+    const s = suggestTx(history, activeAccounts(data.accounts), { tipo: f.tipo, note: f.note, conto: f.scelti.conto ? f.conto : undefined });
     const nota = data.categories.some((c) => c.id === s.categoria);
     return {
       ...f,
@@ -51,8 +54,8 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
 
   const [form, setForm] = useState(() => {
     const initialTipo = tx?.tipo || "spesa";
-    const initialConto = tx?.conto || data.accounts[0]?.id || "";
-    const initialContoDest = tx?.contoDest || data.accounts[1]?.id || "";
+    const initialConto = tx?.conto || conti().find((a) => a.id !== tx?.contoDest)?.id || "";
+    const initialContoDest = tx?.contoDest || conti().find((a) => a.id !== initialConto)?.id || "";
 
     let initialNote = tx?.note || "";
     if (!tx?.id && initialTipo === "trasferimento") {
@@ -80,10 +83,13 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
       tripId: tx?.tripId,
       ricevuta: tx?.ricevuta,
       contaDal: tx?.contaDal,
+      creditoId: tx?.creditoId,
     });
   });
   
   const isTr = form.tipo === "trasferimento";
+  // un rimborso non ha categoria: non è una dimenticanza
+  const rimborso = form.tipo === "entrata" && (!!form.creditoId || form.tags.split(",").some((s) => s.trim() === "credito"));
   const selCat = data.categories.find((c) => c.id === form.categoria);
   const catGroups = getCategoryGroups(selCat);
   const spendGroups = catGroups.filter((g) => g !== "Entrate");
@@ -109,11 +115,13 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
       if (!form.conto || !form.contoDest || form.conto === form.contoDest) return;
       onSave({ id: form.id, tipo: "trasferimento", importo, data: form.data, conto: form.conto, contoDest: form.contoDest, categoria: null, sottocategoria: "", metodo: "Trasferimento", note: form.note, tags: [], contaDal: keptContaDal(form) });
     } else {
-      if (!form.categoria) return;
+      if (!form.categoria && !rimborso) return;
       const gruppo = form.gruppo || (spendGroups[0] || (form.tipo === "entrata" ? "Entrate" : "Wants"));
       onSave({
         ...form,
         scelti: undefined,
+        categoria: form.categoria || null,
+        creditoId: form.tipo === "entrata" ? form.creditoId : undefined,
         contoDest: undefined,
         tripId: form.tipo === "spesa" ? form.tripId : undefined,
         ricevuta: form.tipo === "spesa" ? form.ricevuta : undefined,
@@ -127,7 +135,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={isEdit ? "Modifica movimento" : "Nuovo movimento"}>
+    <Modal open={open} onClose={onClose} focusOnMobile={!isEdit} title={isEdit ? "Modifica movimento" : "Nuovo movimento"}>
       <Segmented
         block
         className="mb-4"
@@ -163,7 +171,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
         {/* IMPORTO E DATA */}
         <div className="flex w-full gap-3">
           <div className="flex-1 min-w-0">
-            <Label>Importo</Label>
+            <Label>Importo €</Label>
             <Input 
               type="number" 
               inputMode="decimal" 
@@ -218,7 +226,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
                       let nuovoContoDest = f.contoDest;
                       
                       if (nuovoConto === f.contoDest) {
-                        nuovoContoDest = data.accounts.find((a) => a.id !== nuovoConto)?.id || "";
+                        nuovoContoDest = conti().find((a) => a.id !== nuovoConto)?.id || "";
                       }
                       
                       return { 
@@ -231,7 +239,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
                   }}
                 >
                   {contoMancante(form.conto)}
-                  {data.accounts.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+                  {conti(form.conto).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
                 </Select>
               </div>
               <div className="min-w-0">
@@ -247,50 +255,42 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
                   }}
                 >
                   {contoMancante(form.contoDest)}
-                  {data.accounts.filter((a) => a.id !== form.conto).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+                  {conti(form.contoDest).filter((a) => a.id !== form.conto).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
                 </Select>
               </div>
             </div>
           </>
         ) : (
           <>
-            {/* CONTO E METODO AFFIANCATI */}
             <div className="grid grid-cols-2 gap-4">
-              <div className="min-w-0"><Label>Conto</Label><Select required value={form.conto} onChange={(e) => scegli("conto", { conto: e.target.value })}>{contoMancante(form.conto)}{data.accounts.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select></div>
+              <div className="min-w-0"><Label>Conto</Label><Select required value={form.conto} onChange={(e) => scegli("conto", { conto: e.target.value })}>{contoMancante(form.conto)}{conti(form.conto).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select></div>
+              {/* CATEGORIA */}
               <div className="min-w-0">
-                <Label>Metodo</Label>
-                <Select value={form.metodo} onChange={(e) => scegli("metodo", { metodo: e.target.value })}>
-                  {metodiAttuali.map((m) => <option key={m}>{m}</option>)}
+                <Label>Categoria</Label>
+                <Select 
+                  required={!rimborso}
+                  data-modal-invalid={String(!isTr && !rimborso && !form.categoria)}
+                  value={form.categoria} 
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    const cat = data.categories.find((c) => c.id === id);
+                    const groups = cat ? getCategoryGroups(cat) : [];
+                    scegli("categoria", { categoria: id, sottocategoria: "", gruppo: groups.includes(form.gruppo) ? form.gruppo : groups[0] || "" });
+                  }}
+                >
+                  <option value="">{rimborso ? "Nessuna (rimborso)" : "Seleziona…"}</option>
+                  {form.categoria && !selCat && <option value={form.categoria}>Categoria eliminata</option>}
+                  {data.categories
+                    .filter((c) => form.tipo === "entrata" ? getCategoryGroups(c).includes("Entrate") : !getCategoryGroups(c).includes("Entrate"))
+                    .sort((a, b) => a.ordine - b.ordine)
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>{c.nome}</option>
+                    ))
+                  }
                 </Select>
               </div>
             </div>
             
-            {/* CATEGORIA */}
-            <div>
-              <Label>Categoria</Label>
-              <Select 
-                required
-                data-modal-invalid={String(!isTr && !form.categoria)}
-                value={form.categoria} 
-                onChange={(e) => {
-                  const id = e.target.value;
-                  const cat = data.categories.find((c) => c.id === id);
-                  const groups = cat ? getCategoryGroups(cat) : [];
-                  scegli("categoria", { categoria: id, sottocategoria: "", gruppo: groups.includes(form.gruppo) ? form.gruppo : groups[0] || "" });
-                }}
-              >
-                <option value="">Seleziona categoria...</option>
-                {form.categoria && !selCat && <option value={form.categoria}>Categoria eliminata</option>}
-                {data.categories
-                  .filter((c) => form.tipo === "entrata" ? getCategoryGroups(c).includes("Entrate") : !getCategoryGroups(c).includes("Entrate"))
-                  .sort((a, b) => a.ordine - b.ordine)
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>{c.nome}</option>
-                  ))
-                }
-              </Select>
-            </div>
-
             {showGroupSelect && (
               <div>
                 <Label>Gruppo di spesa</Label>
@@ -310,16 +310,24 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
               </div>
             )}
 
-            <div className="min-w-0">
-              <Label>Tag</Label>
-              <Input placeholder="es. vacanza..." value={form.tags} onChange={(e) => set("tags", e.target.value)} />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="min-w-0">
+                <Label>Metodo</Label>
+                <Select value={form.metodo} onChange={(e) => scegli("metodo", { metodo: e.target.value })}>
+                  {metodiAttuali.map((m) => <option key={m}>{m}</option>)}
+                </Select>
+              </div>
+              <div className="min-w-0">
+                <Label>Tag</Label>
+                <Input placeholder="es. vacanza..." value={form.tags} onChange={(e) => set("tags", e.target.value)} />
+              </div>
             </div>
           </>
         )}
       </div>
       {/* SEZIONE PULSANTI */}
       <div className="modal-actions flex flex-row justify-between items-center mt-6 w-full gap-2">
-        <div className="shrink-0">
+        <div className="flex shrink-0 gap-2">
           {/* Mostra Elimina solo se stiamo modificando un movimento esistente */}
           {isEdit && (
             <BtnDanger
@@ -330,6 +338,15 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete }) {
             >
               Elimina
             </BtnDanger>
+          )}
+          {/* rimborsi e investimenti hanno un credito o un'operazione dietro: la copia resterebbe scollegata */}
+          {isEdit && !rimborso && tx.metodo !== "Investimento" && (
+            <BtnGhost
+              type="button"
+              onClick={() => onDuplicate({ ...tx, conto: aperto(tx.conto), contoDest: aperto(tx.contoDest), id: undefined, data: todayISO(), contaDal: undefined, ricevuta: undefined, deletedAt: undefined, tags: (tx.tags || []).filter((t) => !t.startsWith("Da prendere ")) })}
+            >
+              Duplica
+            </BtnGhost>
           )}
         </div>
         <div className="flex flex-row items-center gap-2 sm:gap-3 shrink-0">

@@ -61,7 +61,7 @@ export function useBackups({ data, setData, page, txs, catById, accById, notify,
 
   /* ---------- Backup vecchi: completa i campi e converte le spese di viaggio ---------- */
   const fromBackup = (raw) =>
-    normalize(convertTripExpenses({ ...freshData(false), ...raw, version: DATA_VERSION }));
+    normalize(convertTripExpenses({ ...freshData(), ...raw, version: DATA_VERSION }));
 
   const restoreBackup = (slot) =>
     setConfirmDlg({

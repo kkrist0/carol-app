@@ -1,5 +1,5 @@
 import { metodiEntrata, metodiSpesa } from "../config/constants.js";
-import { getCategoryGroups, getTxGroup, todayISO, wordStartRegex } from "./helpers.js";
+import { addMonthsMk, getCategoryGroups, getTxGroup, labelMkShort, monthKey, todayISO, uid, wordStartRegex } from "./helpers.js";
 /** Arrotonda al centesimo: 0,8 - (0,7 + 0,1) non deve lasciare un residuo. */
 export const cents = (value) => Math.round(value * 100) / 100;
 
@@ -180,6 +180,8 @@ export const usableExpense = (t) => t?.tipo === "spesa" && (!t.deletedAt || !t.i
 export function applyQuotes(d, nuove, oggi) {
   if (!d.quotes) d.quotes = {};
   for (const [id, quote] of Object.entries(nuove)) {
+    // eliminato mentre il prezzo si scaricava: una quotazione senza strumento blocca la sincronizzazione
+    if (!d.assets?.some((a) => a.id === id)) continue;
     const storico = (d.quotes[id]?.storico || []).filter((p) => p.data !== oggi);
     d.quotes[id] = { ...d.quotes[id], ...quote, storico: [...storico, { data: oggi, prezzo: quote.prezzo }].slice(-400) };
   }
@@ -208,6 +210,9 @@ export function oldPricesDate(posizioni, today) {
   return primo && primo < today ? primo : "";
 }
 
+/** Conti da proporre nei menu: un conto archiviato resta solo dove è già scritto. */
+export const activeAccounts = (accounts, keep) => accounts.filter((a) => !a.archiviato || a.id === keep);
+
 /**
  * Proposte per un movimento nuovo: dall'ultimo con la stessa descrizione, altrimenti dalle abitudini.
  * `conto` è quello scelto a mano, se c'è. `history` va dal più recente.
@@ -227,4 +232,138 @@ export function suggestTx(history, accounts, { tipo, note = "", conto }) {
     sottocategoria: simile?.sottocategoria || "",
     gruppo: simile?.gruppo || "",
   };
+}
+
+/** L'etichetta "Da prendere" sulla spesa segue il residuo dei crediti collegati. */
+export function refreshCreditTag(data, movementId) {
+  const movement = data.transactions.find((t) => t.id === movementId);
+  if (!movement) return;
+  const outstanding = data.credits
+    .filter((credit) => credit.movimentoId === movementId)
+    .reduce((sum, credit) => sum + Math.max(0, credit.importo - credit.riscosso), 0);
+  movement.tags = (movement.tags || []).filter((tag) => !tag.startsWith("Da prendere "));
+  if (outstanding > 0) movement.tags.push(`Da prendere ${outstanding.toLocaleString("it-IT", { maximumFractionDigits: 2 })} euro`);
+}
+
+/** I crediti collegati a una spesa non possono superarla: al centesimo, 0,38 × 3 non supera 1,14. */
+export const creditsExceed = (amounts, expense) => cents(amounts.reduce((sum, v) => sum + v, 0)) > cents(expense);
+
+/**
+ * Registra un rimborso. Un credito collegato scala la sua spesa e l'eccedenza diventa un'entrata sullo stesso conto;
+ * gli altri diventano un'entrata su `conto`. L'eventuale movimento nuovo prende l'`id` dato, per poterlo annullare.
+ */
+export function collectCredit(d, creditId, { importo, data, conto, id = uid() }) {
+  const credit = d.credits.find((entry) => entry.id === creditId);
+  if (!credit) return;
+  const amount = cents(Number(importo));
+  credit.riscosso = cents(credit.riscosso + amount);
+  const entrata = (fields) => d.transactions.unshift({ id, tipo: "entrata", data, metodo: "Bonifico", ...fields });
+  if (!credit.movimentoId) {
+    entrata({ creditoId: credit.id, importo: amount, categoria: null, conto, note: `Rimborso da ${credit.persona}${credit.descrizione ? `: ${credit.descrizione}` : ""}`, tags: ["credito"] });
+  } else {
+    const expense = d.transactions.find((t) => t.id === credit.movimentoId);
+    const applied = Math.min(amount, expense?.importo || 0);
+    if (applied > 0) {
+      expense.importo = Math.max(0, cents(expense.importo - applied));
+      if (expense.importo === 0) expense.deletedAt = new Date().toISOString();
+    }
+    refreshCreditTag(d, credit.movimentoId);
+    const extra = cents(amount - applied);
+    if (extra > 0) {
+      let category = d.categories.find((c) => c.nome.trim().toLocaleLowerCase("it-IT") === "arrotondamento credito");
+      if (!category) {
+        const ordine = Math.max(-1, ...d.categories.map((c) => c.ordine ?? -1)) + 1;
+        category = { id: uid(), nome: "Arrotondamento Credito", gruppo: "Entrate", colore: "#34D399", sottocategorie: [], ordine };
+        d.categories.push(category);
+      }
+      const aperti = activeAccounts(d.accounts);
+      const suo = aperti.some((a) => a.id === expense?.conto) ? expense.conto : aperti[0]?.id || "";
+      entrata({ importo: extra, categoria: category.id, conto: suo, note: `Arrotondamento Credito · ${credit.persona}`, tags: [] });
+    }
+  }
+  d.transactions.sort((a, b) => b.data.localeCompare(a.data));
+}
+
+/** Annulla rimborsi appena registrati: crediti e spese tornano quelli di `prima`, i movimenti `ids` spariscono. */
+export function undoCollections(d, { credits, expenses }, ids) {
+  d.transactions = d.transactions.filter((t) => !ids.includes(t.id)).map((t) => expenses.find((e) => e.id === t.id) || t);
+  d.credits = d.credits.map((c) => credits.find((p) => p.id === c.id) || c);
+}
+
+/** Il movimento di un rimborso tiene allineato il suo credito: eliminarlo lo riapre, ripristinarlo lo richiude. */
+export function followCredit(d, prima, dopo) {
+  const id = prima?.creditoId || dopo?.creditoId;
+  const credit = id && d.credits.find((c) => c.id === id);
+  if (!credit) return;
+  const vale = (t) => (t && !t.deletedAt && t.creditoId === id ? t.importo : 0);
+  const delta = vale(dopo) - vale(prima);
+  if (delta) credit.riscosso = Math.max(0, cents(credit.riscosso + delta));
+}
+
+/** Categoria dei movimenti di investimento: quella che c'è, altrimenti "ETF". */
+function investmentCategoryId(d) {
+  if (!d.categories) d.categories = [];
+  let cat = d.categories.find((c) => c.id === "etf" || (c.nome || "").toLowerCase() === "etf" || getCategoryGroups(c).includes("Investimenti"));
+  if (!cat) {
+    cat = { id: "etf", nome: "ETF", gruppo: "Investimenti", colore: "#A78BFA", sottocategorie: [], ordine: d.categories.length };
+    d.categories.push(cat);
+  } else if (!getCategoryGroups(cat).includes("Investimenti")) {
+    cat.gruppo = [cat.gruppo, "Investimenti"].filter(Boolean).join("|");
+  }
+  return cat.id;
+}
+
+/** Aggiunge un'operazione e il movimento collegato sul conto scelto: uscita per un acquisto, entrata per vendita e dividendo. */
+export function addTradeIn(d, input, conto, nome = "strumento") {
+  // copia: React può rieseguire la funzione, che non deve modificare l'oggetto esterno
+  const t = { ...input };
+  if (!d.trades) d.trades = [];
+  d.trades.push(t);
+  if (!conto) return;
+  const isBuy = t.tipo === "acquisto";
+  const importo = cents(t.quantita * t.prezzo + (isBuy ? 1 : -1) * (t.commissioni || 0));
+  // commissioni che si mangiano il dividendo: non entra niente
+  if (t.tipo === "dividendo" && importo <= 0) return;
+  const tx = {
+    id: uid(), tipo: isBuy ? "spesa" : "entrata", data: t.data, conto, categoria: investmentCategoryId(d), importo,
+    metodo: "Investimento", note: `${{ acquisto: "Acquisto", vendita: "Vendita", dividendo: "Dividendo" }[t.tipo]} ${nome}`, tags: ["investimento"],
+  };
+  if (!d.transactions) d.transactions = [];
+  d.transactions.unshift(tx);
+  d.transactions.sort((a, b) => b.data.localeCompare(a.data));
+  t.linkedTxId = tx.id;
+}
+
+/**
+ * Capitale investito e valore di mercato mese per mese, fino a `meseOggi`.
+ * Nei mesi passati, senza il prezzo del mese uno strumento vale quanto è costato (`stima: true`), non zero.
+ * Il mese in corso segue il totale del portafoglio, che senza prezzo non lo conta.
+ */
+export function portfolioTimeline(trades, priceByMonth, snapshotByMonth, meseOggi) {
+  const tutte = [...trades].sort((a, b) => a.data.localeCompare(b.data));
+  const timeline = [];
+  if (!tutte.length) return timeline;
+  let i = 0;
+  for (let mk = monthKey(tutte[0].data); mk <= meseOggi && timeline.length < 180; mk = addMonthsMk(mk, 1)) {
+    while (i < tutte.length && monthKey(tutte[i].data) <= mk) i++;
+    const finora = tutte.slice(0, i);
+    let investito = 0, valore = 0, stima = false;
+    for (const id of new Set(finora.map((t) => t.assetId))) {
+      const { qta, costo } = positionOf(finora.filter((t) => t.assetId === id));
+      investito += costo;
+      if (qta <= 0) continue;
+      const prezzo = priceByMonth[id]?.[mk];
+      if (prezzo != null) valore += qta * prezzo;
+      else if (mk < meseOggi) {
+        valore += costo;
+        stima = true;
+      }
+    }
+    const manuale = snapshotByMonth[mk]?.valore;
+    timeline.push({
+      mese: mk, label: labelMkShort(mk), Investito: Math.round(investito),
+      Valore: Math.round(manuale ?? valore), stima: manuale == null && stima,
+    });
+  }
+  return timeline;
 }

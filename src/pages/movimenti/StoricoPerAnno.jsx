@@ -34,9 +34,9 @@ function TitoloAnno({ anno, open, onToggle, disabled }) {
           {onToggle && <Freccia open={open} />}
           {anno.year}
         </span>
-        <Saldo value={anno.saldo} className="text-[17px]" />
+        <Saldo value={anno.saldo} className="text-lg" />
       </span>
-      <span className="mt-1 flex flex-wrap gap-x-4 text-[13px] text-muted">
+      <span className="mt-1 flex flex-wrap gap-x-4 text-sm text-muted">
         <span>Spese {eur(anno.spese)}</span>
         {anno.investito > 0 && <span>Investito {eur(anno.investito)}</span>}
         <span>Entrate {eur(anno.entrate)}</span>
@@ -104,7 +104,7 @@ export function StoricoPerAnno({ view, filtered, searching, nowMk, limit, onMore
                   return (
                     <div key={m.mk} className="px-4">
                       <button type="button" aria-expanded={open} disabled={searching} onClick={toggle(m.mk, open)} className="flex min-h-14 w-full items-center justify-between gap-3 text-left">
-                        <span className="flex items-center gap-2 font-display text-[17px] text-ink">
+                        <span className="flex items-center gap-2 font-display text-lg text-ink">
                           <Freccia open={open} />
                           {nomeMese(m.mk)}
                         </span>

@@ -18,7 +18,7 @@ export function ListRow({ lead, title, meta, trailing, onClick, pressed, classNa
           <span className="line-clamp-2 min-w-0 break-words text-body leading-5 text-ink">{title}</span>
           {trailing}
         </span>
-        {meta && <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-4 text-muted">{meta}</span>}
+        {meta && <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-5 text-muted">{meta}</span>}
       </span>
     </Tag>
   );

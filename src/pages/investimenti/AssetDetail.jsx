@@ -22,21 +22,11 @@ export function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete,
 
     // Avvolgiamo in setTimeout per evitare il Cascading Render
     const timer = setTimeout(() => {
-      const salvato = pos.quote?.storico;
-      if (salvato?.length > 1) { 
-        setSerie(salvato); 
-        return; 
-      }
-
       setCaricando(true);
-      if (typeof marketData !== "undefined" && marketData.history) {
-        marketData.history(pos, 90)
-          .then((s) => { if (vivo && s?.length) setSerie(s); })
-          .catch(() => {})
-          .finally(() => vivo && setCaricando(false));
-      } else {
-        setCaricando(false);
-      }
+      marketData.history(pos, 90)
+        .then((s) => { if (vivo && s?.length) setSerie(s); })
+        .catch(() => {})
+        .finally(() => vivo && setCaricando(false));
     }, 0);
 
     return () => { 
@@ -53,7 +43,7 @@ export function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete,
   const roundButton = "grid h-11 w-11 place-items-center rounded-full border border-line text-ink hover:bg-field-muted";
 
   return (
-    <Modal open wide title={pos.nome} onClose={onClose} sheetClassName="h-full sm:h-[88svh]" contentClassName="flex flex-col">
+    <Modal open wide giaSalvato title={pos.nome} onClose={onClose} sheetClassName="h-full sm:h-[88svh]" contentClassName="flex flex-col">
       <div className="flex-1">
         <div className="mb-4 flex items-start justify-between gap-3">
           <p className="min-w-0 text-xs text-muted">{[pos.tipo, pos.mercato || pos.valuta, pos.ticker, pos.isin, pos.broker].filter(Boolean).join(", ")}</p>
@@ -81,7 +71,7 @@ export function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete,
             <div className="h-full grid place-items-center"><Spinner size={18} /></div>
           ) : serie?.length ? (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={serie}>
+              <AreaChart aria-label="Andamento del prezzo" data={serie}>
                 <XAxis dataKey="data" {...AXIS} minTickGap={40} tickFormatter={axisDate(serie[0].data, serie.at(-1).data)} />
                 <YAxis domain={["dataMin", "dataMax"]} hide />
                 <Tooltip content={<ChartTip titolo={fmtDate} />} />

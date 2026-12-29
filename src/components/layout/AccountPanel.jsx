@@ -64,7 +64,7 @@ export function AccountPanel({ user, onSignOut, signOutError, status, settingsAc
       >
         {user ? <Avatar user={user} /> : <span className="w-6 shrink-0" />}
         <span className="min-w-0 flex-1">
-          {user && <span className="block truncate text-[13px] text-ink" title={user.email}>{user.email || "Account personale"}</span>}
+          {user && <span className="block truncate text-sm text-ink" title={user.email}>{user.email || "Account personale"}</span>}
           <span role="status" className="flex items-center gap-2 text-xs text-muted">
             <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
             {label}

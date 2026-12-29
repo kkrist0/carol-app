@@ -14,8 +14,6 @@ export const ACCOUNT_TYPES = [
 ];
 // nota dei valori di fine mese salvati dall'app: distingue quelli scritti a mano
 export const SNAPSHOT_AUTO = "Autosalvataggio chiusura mercati";
-export const DEFAULT_ACCOUNTS = [];
-export const DEFAULT_CATEGORIES = [];
 
 export const CATEGORY_GROUPS = ["Needs", "Wants", "Investimenti", "Entrate"];
 export const STARTER_CATEGORIES = [
@@ -30,8 +28,8 @@ export function freshData() {
     version: DATA_VERSION,
     createdAt: new Date().toISOString(),
     transactions: [],
-    accounts: DEFAULT_ACCOUNTS,
-    categories: DEFAULT_CATEGORIES.map((c, i) => ({ ...c, ordine: i, sottocategorie: [] })),
+    accounts: [],
+    categories: [],
     budgets: {},
     goals: [],
     recurringPayments: [],

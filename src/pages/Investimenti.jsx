@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { applyQuotes, oldPricesDate, staleQuotes } from "../utils/finance";
-import { eur, fmtDate, monthKey, labelMk, todayISO, uid, getCategoryGroups } from "../utils/helpers";
+import { applyQuotes, oldPricesDate, addTradeIn, staleQuotes } from "../utils/finance";
+import { eur, fmtDate, monthKey, labelMk, todayISO, parseNumber } from "../utils/helpers";
 import { PALETTE, SNAPSHOT_AUTO } from "../config/constants";
 import { Info, Plus, RefreshCw } from "lucide-react";
 import { Card } from "../components/ui/Card";
@@ -8,7 +8,7 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { Segmented } from "../components/ui/Segmented";
 import { StatGroup } from "../components/ui/StatGroup";
 import { Meter } from "../components/ui/Meter";
-import { AXIS, GRID, tinted } from "../components/charts/chartTheme";
+import { AXIS, GRID, tinted, AXIS_Y } from "../components/charts/chartTheme";
 import { BtnPrimary, BtnGhost } from "../components/ui/Buttons";
 import { Input, Select, Label } from "../components/ui/Forms";
 import { Chip, CountEur } from "../components/ui/Typography";
@@ -91,18 +91,6 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
     notify(assets.some((x) => x.id === a.id) ? "Strumento aggiornato" : `${a.nome} aggiunto`);
   };
 
-  const ensureInvestmentCategoryId = (d) => {
-    if (!d.categories) d.categories = [];
-    let cat = d.categories.find((c) => c.id === "etf" || (c.nome || "").toLowerCase() === "etf" || getCategoryGroups(c).includes("Investimenti"));
-    if (!cat) {
-      cat = { id: "etf", nome: "ETF", gruppo: "Investimenti", colore: "#A78BFA", sottocategorie: [], ordine: d.categories.length };
-      d.categories.push(cat);
-    } else if (!getCategoryGroups(cat).includes("Investimenti")) {
-      cat.gruppo = [cat.gruppo, "Investimenti"].filter(Boolean).join("|");
-    }
-    return cat.id;
-  };
-
   // un mese si valuta quando è chiuso (l'ultimo giorno compreso), o se ha già una valutazione
   const oggi = new Date();
   const ultimoGiorno = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() + 1).getDate() === 1;
@@ -111,7 +99,9 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
 
   const apriValutazione = (mk) => {
     const snapshot = (data.portfolioSnapshots || []).find((s) => s.mese === mk);
-    const valore = snapshot?.valore ?? pf?.timeline?.find((r) => r.mese === mk)?.Valore;
+    // una stima al costo non si propone come valutazione: si salverebbe senza volerlo
+    const riga = pf?.timeline?.find((r) => r.mese === mk);
+    const valore = snapshot?.valore ?? (riga?.stima ? "" : riga?.Valore);
     setSnapshotMonth(mk);
     setSnapshotValue(valore ? String(valore).replace(".", ",") : "");
     setSnapshotNote(snapshot?.note || "");
@@ -151,8 +141,8 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
   };
 
   const saveManualSnapshot = () => {
-    const valore = Number(String(snapshotValue || "").replace(/,/g, "."));
-    if (!snapshotMonth || !Number.isFinite(valore) || valore <= 0) {
+    const valore = parseNumber(snapshotValue);
+    if (!snapshotMonth || !(valore > 0)) {
       notify("Inserisci un valore valido prima di salvare.", { error: true });
       return;
     }
@@ -184,37 +174,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
 
   const saveTrade = ({ conto, ...input }) => {
     update((d) => {
-      // copia: React può rieseguire la funzione, che non deve modificare l'oggetto esterno
-      const t = { ...input };
-      if (!d.trades) d.trades = [];
-      const i = d.trades.findIndex((x) => x.id === t.id);
-      const prev = i >= 0 ? d.trades[i] : null;
-      if (i >= 0) d.trades[i] = t; else d.trades.push(t);
-
-      const linked = (d.transactions || []).find((x) => x.id === prev?.linkedTxId);
-      if (linked) t.linkedTxId = linked.id;
-      if (t.tipo === "acquisto" || t.tipo === "vendita") {
-        const asset = assets.find((a) => a.id === t.assetId);
-        const isBuy = t.tipo === "acquisto";
-        const note = `${isBuy ? "Acquisto" : "Vendita"} ${asset?.nome || "strumento"}`;
-        const txAmount = isBuy
-          ? (t.quantita * t.prezzo) + (t.commissioni || 0)
-          : (t.quantita * t.prezzo) - (t.commissioni || 0);
-        if (linked) {
-          // categoria, tag e note scritte a mano restano come sono
-          Object.assign(linked, { tipo: isBuy ? "spesa" : "entrata", importo: txAmount, data: t.data, conto });
-          if (/^(Acquisto|Vendita) /.test(linked.note || "")) linked.note = note;
-        } else if (conto) {
-          const tx = { id: uid(), tipo: isBuy ? "spesa" : "entrata", importo: txAmount, data: t.data, categoria: ensureInvestmentCategoryId(d), conto, metodo: "Investimento", note, tags: ["investimento"] };
-          if (!d.transactions) d.transactions = [];
-          d.transactions.unshift(tx);
-          t.linkedTxId = tx.id;
-        }
-      } else if (linked) {
-        trashLinkedTx(d, [prev]);
-        delete t.linkedTxId;
-      }
-      if (d.transactions) d.transactions.sort((a, b) => b.data.localeCompare(a.data));
+      addTradeIn(d, input, conto, assets.find((a) => a.id === input.assetId)?.nome);
       return d;
     });
     setTradeModal(null); 
@@ -228,20 +188,11 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
   });
 
   async function aggiornaTutti(lista = pf?.aperte, silenzioso = false) {
-    if (!lista?.length || !marketData?.quote) return;
+    if (!lista?.length) return;
     setAggiornando(true);
-    let ok = 0; 
-    const falliti = [];
-    for (const a of lista) {
-      try {
-        const q = await marketData.quote(a, { forza: true });
-        const quotazione = { prezzo: q.prezzo, varGiorno: q.variazione, ts: new Date().toISOString() };
-        update((d) => applyQuotes(d, { [a.id]: quotazione }, todayISO()));
-        ok++;
-      } catch (e) { 
-        falliti.push({ nome: a.nome, motivo: e.message, suggerimento: e.suggerimento }); 
-      }
-    }
+    const { nuove, falliti } = await marketData.quoteTutte(lista);
+    const ok = Object.keys(nuove).length;
+    if (ok) update((d) => applyQuotes(d, nuove, todayISO()));
     setAggiornando(false);
     if (silenzioso) return;
     setEsitoAgg(falliti.length ? { ok, falliti } : null);
@@ -306,14 +257,15 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
             <Card className="p-8 text-center">
               <h2 className="font-display text-lg text-ink">Portafoglio vuoto</h2>
               <p className="text-xs text-muted mt-1 mb-4">Qui compaiono gli strumenti che possiedi. Aggiungine uno e registra i tuoi acquisti, oppure guarda i prezzi nella scheda Mercato.</p>
-              <div className="flex flex-wrap justify-center gap-2 mb-4">
-                {(ETF_CATALOG || []).slice(0, 6).map((e) => (
+              <p className="mb-2 text-xs text-muted">Esempi da cui partire, non consigli di acquisto:</p>
+              <div className="mx-auto mb-4 flex max-w-md flex-col gap-2 text-left">
+                {(ETF_CATALOG || []).slice(0, 4).map((e) => (
                   <button 
                     key={e.t} 
                     onClick={() => setAssetModal({ nome: e.nome, ticker: e.t, isin: e.isin, tipo: "ETF", mercato: e.borsa, valuta: e.val, area: AREE?.includes(e.area) ? e.area : "Globale", settore: SETTORI?.includes(e.settore) ? e.settore : "Diversificato" })}
-                    className="px-3 py-2 rounded-full bg-raised border border-line text-xs text-ink hover:bg-field-muted hover:text-ink transition-all"
+                    className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-line bg-raised px-4 py-2 text-sm text-ink transition-colors hover:bg-field-muted"
                   >
-                    + {e.t}
+                    <span className="min-w-0">{e.nome}</span><span className="shrink-0 text-xs text-muted">{e.t}</span>
                   </button>
                 ))}
               </div>
@@ -379,10 +331,10 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                   </div>
                   <div className="h-52 sm:h-60">
                     <ResponsiveContainer width="100%" height="100%">
-                      <ComposedChart data={filteredTimeline || []} onClick={handleTimelineClick}>
+                      <ComposedChart aria-label="Valore e capitale investito nel tempo" data={filteredTimeline || []} onClick={handleTimelineClick}>
                         <CartesianGrid vertical={false} stroke={GRID} style={{ pointerEvents: "none" }}/>
                         <XAxis dataKey="label" {...AXIS} minTickGap={16}/>
-                        <YAxis {...AXIS} width={48}/>
+                        <YAxis {...AXIS_Y} width={48}/>
                         <Tooltip content={<ChartTip />}/>
                         <Area type="monotone" dataKey="Investito" stroke="var(--muted)" strokeWidth={2.5} fill="var(--muted)" fillOpacity={0.14} animationDuration={600} style={{ pointerEvents: "none" }}/>
                         <Line type="monotone" dataKey="Valore" stroke="var(--accent)" strokeWidth={2.5} dot={false} animationDuration={600} connectNulls={false} style={{ pointerEvents: "none" }}/>
@@ -413,7 +365,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                   <div className="flex flex-col sm:flex-row lg:flex-col sm:items-center lg:items-stretch gap-3">
                     <div className="h-40 w-full sm:w-1/2 lg:w-full shrink-0">
                       <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
+                        <PieChart aria-label="Allocazione per strumento">
                           <Pie data={pf?.perAsset || []} dataKey="value" innerRadius="55%" outerRadius="85%" paddingAngle={3} animationDuration={1000}>
                             {(pf?.perAsset || []).map((e, i) => <Cell key={i} style={{ fill: tinted(e.fill) }} stroke="transparent" />)}
                           </Pie>
@@ -424,7 +376,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                     <div className="grid flex-1 grid-cols-1 gap-y-2 text-sm">
                       {(pf?.perAsset || []).slice(0, 8).map((d) => (
                         <div key={d.name} className="flex items-center justify-between gap-2 min-w-0">
-                          <span className="flex items-center gap-2 text-ink truncate"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: d.fill }} />{d.name}</span>
+                          <span className="flex min-w-0 items-center gap-2 text-ink"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: tinted(d.fill) }} /><span className="truncate">{d.name}</span></span>
                           <span className="text-muted tabular-nums shrink-0">{d.peso?.toFixed(0)}%</span>
                         </div>
                       ))}
@@ -497,8 +449,8 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
       )}
 
       {/* Modali */}
-      {typeof AssetModal !== "undefined" && <AssetModal open={!!assetModal} asset={assetModal} onClose={() => setAssetModal(null)} onSave={saveAsset} />}
-      {typeof TradeModal !== "undefined" && <TradeModal open={!!tradeModal} trade={tradeModal} assets={assets} data={data} onClose={() => setTradeModal(null)} onSave={saveTrade} />}
+      <AssetModal open={!!assetModal} asset={assetModal} onClose={() => setAssetModal(null)} onSave={saveAsset} />
+      <TradeModal open={!!tradeModal} trade={tradeModal} assets={assets} data={data} onClose={() => setTradeModal(null)} onSave={saveTrade} />
       
       <Modal open={snapshotModalOpen} onClose={() => setSnapshotModalOpen(false)} title={snapshotModalOpen ? `Valutazione di ${labelMk(snapshotMonth).toLowerCase()}` : "Valutazione fine mese"}>
         <div className="space-y-4">
@@ -512,10 +464,10 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
               </Select>
             </div>
             <div>
-              <Label>Valore di fine mese</Label>
+              <Label>Valore di fine mese €</Label>
               <Input
                 required
-                data-modal-invalid={String(!String(snapshotValue || "").trim() || !Number.isFinite(Number(String(snapshotValue || "").replace(/,/g, "."))) || Number(String(snapshotValue || "").replace(/,/g, ".")) <= 0)}
+                data-modal-invalid={String(!(parseNumber(snapshotValue) > 0))}
                 data-modal-message="Inserisci un valore maggiore di zero."
                 type="text"
                 value={snapshotValue}
@@ -536,14 +488,14 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
         </div>
       </Modal>
 
-      {dettaglio && typeof AssetDetail !== "undefined" && (
+      {dettaglio && (
         <AssetDetail 
           pos={pf?.posizioni?.find((p) => p.id === dettaglio)} 
           onClose={() => setDettaglio(null)}
           onEdit={(a) => { setAssetModal(a); setDettaglio(null); }}
           onTrade={(assetId) => setTradeModal({ assetId })}
           onPrezzo={(v) => setPrezzo(dettaglio, { prezzo: v, ts: new Date().toISOString() })}
-          onDelete={(a) => setConfirmDlg({ msg: `Eliminare "${a.nome}" e le sue ${a.ops.length} operazioni? I movimenti collegati andranno nel cestino.`, onOk: () => { update((d) => { trashLinkedTx(d, d.trades.filter((t) => t.assetId === a.id)); d.assets = d.assets.filter((x) => x.id !== a.id); d.trades = d.trades.filter((t) => t.assetId !== a.id); delete d.quotes[a.id]; return d; }); setDettaglio(null); notify("Strumento eliminato"); } })}
+          onDelete={(a) => setConfirmDlg({ title: "Eliminare lo strumento?", ok: "Elimina strumento", msg: `Eliminare "${a.nome}" e le sue ${a.ops.length} operazioni? I movimenti collegati andranno nel cestino.`, onOk: () => { update((d) => { trashLinkedTx(d, d.trades.filter((t) => t.assetId === a.id)); d.assets = d.assets.filter((x) => x.id !== a.id); d.trades = d.trades.filter((t) => t.assetId !== a.id); delete d.quotes[a.id]; return d; }); setDettaglio(null); notify("Strumento eliminato"); } })}
           onDelTrade={delTrade}
         />
       )}

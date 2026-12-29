@@ -10,14 +10,13 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { Segmented } from "../components/ui/Segmented";
 import { PeriodStepper } from "../components/ui/PeriodStepper";
 import { StatGroup } from "../components/ui/StatGroup";
-import { AXIS, CURSOR, GRID } from "../components/charts/chartTheme";
+import { AXIS, CURSOR, GRID, tinted, AXIS_Y } from "../components/charts/chartTheme";
 import { MonthNavigator } from "../components/shared/MonthNavigator";
-import { MonthYearSelect } from "../components/shared/MonthYearSelect";
 import { ChartTip } from "../components/charts/ChartTip";
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { EmptyState } from "../components/ui/Typography";
 
-export function Report({ txs, catById, monthStats, data, setTxModal }) {
+export function Report({ txs, catById, monthStats, data, setTxModal, openMovimenti }) {
   const [showTr, setShowTr] = useState(false);
   const nowMk = monthKey(new Date());
   const curYear = new Date().getFullYear();
@@ -62,6 +61,9 @@ export function Report({ txs, catById, monthStats, data, setTxModal }) {
   const periodEndIso = endOfMonthIso(periodMonths[periodMonths.length - 1]);
   const periodLabel = mode === "mese" ? labelMk(pMk) : mode === "anno" ? `Anno ${pYear}` : `${labelMk(periodMonths[0])} - ${labelMk(periodMonths[periodMonths.length - 1])}`;
 
+  // gli stessi filtri di periodo di Movimenti, per aprirli da un numero
+  const periodo = mode === "mese" ? { pmode: mode, pMk } : mode === "anno" ? { pmode: mode, pYear } : { pmode: mode, pFrom, pTo };
+
   /* patrimonio a una certa data */
   const patAt = useCallback((iso) => {
     const today = todayISO();
@@ -87,7 +89,7 @@ export function Report({ txs, catById, monthStats, data, setTxModal }) {
   const donut = useMemo(() => {
     const m = {};
     txs.filter((t) => isExpense(t, catById) && periodSet.has(monthKey(t.data))).forEach((t) => (m[t.categoria] = (m[t.categoria] || 0) + t.importo));
-    const tutte = Object.entries(m).map(([k, v]) => ({ name: catById[k]?.nome || "Senza categoria", value: v, fill: catById[k]?.colore || "var(--muted)" })).sort((a, b) => b.value - a.value);
+    const tutte = Object.entries(m).map(([k, v]) => ({ id: catById[k]?.id, name: catById[k]?.nome || "Senza categoria", value: v, fill: catById[k]?.colore || "var(--muted)" })).sort((a, b) => b.value - a.value);
     // le voci minori si sommano: il totale della ciambella resta quello di "Spese"
     const resto = tutte.slice(7).reduce((s, x) => s + x.value, 0);
     return resto ? [...tutte.slice(0, 7), { name: "Altro", value: resto, fill: "var(--muted)" }] : tutte;
@@ -165,6 +167,18 @@ export function Report({ txs, catById, monthStats, data, setTxModal }) {
   const crescita = annual.patEnd - annual.patEndPrev;
   const crescitaPct = annual.patEndPrev !== 0 ? (crescita / Math.abs(annual.patEndPrev)) * 100 : null;
 
+  if (!txs.length) {
+    return (
+      <div className="mx-auto w-full max-w-[2400px]">
+        <PageHeader title="Report" />
+        <Card className="p-4 text-center">
+          <EmptyState text="Il report si riempie con i movimenti: registra il primo." />
+          <BtnGhost onClick={() => setTxModal({})} className="mb-2">Nuovo movimento</BtnGhost>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto w-full max-w-[2400px]">
       <PageHeader
@@ -181,13 +195,9 @@ export function Report({ txs, catById, monthStats, data, setTxModal }) {
               nextDisabled={pYear >= maxYear}
             />
           ) : (
-            // sul telefono due righe, Da e A, con i menu larghi uguali
-            <div className="grid grid-cols-[1.5rem_1fr] items-center gap-2 sm:flex sm:flex-wrap max-sm:[&_select]:flex-1 [&_select]:min-h-10">
-              <span className="text-sm text-muted sm:hidden">Da</span>
-              <MonthYearSelect value={pFrom} onChange={setPFrom} minYear={minYear} />
-              <span className="text-sm text-muted sm:hidden">A</span>
-              <span className="text-sm text-muted max-sm:hidden">fino a</span>
-              <MonthYearSelect value={pTo} onChange={setPTo} minYear={minYear} />
+            <div className="grid grid-cols-2 gap-2">
+              <div role="group" aria-label="Mese di inizio"><MonthNavigator compact value={pFrom} onChange={setPFrom} minYear={minYear} /></div>
+              <div role="group" aria-label="Mese di fine"><MonthNavigator compact value={pTo} onChange={setPTo} minYear={minYear} /></div>
             </div>
           )
         }
@@ -228,10 +238,10 @@ export function Report({ txs, catById, monthStats, data, setTxModal }) {
           </div>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={barsData} barGap={4}>
+              <BarChart aria-label="Entrate e spese per mese" data={barsData} barGap={4}>
                 <CartesianGrid vertical={false} stroke={GRID} />
                 <XAxis dataKey="mese" {...AXIS} minTickGap={12} />
-                <YAxis {...AXIS} width={44} />
+                <YAxis {...AXIS_Y} width={44} />
                 <Tooltip content={<ChartTip />} cursor={CURSOR} />
                 <Bar dataKey="Entrate" fill="var(--up)" radius={[6, 6, 0, 0]} maxBarSize={46} animationDuration={900} />
                 <Bar dataKey="Uscite" name="Spese" fill="var(--down)" radius={[6, 6, 0, 0]} maxBarSize={46} animationDuration={900} />
@@ -246,21 +256,25 @@ export function Report({ txs, catById, monthStats, data, setTxModal }) {
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <div className="h-40 sm:h-56 w-full sm:w-1/2 shrink-0">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
+                <PieChart aria-label="Spese per categoria">
                   <Pie data={donut} dataKey="value" innerRadius="52%" outerRadius="82%" paddingAngle={3} animationDuration={1000}>
-                    {donut.map((e, i) => <Cell key={i} fill={e.fill} stroke="transparent" />)}
+                    {donut.map((e, i) => <Cell key={i} fill={tinted(e.fill)} stroke="transparent" />)}
                   </Pie>
                   <Tooltip content={<ChartTip />} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
             <div className="grid flex-1 grid-cols-1 gap-y-2 text-sm sm:max-h-52 sm:overflow-y-auto sm:pr-1">
-              {donut.map((d) => (
-                <div key={d.name} className="flex items-center justify-between gap-2 min-w-0">
-                  <span className="flex items-center gap-2 text-ink truncate"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: d.fill }} />{d.name}</span>
-                  <span className="text-muted tabular-nums shrink-0">{eur(d.value)}</span>
-                </div>
-              ))}
+              {donut.map((d) => {
+                // "Altro" e le categorie eliminate non hanno un elenco da aprire
+                const Riga = d.id ? "button" : "div";
+                return (
+                  <Riga key={d.name} {...(d.id && { type: "button", onClick: () => openMovimenti({ ...periodo, fCat: d.id, fTipo: "spesa" }) })} className={`flex min-w-0 items-center justify-between gap-2 rounded-xl text-left ${d.id ? "min-h-8 hover:bg-field-muted" : ""}`}>
+                    <span className="flex min-w-0 items-center gap-2 text-ink"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: tinted(d.fill) }} /><span className="truncate">{d.name}</span></span>
+                    <span className="shrink-0 tabular-nums text-muted">{eur(d.value)}</span>
+                  </Riga>
+                );
+              })}
               {donut.length === 0 && (
                 <div className="text-center sm:text-left">
                   <EmptyState text="Nessuna spesa nel periodo." />
@@ -281,7 +295,7 @@ export function Report({ txs, catById, monthStats, data, setTxModal }) {
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted">
             <p aria-live="polite" className="tabular-nums">
-              {giorno && giorno <= heat.arr.length ? <>Giorno {giorno}: <b className="text-ink">{eur(heat.arr[giorno - 1].v)}</b></> : "Tocca un giorno per vedere quanto hai speso."}
+              {giorno && giorno <= heat.arr.length ? <>Giorno {giorno}: <b className="text-ink">{eur(heat.arr[giorno - 1].v)}</b>{heat.arr[giorno - 1].v > 0 && <button type="button" onClick={() => openMovimenti({ ...periodo, q: `${String(giorno).padStart(2, "0")}/${pMk.slice(5, 7)}/${pMk.slice(0, 4)}` })} className="-my-1 ml-2 min-h-11 font-semibold text-accent-ink hover:underline">Vedi i movimenti</button>}</> : "Tocca un giorno per vedere quanto hai speso."}
             </p>
             {heat.max > 0 && (
               <p className="flex items-center gap-2 text-xs">
@@ -321,10 +335,10 @@ export function Report({ txs, catById, monthStats, data, setTxModal }) {
         </div>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={patSeries}>
+            <ComposedChart aria-label="Andamento della liquidità" data={patSeries}>
               <CartesianGrid vertical={false} stroke={GRID} />
               <XAxis dataKey="mese" {...AXIS} />
-              <YAxis {...AXIS} width={52} />
+              <YAxis {...AXIS_Y} width={52} />
               <Tooltip content={<ChartTip />} />
               <Area type="monotone" dataKey={String(year)} name={`Liquidità ${year}`} stroke="var(--accent)" strokeWidth={2.5} fill="var(--accent)" fillOpacity={0.12} animationDuration={1000} connectNulls={false} />
               <Line type="monotone" dataKey="Variazione" name="Variazione da inizio anno" stroke="var(--up)" strokeWidth={2} dot={false} animationDuration={1100} connectNulls={false} />

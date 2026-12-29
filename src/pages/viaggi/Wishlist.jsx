@@ -9,7 +9,7 @@ import Modal from "../../components/ui/Modal";
 import { Input, Label, Select } from "../../components/ui/Forms";
 import { usePlaceSearch } from "./luoghi";
 
-export function Wishlist({ data, update, notify, setConfirmDlg, wishEdit, setWishEdit, onConvert }) {
+export function Wishlist({ data, update, notify, wishEdit, setWishEdit, onConvert }) {
   const list = data.wishlist || [];
   const [f, setF] = useState(null);
   const [cityQ, setCityQ] = useState("");
@@ -43,6 +43,13 @@ useEffect(() => {
     setWishEdit(null); setF(null); notify("Salvato nei desideri");
   };
 
+  // un desiderio si riaggiunge in un tocco: si toglie subito e si lascia il tempo di annullare
+  const remove = (w) => {
+    const posto = list.findIndex((x) => x.id === w.id);
+    update((d) => { d.wishlist = d.wishlist.filter((x) => x.id !== w.id); return d; });
+    notify(`"${w.nome}" tolto dai desideri`, { undo: () => update((d) => { d.wishlist.splice(posto, 0, w); return d; }) });
+  };
+
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
@@ -66,7 +73,7 @@ useEffect(() => {
               <div className="flex gap-2 mt-4 flex-wrap">
                 <BtnPrimary onClick={() => onConvert(w)}>Trasforma in viaggio</BtnPrimary>
                 <button onClick={() => { setWishEdit(w); }} className="min-h-11 px-1 text-sm text-muted hover:text-ink">Modifica</button>
-                <button onClick={() => setConfirmDlg({ msg: `Rimuovere "${w.nome}" dai desideri?`, onOk: () => update((d) => { d.wishlist = d.wishlist.filter((x) => x.id !== w.id); return d; }) })} className="min-h-11 px-1 text-sm text-muted hover:text-down">Elimina</button>
+                <button onClick={() => remove(w)} className="min-h-11 px-1 text-sm text-muted hover:text-down">Elimina</button>
                 {w.link && <a href={w.link} target="_blank" rel="noreferrer" className="flex min-h-11 items-center px-1 text-sm text-accent-ink">Apri il link</a>}
               </div>
             </div>
@@ -95,7 +102,7 @@ useEffect(() => {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div><Label>Priorità</Label><Select value={f.priorita} onChange={(e) => setF({ ...f, priorita: e.target.value })}><option value="alta">Alta</option><option value="media">Media</option><option value="bassa">Bassa</option></Select></div>
-              <div><Label>Costo stimato</Label><Input type="number" value={f.costo} onChange={(e) => setF({ ...f, costo: e.target.value })} placeholder="es. 1500" /></div>
+              <div><Label>Costo stimato €</Label><Input type="number" value={f.costo} onChange={(e) => setF({ ...f, costo: e.target.value })} placeholder="es. 1500" /></div>
             </div>
             <div><Label>Foto (link)</Label><Input value={f.foto} onChange={(e) => setF({ ...f, foto: e.target.value })} placeholder="https://…" /></div>
             <div><Label>Link utile</Label><Input value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} placeholder="https://…" /></div>

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyQuotes, dueLabel, isInvestment, recategorize, matchesQuery, totals, upcomingPayments, suggestTx, oldPricesDate, staleQuotes, balancesAt, cents, countsFrom, groupByYear, investedCost, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
+import { applyQuotes, dueLabel, isInvestment, recategorize, matchesQuery, totals, upcomingPayments, suggestTx, oldPricesDate, staleQuotes, balancesAt, cents, collectCredit, creditsExceed, portfolioTimeline, addTradeIn, followCredit, undoCollections, countsFrom, groupByYear, investedCost, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
 import { axisDate, dropCategory, escapeHtml, toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
@@ -117,8 +117,9 @@ test("il rimborso si scala solo da una spesa viva o azzerata dai rimborsi", () =
 });
 
 test("la quotazione di oggi sostituisce quella già salvata oggi nello storico", () => {
-  const d = { quotes: { a: { prezzo: 1, storico: [{ data: "2026-01-01", prezzo: 1 }, { data: "2026-01-02", prezzo: 2 }] } } };
-  applyQuotes(d, { a: { prezzo: 3 }, b: { prezzo: 9 } }, "2026-01-02");
+  const d = { assets: [{ id: "a" }, { id: "b" }], quotes: { a: { prezzo: 1, storico: [{ data: "2026-01-01", prezzo: 1 }, { data: "2026-01-02", prezzo: 2 }] } } };
+  applyQuotes(d, { a: { prezzo: 3 }, b: { prezzo: 9 }, eliminato: { prezzo: 5 } }, "2026-01-02");
+  assert.equal(d.quotes.eliminato, undefined);
   assert.deepEqual(d.quotes.a, { prezzo: 3, storico: [{ data: "2026-01-01", prezzo: 1 }, { data: "2026-01-02", prezzo: 3 }] });
   assert.deepEqual(d.quotes.b.storico, [{ data: "2026-01-02", prezzo: 9 }]);
 });
@@ -230,4 +231,99 @@ test("cambia categoria a più movimenti dello stesso verso e permette di tornare
   assert.deepEqual(list.map((t) => t.categoria), ["nuova", "nuova", "stipendio", null, "vecchia"]);
   assert.deepEqual([list[0].gruppo, list[0].sottocategoria], ["Wants", ""]);
   assert.deepEqual(prima.map((t) => [t.id, t.categoria, t.gruppo]), [["a", "vecchia", "Needs"], ["b", "vecchia", "Wants"]]);
+});
+
+test("il rimborso in eccedenza torna sul conto della spesa", () => {
+  const d = {
+    accounts: [{ id: "primo" }, { id: "carta" }],
+    categories: [],
+    credits: [{ id: "c", persona: "Ada", importo: 20, riscosso: 0, movimentoId: "s" }],
+    transactions: [{ id: "s", tipo: "spesa", importo: 20, data: "2026-01-05", conto: "carta" }],
+  };
+  collectCredit(d, "c", { importo: 25, data: "2026-02-01", conto: "primo" });
+  const [extra, spesa] = d.transactions;
+  assert.deepEqual([extra.tipo, extra.importo, extra.conto], ["entrata", 5, "carta"]);
+  assert.equal(spesa.importo, 0);
+  assert.ok(spesa.deletedAt);
+  assert.equal(d.credits[0].riscosso, 25);
+  assert.deepEqual(spesa.tags, []);
+
+  // se il conto della spesa è archiviato, i soldi vanno su uno aperto
+  const chiuso = {
+    accounts: [{ id: "primo" }, { id: "carta", archiviato: true }],
+    categories: [],
+    credits: [{ id: "c", persona: "Ada", importo: 20, riscosso: 0, movimentoId: "s" }],
+    transactions: [{ id: "s", tipo: "spesa", importo: 20, data: "2026-01-05", conto: "carta" }],
+  };
+  collectCredit(chiuso, "c", { importo: 25, data: "2026-02-01" });
+  assert.equal(chiuso.transactions[0].conto, "primo");
+});
+
+test("un credito non collegato si rimborsa sul conto scelto", () => {
+  const d = { accounts: [{ id: "a" }, { id: "b" }], categories: [], transactions: [], credits: [{ id: "c", persona: "Ada", descrizione: "cena", importo: 10, riscosso: 0 }] };
+  collectCredit(d, "c", { importo: 10, data: "2026-02-01", conto: "b" });
+  assert.deepEqual(d.transactions.map((t) => [t.importo, t.conto, t.note]), [[10, "b", "Rimborso da Ada: cena"]]);
+});
+
+test("tre quote uguali non superano la spesa per un errore di arrotondamento", () => {
+  assert.equal(creditsExceed([0.38 + 0.38, 0.38], 1.14), false);
+  assert.equal(creditsExceed([0.38 + 0.38, 0.39], 1.14), true);
+});
+
+test("un'operazione registra il suo movimento", () => {
+  const d = { transactions: [], categories: [] };
+  const acquisto = { id: "o", assetId: "x", tipo: "acquisto", data: "2026-01-10", quantita: 3, prezzo: 0.1, commissioni: 1 };
+  addTradeIn(d, acquisto, "banca", "ETF World");
+  addTradeIn(d, { ...acquisto, id: "p", tipo: "vendita", data: "2026-02-10" }, "banca", "ETF World");
+  addTradeIn(d, { ...acquisto, id: "q", tipo: "dividendo" }, "banca", "ETF World");
+  // questo dividendo è tutto commissioni: non entra niente
+  assert.deepEqual(d.transactions.map((t) => [t.tipo, t.importo, t.note]), [["entrata", -0.7, "Vendita ETF World"], ["spesa", 1.3, "Acquisto ETF World"]]);
+  assert.equal(d.trades[0].linkedTxId, d.transactions[1].id);
+});
+
+test("un mese senza prezzo vale quanto è costato, non zero", () => {
+  const trades = [
+    { assetId: "x", tipo: "acquisto", data: "2026-01-10", quantita: 2, prezzo: 50 },
+    { assetId: "y", tipo: "acquisto", data: "2026-02-10", quantita: 1, prezzo: 30 },
+  ];
+  const righe = portfolioTimeline(trades, { x: { "2026-02": 60 } }, { "2026-03": { valore: 200 } }, "2026-03");
+  assert.deepEqual(righe.map((r) => [r.mese, r.Investito, r.Valore, r.stima]), [
+    ["2026-01", 100, 100, true],
+    ["2026-02", 130, 150, true],
+    ["2026-03", 130, 200, false],
+  ]);
+  // il mese in corso non si stima
+  assert.equal(portfolioTimeline(trades, {}, {}, "2026-02").at(-1).Valore, 0);
+});
+
+test("un dividendo accredita il conto scelto", () => {
+  const d = { trades: [], transactions: [], categories: [] };
+  addTradeIn(d, { id: "q", assetId: "x", tipo: "dividendo", data: "2026-03-01", quantita: 10, prezzo: 0.5, commissioni: 1 }, "banca", "ETF World");
+  assert.deepEqual(d.transactions.map((t) => [t.tipo, t.importo, t.note, t.conto]), [["entrata", 4, "Dividendo ETF World", "banca"]]);
+  assert.equal(d.trades[0].linkedTxId, d.transactions[0].id);
+});
+
+test("eliminare il movimento di un rimborso riapre il credito, ripristinarlo lo richiude", () => {
+  const d = { credits: [{ id: "c", persona: "Ada", importo: 40, riscosso: 0 }], transactions: [], categories: [], accounts: [] };
+  collectCredit(d, "c", { importo: 40, data: "2026-02-01", conto: "banca", id: "r" });
+  const [rimborso] = d.transactions;
+  const eliminato = { ...rimborso, deletedAt: "x" };
+  followCredit(d, rimborso, eliminato);
+  assert.equal(d.credits[0].riscosso, 0);
+  followCredit(d, eliminato, rimborso);
+  assert.equal(d.credits[0].riscosso, 40);
+  followCredit(d, rimborso, { ...rimborso, importo: 15 });
+  assert.equal(d.credits[0].riscosso, 15);
+});
+
+test("annullare un rimborso rimette credito e spesa com'erano", () => {
+  const prima = {
+    credits: [{ id: "c", persona: "Ada", importo: 20, riscosso: 0, movimentoId: "s" }],
+    expenses: [{ id: "s", tipo: "spesa", importo: 20, data: "2026-01-05", conto: "carta", tags: ["Da prendere 20 euro"] }],
+  };
+  const d = { credits: prima.credits.map((c) => ({ ...c })), transactions: prima.expenses.map((t) => ({ ...t })), categories: [], accounts: [{ id: "carta" }] };
+  collectCredit(d, "c", { importo: 25, data: "2026-02-01", conto: "carta", id: "r" });
+  undoCollections(d, prima, ["r"]);
+  assert.deepEqual(d.credits, prima.credits);
+  assert.deepEqual(d.transactions, prima.expenses);
 });

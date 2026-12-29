@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { eur, moveGroup, pct, renameSubcategory, wordStartRegex } from "./helpers.js";
+import { axisNumber, eur, moveGroup, parseNumber, pct, renameSubcategory, wordStartRegex } from "./helpers.js";
 
 test("la ricerca trova l'inizio di parola anche con lettere accentate", () => {
   assert.ok(wordStartRegex("è").test("È domenica"));
@@ -13,6 +13,8 @@ test("la ricerca trova l'inizio di parola anche con lettere accentate", () => {
 test("un importo non va a capo tra numero e simbolo, e le migliaia hanno sempre il separatore", () => {
   assert.equal(eur(3380, "EUR"), "3.380,00\u00a0€");
   assert.equal(eur(5, "USD", { USD: 1 }), "$\u00a05,00");
+  assert.equal(eur(-400.8, "EUR"), "−400,80\u00a0€");
+  assert.deepEqual([0, 950, -1500, 25250, 2e6].map(axisNumber), ["0", "950", "−1,5k", "25,25k", "2 M"]);
 });
 
 test("le percentuali sono scritte all'italiana", () => {
@@ -45,4 +47,9 @@ test("rinominare o togliere una sottocategoria aggiorna movimenti, ricorrenti e 
   assert.deepEqual(data.categories[0].sottocategorie, ["Gas"]);
   assert.equal(data.transactions[0].sottocategoria, "");
   assert.deepEqual(data.budgets, { "altra::Luce": 9 });
+});
+
+test("gli importi scritti all'italiana non perdono le migliaia", () => {
+  assert.deepEqual(["1.500", "1.500,50", "12.345", "-20,5", "1500.5", "€ 0"].map(parseNumber), [1500, 1500.5, 12345, -20.5, 1500.5, 0]);
+  assert.deepEqual(["", "abc", "1,2,3", "1500,"].map(parseNumber), [null, null, null, null]);
 });

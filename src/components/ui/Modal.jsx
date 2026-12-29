@@ -20,7 +20,27 @@ function focusWithoutScroll(element) {
 const openModals = [];
 let unlockPage = null;
 
+// il tasto o gesto Indietro chiude la finestra in primo piano: finché ce n'è una, in cronologia c'è una voce in più.
+// La voce copia lo stato della pagina, quindi tornare indietro non cambia pagina.
+export const MODAL_HISTORY_KEY = "__carolModal";
+const dismissers = new Map();
+let ignoraPop = false;
+const pushEntry = () => window.history.pushState({ ...window.history.state, [MODAL_HISTORY_KEY]: true }, "");
+
+window.addEventListener("popstate", () => {
+  const top = openModals.at(-1);
+  if (ignoraPop) {
+    ignoraPop = false;
+    if (top) pushEntry();
+    return;
+  }
+  if (!top) return;
+  // se la finestra non si chiude, o ne restano altre sotto, la voce serve ancora
+  if (dismissers.get(top)?.() === false || openModals.length > 1) pushEntry();
+});
+
 function lockPage(modal) {
+  if (!window.history.state?.[MODAL_HISTORY_KEY]) pushEntry();
   if (openModals.push(modal) === 1) {
     const body = document.body;
     const root = document.documentElement;
@@ -37,7 +57,15 @@ function lockPage(modal) {
   }
   return () => {
     openModals.splice(openModals.indexOf(modal), 1);
-    if (!openModals.length) unlockPage();
+    dismissers.delete(modal);
+    if (openModals.length) return;
+    unlockPage();
+    // dopo un attimo: se una finestra ne apre subito un'altra, la voce resta dov'è
+    window.setTimeout(() => {
+      if (openModals.length || !window.history.state?.[MODAL_HISTORY_KEY]) return;
+      ignoraPop = true;
+      window.history.back();
+    }, 0);
   };
 }
 
@@ -50,6 +78,8 @@ export default function Modal({
   sheetClassName = "",
   contentClassName = "",
   ariaLabel,
+  focusOnMobile,
+  giaSalvato, // le scelte valgono subito: chiudendo non si perde niente
 }) {
   const titleId = useId();
   const panelRef = useRef(null);
@@ -57,6 +87,9 @@ export default function Modal({
   const onCloseRef = useRef(onClose);
   const activeFieldRef = useRef(null);
   const validationAttemptedRef = useRef(false);
+  // un modulo toccato non si butta per sbaglio: la prima volta si avvisa
+  const dirtyRef = useRef(false);
+  const warnedRef = useRef(false);
   const [validation, setValidation] = useState({ open: false, message: "" });
   const validationMessage = validation.open === open ? validation.message : "";
 
@@ -157,6 +190,15 @@ export default function Modal({
     setValidation({ open: true, message });
   };
 
+  const markDirty = () => {
+    dirtyRef.current = true;
+    if (warnedRef.current) {
+      warnedRef.current = false;
+      setValidation({ open, message: "" });
+    }
+    refreshValidationAfterInteraction();
+  };
+
   const refreshValidationAfterInteraction = () => {
     if (!validationAttemptedRef.current) return;
     const panel = panelRef.current;
@@ -175,10 +217,22 @@ export default function Modal({
     validationAttemptedRef.current = false;
     setValidation({ open: false, message: "" });
     clearInvalidHighlights();
-    onCloseRef.current?.();
+    return onCloseRef.current?.();
   }, [clearInvalidHighlights]);
-  const dragHandleProps = useBottomSheetDrag(panelRef, closeModal);
   const chiudibile = Boolean(onClose);
+  // Esc, tocco fuori, trascinamento e Indietro: chiusure che possono capitare per sbaglio.
+  // La X e "Annulla" chiudono sempre.
+  const dismiss = useCallback(() => {
+    if (!onCloseRef.current) return false;
+    if (dirtyRef.current && !giaSalvato && !warnedRef.current) {
+      warnedRef.current = true;
+      setValidation({ open: true, message: "Hai modifiche non salvate: ripeti per chiudere senza salvare." });
+      return false;
+    }
+    // `onClose` che restituisce false: la finestra resta (per esempio ha chiuso solo una foto)
+    return closeModal() !== false;
+  }, [closeModal, giaSalvato]);
+  const dragHandleProps = useBottomSheetDrag(panelRef, dismiss);
 
   const handleActionCapture = (event) => {
     const button = event.target.closest?.("button");
@@ -236,6 +290,9 @@ export default function Modal({
     const isMobile = window.matchMedia("(max-width: 639px)").matches;
 
     const releasePage = lockPage(panel);
+    dismissers.set(panel, dismiss);
+    dirtyRef.current = false;
+    warnedRef.current = false;
 
     const focusables = () => [...(panel?.querySelectorAll(
       'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
@@ -246,7 +303,7 @@ export default function Modal({
       const explicitFocus = panel.querySelector("[autofocus], [data-autofocus]");
       const firstTextField = focusables().find((element) => /^(INPUT|TEXTAREA)$/.test(element.tagName));
 
-      if (isMobile) {
+      if (isMobile && !focusOnMobile) {
         const autoFocusedElement = panel.contains(document.activeElement)
           ? document.activeElement
           : null;
@@ -280,7 +337,8 @@ export default function Modal({
     const handleKeyDown = (event) => {
       if (openModals.at(-1) !== panel) return;
       if (event.key === "Escape") {
-        closeModal();
+        // Esc già usato da un menu dentro la finestra
+        if (!event.defaultPrevented) dismiss();
         return;
       }
       if (event.key === "Enter" && !event.defaultPrevented && !event.isComposing && event.target.matches?.("input:not([type=checkbox], [type=radio], [type=file])") && !event.target.form) {
@@ -317,11 +375,12 @@ export default function Modal({
       window.visualViewport?.removeEventListener("resize", handleVisualViewportChange);
       window.visualViewport?.removeEventListener("scroll", handleVisualViewportChange);
       releasePage();
+      setValidation({ open: false, message: "" });
       window.requestAnimationFrame(() => {
         if (previousFocus?.isConnected) focusWithoutScroll(previousFocus);
       });
     };
-  }, [open, closeModal, revealInSheet]);
+  }, [open, dismiss, revealInSheet, focusOnMobile]);
 
   if (!open) return null;
 
@@ -335,7 +394,7 @@ export default function Modal({
       <div
         className="modal-viewport fixed inset-0 z-101 flex items-end justify-center sm:items-center sm:p-3"
         onClick={(event) => {
-          if (event.target === event.currentTarget) closeModal();
+          if (event.target === event.currentTarget) dismiss();
         }}
         role="presentation"
       >
@@ -351,8 +410,8 @@ export default function Modal({
           onClickCapture={handleActionCapture}
           onSubmitCapture={handleSubmitCapture}
           onInvalidCapture={handleInvalidCapture}
-          onChangeCapture={refreshValidationAfterInteraction}
-          onInputCapture={refreshValidationAfterInteraction}
+          onChangeCapture={markDirty}
+          onInputCapture={markDirty}
         >
           {/* sul telefono tutta la testata si trascina in basso, non solo la lineetta */}
           <div className="sheet-drag-zone shrink-0" {...dragHandleProps}>

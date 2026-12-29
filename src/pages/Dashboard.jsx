@@ -16,11 +16,11 @@ import { Segmented } from "../components/ui/Segmented";
 import { Meter } from "../components/ui/Meter";
 import { StatGroup } from "../components/ui/StatGroup";
 import { Dot, ListRow } from "../components/ui/ListRow";
-import { AXIS } from "../components/charts/chartTheme";
+import { AXIS, AXIS_Y, tinted } from "../components/charts/chartTheme";
 import { PrimiPassi } from "../components/shared/PrimiPassi";
 import { BtnGhost } from "../components/ui/Buttons";
 
-export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, cur, series, chartRange, setChartRange, txs, catById, accById, data, update, setTxModal, setPage, openMonth }) {
+export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, cur, series, chartRange, setChartRange, txs, catById, accById, data, update, setTxModal, setPage, openMovimenti }) {
   const budgetEntries = Object.entries(data.budgets || {});
   const monthTxs = useMemo(() => txs.filter((t) => monthKey(t.data) === selMonth).slice(0, 6), [txs, selMonth]);
   const openCredits = useMemo(
@@ -35,44 +35,15 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
   const primoAvvio = !data.accounts.length || (!data.categories.length && !txs.length);
 
   /* La Dashboard può mostrare qualsiasi combinazione delle componenti patrimoniali. */
-  const savedToggles = data.settings?.patrimonioToggles || {};
-  const [patrimonioToggles, setPatrimonioToggles] = useState({
-    liquidi: savedToggles.liquidi ?? true,
-    investimenti: savedToggles.investimenti ?? true,
-    tfr: savedToggles.tfr ?? false,
-    crediti: savedToggles.crediti ?? false,
-  });
+  const savedToggles = data.settings?.patrimonioToggles;
+  const patrimonioToggles = useMemo(
+    () => ({ liquidi: true, investimenti: true, tfr: false, crediti: false, ...savedToggles }),
+    [savedToggles]
+  );
 
   useEffect(() => {
     setChartRange(isCurrentMonth ? "MTD" : 30);
   }, [selMonth, isCurrentMonth, setChartRange]);
-
-  useEffect(() => {
-    const next = {
-      liquidi: savedToggles.liquidi ?? true,
-      investimenti: savedToggles.investimenti ?? true,
-      tfr: savedToggles.tfr ?? false,
-      crediti: savedToggles.crediti ?? false,
-    };
-    if (
-      next.liquidi !== patrimonioToggles.liquidi ||
-      next.investimenti !== patrimonioToggles.investimenti ||
-      next.tfr !== patrimonioToggles.tfr ||
-      next.crediti !== patrimonioToggles.crediti
-    ) {
-      const timer = setTimeout(() => setPatrimonioToggles(next), 0);
-      return () => clearTimeout(timer);
-    }
-  }, [
-    savedToggles.liquidi, 
-    savedToggles.investimenti, 
-    savedToggles.tfr, 
-    savedToggles.crediti,
-    patrimonioToggles.liquidi, 
-    patrimonioToggles.investimenti, 
-    patrimonioToggles.tfr,
-    patrimonioToggles.crediti
-  ]);
 
   const pf = usePortfolio(data.assets || [], data.trades || [], data.quotes || {}, data.portfolioSnapshots || []);
   const [isUpdatingQuotes, setIsUpdatingQuotes] = useState(false);
@@ -82,27 +53,10 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
     if (!assets || assets.length === 0 || isUpdatingQuotes) return;
     setIsUpdatingQuotes(true);
 
-    let ciSonoAggiornamenti = false;
-    const nuoviDati = {};
+    // sul Riepilogo gli errori si ignorano: restano i prezzi di prima
+    const { nuove } = await marketData.quoteTutte(assets);
+    if (Object.keys(nuove).length) update((d) => applyQuotes(d, nuove, todayISO()));
 
-    for (const a of assets) {
-      try {
-        const q = await marketData.quote(a, { forza: true });
-        nuoviDati[a.id] = {
-          prezzo: q.prezzo,
-          varGiorno: q.variazione,
-          ts: new Date().toISOString()
-        };
-        ciSonoAggiornamenti = true;
-      } catch {
-        // Ignoriamo gli errori silenziosamente sulla Dashboard
-      }
-    }
-
-    if (ciSonoAggiornamenti) {
-      update((d) => applyQuotes(d, nuoviDati, todayISO()));
-    }
-    
     setIsUpdatingQuotes(false);
   }, [pf.aperte, isUpdatingQuotes, update]);
 
@@ -192,7 +146,6 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
 
   const togglePatrimonio = (key) => {
     const next = { ...patrimonioToggles, [key]: !patrimonioToggles[key] };
-    setPatrimonioToggles(next);
     update((d) => {
       d.settings = d.settings || {};
       d.settings.patrimonioToggles = next;
@@ -230,10 +183,10 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
 
 
   const patrimonioComponents = [
-    { key: "liquidi", label: "Liquidità", val: componentValues.liquidi || 0, color: "var(--muted)" },
+    { key: "liquidi", label: "Liquidità", val: componentValues.liquidi || 0, color: "#8B9DF9" },
     { key: "investimenti", label: "Investimenti", val: componentValues.investimenti || 0, color: "var(--accent)" },
-    { key: "tfr", label: "TFR", val: componentValues.tfr || 0, color: "var(--ink)" },
-    { key: "crediti", label: "Crediti", val: componentValues.crediti || 0, color: "var(--warn)" },
+    { key: "tfr", label: "TFR", val: componentValues.tfr || 0, color: "#5EEAD4" },
+    { key: "crediti", label: "Crediti", val: componentValues.crediti || 0, color: "#FDBA74" },
   ];
   const activeComponents = patrimonioComponents.filter((item) => patrimonioToggles[item.key]);
   const activeTotal = activeComponents.reduce((sum, item) => sum + Math.max(0, item.val), 0);
@@ -246,6 +199,11 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
   ];
   const openPage = "-my-1 min-h-11 min-w-11 text-sm font-semibold text-accent-ink hover:underline";
   const dalGiorno = chiusuraMtd || seriePatrimonio[0]?.iso;
+
+  const delMese = (filtri) => openMovimenti({ pmode: "mese", pMk: selMonth, ...filtri });
+  const numero = (value, tipo, nome) => (
+    <button type="button" onClick={() => delMese({ fTipo: tipo })} aria-label={`${nome} del mese: apri i movimenti`} className="max-w-full text-left hover:underline"><CountEur value={value} /></button>
+  );
 
   if (primoAvvio) {
     return (
@@ -297,6 +255,11 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
               <span className="font-normal text-muted">{dalGiorno ? `dal ${new Date(`${dalGiorno}T00:00`).toLocaleDateString("it-IT", { day: "numeric", month: "short", ...(dalGiorno.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) })}` : ""}</span>
             </p>
 
+            <button type="button" onClick={() => delMese()} className="mt-1 flex min-h-11 flex-wrap items-center gap-x-3 text-left text-sm tabular-nums text-muted md:hidden">
+              <span>Entrate del mese <b className="font-semibold text-up">{eur(cur.entrate)}</b></span>
+              <span>Spese <b className="font-semibold text-down">{eur(cur.uscite)}</b></span>
+            </button>
+
             {isCurrentMonth && patrimonioToggles.investimenti && oldPricesDate(pf.aperte || [], today) && (
               <p className="mt-1 text-xs text-warn">Investimenti ai prezzi del {fmtDate(oldPricesDate(pf.aperte || [], today))}</p>
             )}
@@ -319,7 +282,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
                     onClick={() => togglePatrimonio(item.key)}
                     className="flex min-h-12 w-full items-center gap-2 rounded-xl px-1 py-1 text-left hover:bg-field-muted"
                   >
-                    <span aria-hidden="true" className="grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 text-page" style={{ borderColor: active ? item.color : "var(--edge)", background: active ? item.color : "transparent" }}>
+                    <span aria-hidden="true" className="grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 text-page" style={{ borderColor: active ? tinted(item.color) : "var(--edge)", background: active ? tinted(item.color) : "transparent" }}>
                       {active && <Check className="h-4 w-4" strokeWidth={3} />}
                     </span>
                     {/* sul telefono su due righe, così le quattro voci stanno in due file */}
@@ -342,18 +305,8 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
                 <p className="mt-1 max-w-xs text-sm text-muted">Scegli almeno una voce tra Liquidità, Investimenti, TFR e Crediti.</p>
               </div>
             ) : (() => {
-              const vals = seriePatrimonio.map((p) => p.valore).filter((v) => v != null);
-              const dataMin = vals.length ? Math.min(...vals) : 0;
-              const dataMax = vals.length ? Math.max(...vals) : 0;
-              const TICK = 250;
-              const yMin = chartRange === "all" ? 0 : Math.floor(Math.max(0, dataMin - 100) / TICK) * TICK;
-              const yMaxRaw = Math.ceil((dataMax + 100) / TICK) * TICK;
-              // step tra i tick: multiplo di 250 che divide l'intervallo in 4 parti uguali
-              const tickStep = Math.max(TICK, Math.ceil(((yMaxRaw - yMin) / 4) / TICK) * TICK);
-              const yTicks = [0, 1, 2, 3, 4].map((i) => yMin + i * tickStep);
-              const yMax = yTicks[4]; // domain superiore = ultimo tick
-              const short = (v) => v.toLocaleString("it-IT", { maximumFractionDigits: 2 });
-              const fmtY = (v) => (v >= 1000000 ? `${short(v / 1000000)} M` : v >= 1000 ? `${short(v / 1000)}k` : String(Math.round(v)));
+              // solo su tutto lo storico l'asse parte da zero; altrove lo adatta ai dati, con tacche tonde
+              const daZero = chartRange === "all";
 
               const primo = seriePatrimonio[0]?.iso;
               const dataAsse = axisDate(primo, seriePatrimonio.at(-1)?.iso);
@@ -361,15 +314,15 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
               return (
                 <div className="h-48 md:h-72 w-full lg:h-auto lg:min-h-72 lg:flex-1">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={seriePatrimonio} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+                    <AreaChart aria-label="Andamento del patrimonio" data={seriePatrimonio} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
                       <XAxis dataKey="iso" {...AXIS} minTickGap={40} tickFormatter={dataAsse} />
-                      <YAxis {...AXIS} width={52} domain={[yMin, yMax]} ticks={yTicks} tickFormatter={fmtY} />
+                      <YAxis {...AXIS_Y} width={52} domain={[daZero ? 0 : "auto", "auto"]} />
                       <Tooltip content={<ChartTip titolo={fmtDate} />} />
                       {chiusuraMtd && primo < chiusuraMtd && (
                         <ReferenceLine x={chiusuraMtd} stroke="var(--muted)" strokeDasharray="4 4" label={{ value: "inizio mese", position: "insideTopRight", fill: "var(--muted)", fontSize: 12 }} />
                       )}
                       {/* l'area si riempie solo se l'asse parte da zero: altrimenti un +7% sembra un raddoppio */}
-                      <Area type="linear" dataKey="valore" name="Patrimonio" stroke="var(--accent)" strokeWidth={2.5} fill="var(--accent)" fillOpacity={yMin === 0 ? 0.12 : 0} animationDuration={600} activeDot={{ r: 5, fill: "var(--accent)", stroke: "var(--card)", strokeWidth: 2 }} />
+                      <Area type="linear" dataKey="valore" name="Patrimonio" stroke="var(--accent)" strokeWidth={2.5} fill="var(--accent)" fillOpacity={daZero ? 0.12 : 0} animationDuration={600} activeDot={{ r: 5, fill: "var(--accent)", stroke: "var(--card)", strokeWidth: 2 }} />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -382,8 +335,8 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
       <div className="mb-6">
         <StatGroup
           items={[
-            { label: "Entrate del mese", value: <CountEur value={cur.entrate} />, tone: "text-up" },
-            { label: "Spese del mese", value: <CountEur value={cur.uscite} />, tone: "text-down" },
+            { label: "Entrate del mese", value: numero(cur.entrate, "entrata", "Entrate"), tone: "text-up" },
+            { label: "Spese del mese", value: numero(cur.uscite, "spesa", "Spese"), tone: "text-down" },
             { label: "Risparmio", value: <CountEur value={cur.risparmio} />, tone: cur.risparmio >= 0 ? "text-ink" : "text-down" },
             { label: "Investito nel mese", value: <CountEur value={cur.inv} /> },
           ]}
@@ -445,7 +398,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
         <Card className="lg:col-span-3 p-4 sm:p-6 min-w-0">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="font-display text-lg text-ink">Movimenti del mese</h2>
-            <button type="button" onClick={() => openMonth(selMonth)} className={openPage}>Vedi tutti</button>
+            <button type="button" onClick={() => openMovimenti({ pmode: "mese", pMk: selMonth })} className={openPage}>Apri</button>
           </div>
           <TxList txs={monthTxs} catById={catById} accById={accById} onEdit={setTxModal} />
           {monthTxs.length === 0 && (
@@ -470,7 +423,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
                 .reduce((sum, t) => sum + t.importo, 0);
               const category = catById[parentCategoryId];
               const over = spent > budget;
-              const color = over ? "var(--down)" : spent > budget * 0.8 ? "var(--warn)" : (category?.colore || "var(--accent)");
+              const color = over ? "var(--down)" : spent > budget * 0.8 ? "var(--warn)" : (category?.colore || "var(--muted)");
               const name = `${category?.nome || parentCategoryId}${subcategory ? ` › ${subcategory}` : ""}`;
 
               return (
@@ -485,9 +438,9 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
                     </span>
                   </div>
                   <Meter label={`Budget ${name}`} max={budget} segments={[{ key: "speso", value: spent, color }]} />
-                  <p className={`mt-2 text-xs ${over ? "text-down" : "text-muted"}`}>
+                  <button type="button" onClick={() => delMese({ fCat: parentCategoryId, fTipo: "spesa", q: subcategory || "" })} aria-label={`Movimenti di ${name}`} className={`-mb-3 min-h-8 text-left text-xs hover:underline ${over ? "text-down" : "text-muted"}`}>
                     Speso {eur(spent)} su {eur(budget)}
-                  </p>
+                  </button>
                 </div>
               );
             })}

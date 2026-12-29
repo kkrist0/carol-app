@@ -8,7 +8,8 @@ import { StatGroup } from "../components/ui/StatGroup";
 import Modal from "../components/ui/Modal";
 import { DescrizioneConLogo } from "../components/shared/DescrizioneConLogo";
 import { eur, fmtDate, todayISO, uid } from "../utils/helpers";
-import { dueLabel, nextOccurrence, upcomingPayments } from "../utils/finance";
+import { activeAccounts, dueLabel, nextOccurrence, upcomingPayments } from "../utils/finance";
+import { getCategoryGroups } from "../utils/helpers";
 
 const FREQUENCIES = [
   { value: "weekly", label: "Ogni settimana" },
@@ -26,7 +27,7 @@ function finalOccurrence(date, frequency, remainingRates, day) {
   return finalDate;
 }
 
-export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
+export function Ricorrenti({ data, update, notify, setConfirmDlg, onEditTx }) {
   const [editing, setEditing] = useState(null);
   const items = useMemo(
     () => [...(data.recurringPayments || [])].sort((a, b) => a.prossimaData.localeCompare(b.prossimaData)),
@@ -52,28 +53,29 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
       notify("Aggiungi un conto prima di registrare il pagamento", { error: true });
       return;
     }
-    if (!data.accounts.some((account) => account.id === item.conto)) {
-      notify("Il conto di questo pagamento non esiste più: scegline un altro", { error: true });
+    if (!activeAccounts(data.accounts).some((account) => account.id === item.conto)) {
+      notify("Il conto di questo pagamento non è più disponibile: scegline un altro", { error: true });
       setEditing(item);
       return;
     }
-    const txId = uid();
+    const tx = {
+      id: uid(),
+      tipo: "spesa",
+      importo: item.importo,
+      data: todayISO(),
+      categoria: item.categoria || null,
+      sottocategoria: item.sottocategoria || "",
+      compagnia: item.compagnia || undefined,
+      conto: item.conto,
+      metodo: "Addebito",
+      note: `Pagamento ricorrente: ${item.nome}`,
+      tags: [],
+    };
+    const txId = tx.id;
     update((d) => {
       const current = d.recurringPayments.find((entry) => entry.id === item.id);
       if (!current) return d;
-      d.transactions.unshift({
-        id: txId,
-        tipo: "spesa",
-        importo: current.importo,
-        data: todayISO(),
-        categoria: current.categoria || null,
-        sottocategoria: current.sottocategoria || "",
-        compagnia: current.compagnia || undefined,
-        conto: current.conto,
-        metodo: "Addebito",
-        note: `Pagamento ricorrente: ${current.nome}`,
-        tags: [],
-      });
+      d.transactions.unshift({ ...tx });
       d.transactions.sort((a, b) => b.data.localeCompare(a.data));
       if (Number.isInteger(current.rateRimanenti) && current.rateRimanenti > 0) {
         current.rateRimanenti -= 1;
@@ -99,7 +101,8 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
     };
     notify(item.rateRimanenti === 1
       ? `Ultima rata di ${item.nome} registrata: finanziamento completato`
-      : `Pagamento di ${item.nome} registrato`, { undo: annulla });
+      // importo e data sono quelli previsti: "Modifica" apre il movimento per correggerli
+      : `Pagamento di ${item.nome} registrato: ${eur(item.importo)}, oggi`, { undo: annulla, action: { label: "Modifica", run: () => onEditTx(tx) } });
   };
 
   const toggleActive = (item) => update((d) => {
@@ -186,7 +189,7 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg }) {
           key={editing.id || "new"}
           entry={editing}
           categories={data.categories}
-          accounts={data.accounts}
+          accounts={activeAccounts(data.accounts)}
           history={history}
           onClose={() => setEditing(null)}
           onDelete={() => deleteItem(editing)}
@@ -271,7 +274,7 @@ function RecurringModal({ entry, categories, accounts, history, onClose, onSave,
           <p className="text-xs text-muted mt-1">Il conteggio diminuisce a ogni pagamento; alla fine il finanziamento viene completato.</p>
         </div>
         <div className="grid grid-cols-2 gap-4">
-          <div><Label>Categoria</Label><Select value={form.categoria} onChange={(event) => setForm((current) => ({ ...current, categoria: event.target.value, sottocategoria: "" }))}><option value="">Nessuna</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.nome}</option>)}</Select></div>
+          <div><Label>Categoria</Label><Select value={form.categoria} onChange={(event) => setForm((current) => ({ ...current, categoria: event.target.value, sottocategoria: "" }))}><option value="">Nessuna</option>{categories.filter((category) => !getCategoryGroups(category).includes("Entrate") || category.id === form.categoria).map((category) => <option key={category.id} value={category.id}>{category.nome}</option>)}</Select></div>
           <div><Label>Conto</Label><Select required value={form.conto} onChange={(event) => set("conto", event.target.value)}><option value="">Seleziona</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.nome}</option>)}</Select></div>
         </div>
         {selectedCategory?.sottocategorie?.length > 0 && (

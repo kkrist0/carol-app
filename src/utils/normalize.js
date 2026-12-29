@@ -13,6 +13,7 @@ export function normalize(d) {
   delete d.groups;
   delete d.trash;
   delete d.salaryEvents;
+  delete d._ratesUpdated;
   (d.categories || []).forEach((c, i) => {
     if (c.ordine == null) c.ordine = i;
     if (!c.sottocategorie) c.sottocategorie = [];
@@ -64,6 +65,8 @@ export function normalize(d) {
     delete copia.fonte;
     return [id, copia];
   }));
+  const accounts = new Set((d.accounts || []).map((account) => account.id));
+  d.goals = d.goals.map((goal) => (goal.conto && !accounts.has(goal.conto) ? { ...goal, conto: null } : goal));
   d.credits = d.credits.map((credit) => (
     credit.contattoId && !contacts.has(credit.contattoId) ? { ...credit, contattoId: null } : credit
   ));

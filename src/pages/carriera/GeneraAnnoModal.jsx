@@ -48,7 +48,7 @@ export function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera
         )}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <Label>RAL</Label>
+            <Label>RAL €</Label>
             <Input
               required
               min="0.01"
@@ -75,7 +75,7 @@ export function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera
           </div>
         </div>
         <div>
-          <Label>Netto medio mensile</Label>
+          <Label>Netto medio mensile €</Label>
           <Input
             required
             min="0.01"

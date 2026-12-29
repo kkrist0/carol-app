@@ -57,7 +57,7 @@ html.light-theme {
 @theme {
   --font-sans: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
   /* corpo del testo: 15px su interlinea di 24, in griglia */
-  --text-body: 15px;
+  --text-body: 0.9375rem;
   --text-body--line-height: 1.6;
 }
 
@@ -112,7 +112,9 @@ body { background-color: var(--page); color: var(--ink); }
 @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(200%); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
+  *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; }
+  /* gli indicatori di attesa devono restare in vista: girano, ma piano */
+  .animate-spin, .spinner { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
 }
 
 /* ---------- Finestre ---------- */
@@ -199,7 +201,7 @@ body:has([role="dialog"]) .toast { bottom: auto; top: max(1.25rem, calc(var(--cl
 .gm-oro { --accent: var(--gold); }
 .gm-wish .gm-dot { background: var(--card); border: 2px dashed var(--ink); }
 .gm-sel .gm-dot { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 40%, transparent); }
-.gm-label { position: absolute; bottom: calc(100% - 2px); left: 50%; transform: translateX(-50%); display: none; white-space: nowrap; padding: 4px 8px; border-radius: 999px; background: var(--ink); color: var(--page); font-size: 13px; font-weight: 600; pointer-events: none; }
+.gm-label { position: absolute; bottom: calc(100% - 2px); left: 50%; transform: translateX(-50%); display: none; white-space: nowrap; padding: 4px 8px; border-radius: 999px; background: var(--ink); color: var(--page); font-size: 12px; font-weight: 600; pointer-events: none; }
 .gm-sel .gm-label, .gm:hover .gm-label, .gm:focus-visible .gm-label { display: block; }
 
 .skeleton { position: relative; overflow: hidden; background: var(--card); border: 1px solid var(--line); }

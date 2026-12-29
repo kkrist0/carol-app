@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { ACCOUNT_TYPES, COLOR_SET, STARTER_CATEGORIES } from "../../config/constants";
-import { n, uid } from "../../utils/helpers";
+import { parseNumber, uid } from "../../utils/helpers";
+import { cents } from "../../utils/finance";
 import { BtnGhost, BtnPrimary } from "../ui/Buttons";
 import { Input, Label, Select } from "../ui/Forms";
 
@@ -26,8 +27,15 @@ export function PrimiPassi({ data, update }) {
   const creaConto = (e) => {
     e.preventDefault();
     if (!f.nome.trim()) return;
+    const saldo = f.saldo.trim() ? parseNumber(f.saldo) : 0;
+    if (saldo == null) {
+      const campo = e.currentTarget.querySelector('[inputmode="decimal"]');
+      campo.setCustomValidity("Scrivi un importo, per esempio 1.500,50");
+      campo.reportValidity();
+      return;
+    }
     update((d) => {
-      d.accounts.push({ id: uid(), nome: f.nome.trim(), tipo: f.tipo, saldoIniziale: n(f.saldo), colore: COLOR_SET[0] });
+      d.accounts.push({ id: uid(), nome: f.nome.trim(), tipo: f.tipo, saldoIniziale: cents(saldo), colore: COLOR_SET[0] });
       return d;
     });
   };
@@ -42,7 +50,7 @@ export function PrimiPassi({ data, update }) {
         <form onSubmit={creaConto} className="grid gap-4 sm:grid-cols-3">
           <div><Label>Nome del conto</Label><Input required placeholder="Es. Conto principale" value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></div>
           <div><Label>Tipo</Label><Select value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value })}>{ACCOUNT_TYPES.map((t) => <option key={t}>{t}</option>)}</Select></div>
-          <div><Label>Saldo di oggi (€)</Label><Input inputMode="decimal" placeholder="0,00" value={f.saldo} onChange={(e) => setF({ ...f, saldo: e.target.value })} /></div>
+          <div><Label>Saldo di oggi (€)</Label><Input inputMode="decimal" placeholder="0,00" value={f.saldo} onChange={(e) => { e.target.setCustomValidity(""); setF({ ...f, saldo: e.target.value }); }} /></div>
           <BtnPrimary type="submit" className="sm:col-span-3 sm:justify-self-start">Crea il conto</BtnPrimary>
         </form>
       </Passo>

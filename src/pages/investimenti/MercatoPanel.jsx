@@ -6,7 +6,7 @@ import { Meter } from "../../components/ui/Meter";
 import { BtnPrimary, BtnGhost } from "../../components/ui/Buttons";
 import { Input } from "../../components/ui/Forms";
 import { Chip } from "../../components/ui/Typography";
-import { ETF_CATALOG, marketData } from "../../services/markets";
+import { ETF_CATALOG, marketData, pct } from "../../services/markets";
 import Sparkline from "../../components/charts/Sparkline";
 
 export function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
@@ -50,15 +50,13 @@ export function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
       const asset = { nome: e.nome, ticker: e.t, isin: e.isin, tipo: e.tipo || "ETF", valuta: e.val, mercato: e.borsa };
       
       try {
-        if (typeof marketData !== "undefined" && marketData.quote) {
-          const q = await marketData.quote(asset);
-          
-          setDati((prev) => ({
-            ...prev,
-            [e.t]: { ...q, storico: q.storico?.slice(-45) || null }
-          }));
-          ok++;
-        }
+        const q = await marketData.quote(asset);
+        
+        setDati((prev) => ({
+          ...prev,
+          [e.t]: { ...q, storico: q.storico?.slice(-45) || null }
+        }));
+        ok++;
       } catch (err) { 
         falliti++; 
         if (!primoErrore) primoErrore = err; 
@@ -140,7 +138,7 @@ export function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
                     <>
                       <p className="font-display text-lg text-ink tabular-nums">{eur(q.prezzo)}</p>
                       <p className={`text-xs tabular-nums ${su ? "text-up" : "text-down"}`}>
-                        {q.variazione != null ? `${su ? "+" : "−"}${Math.abs(q.variazione).toFixed(2)}%` : "—"}
+                        {q.variazione != null ? pct(q.variazione) : "—"}
                         <span className="text-muted ml-2">{q.fonte}</span>
                       </p>
                     </>

@@ -68,7 +68,7 @@ export function TfrModal({ open, voce, onClose, onSave }) {
           data-modal-message="Inserisci almeno un importo relativo al TFR."
         >
           <div>
-            <Label>Maturato</Label>
+            <Label>Maturato €</Label>
             <Input
               type="number"
               inputMode="decimal"
@@ -78,7 +78,7 @@ export function TfrModal({ open, voce, onClose, onSave }) {
             />
           </div>
           <div>
-            <Label>Rivalutazione</Label>
+            <Label>Rivalutazione €</Label>
             <Input
               type="number"
               inputMode="decimal"
@@ -88,7 +88,7 @@ export function TfrModal({ open, voce, onClose, onSave }) {
             />
           </div>
           <div>
-            <Label>Anticipo richiesto</Label>
+            <Label>Anticipo richiesto €</Label>
             <Input
               type="number"
               inputMode="decimal"
@@ -98,7 +98,7 @@ export function TfrModal({ open, voce, onClose, onSave }) {
             />
           </div>
           <div>
-            <Label>Liquidazione</Label>
+            <Label>Liquidazione €</Label>
             <Input
               type="number"
               inputMode="decimal"

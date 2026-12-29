@@ -60,6 +60,8 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
     notify(trips.some((x) => x.id === t.id) ? "Viaggio aggiornato" : `"${t.nome}" aggiunto`);
   };
   const removeTrip = (t) => setConfirmDlg({
+    title: "Eliminare il viaggio?",
+    ok: "Elimina viaggio",
     msg: `Eliminare il viaggio "${t.nome}" e le sue ${expenses.filter((e) => e.tripId === t.id).length} spese? Le spese vanno nel cestino.`,
     onOk: () => { update((d) => { trashTrip(d, t.id); return d; }); setOpenTrip(null); setSel(null); notify("Viaggio eliminato"); },
   });
@@ -148,7 +150,7 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
           <h2 className="mb-4 font-display text-lg text-ink">I tuoi viaggi</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {sorted.map((t) => (
-              <TripCard key={t.id} trip={t} spesa={st.speseByTrip[t.id] || 0} active={panelTrip?.id === t.id}
+              <TripCard key={t.id} trip={t} spesa={st.speseByTrip[t.id] || 0} speso={eur(st.speseByTrip[t.id] || 0)} active={panelTrip?.id === t.id}
                 onOpen={() => setOpenTrip(t)} onHighlight={() => setSel(t.id)} />
             ))}
             <button onClick={() => setEditTrip({})} className="grid min-h-52 place-items-center rounded-2xl border border-dashed border-edge text-muted transition-colors hover:border-accent hover:text-ink">
@@ -261,7 +263,7 @@ function TripPanel({ trip, spesa, expenses, categoriesById, vicini, onSfoglia, o
   );
 };
 
-const TripCard = memo(function TripCard({ trip, spesa, onOpen, onHighlight, active }) {
+const TripCard = memo(function TripCard({ trip, spesa, speso, onOpen, onHighlight, active }) {
   const status = tripStatus(trip);
   const gg = dayCount(trip.partenza, trip.ritorno);
   const over = trip.budget > 0 && spesa > trip.budget;
@@ -286,7 +288,7 @@ const TripCard = memo(function TripCard({ trip, spesa, onOpen, onHighlight, acti
           <div className="min-w-0 flex-1">
             {trip.budget > 0 && <Meter className="h-2" label={`${Math.round((spesa / trip.budget) * 100)}% del budget`} max={trip.budget} segments={[{ key: "speso", value: spesa, color: over ? "var(--down)" : accent }]} />}
           </div>
-          <span className={`shrink-0 text-body font-semibold tabular-nums ${over ? "text-down" : "text-ink"}`}>{eur(spesa)}</span>
+          <span className={`shrink-0 text-body font-semibold tabular-nums ${over ? "text-down" : "text-ink"}`}>{speso}</span>
         </div>
       </div>
     </div>

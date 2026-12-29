@@ -8,8 +8,9 @@ export function AddButton({ trip, onAdd, onTripExpense }) {
     <button
       type="button"
       onClick={trip ? onTripExpense : onAdd}
-      title={label}
+      title={trip ? label : `${label} (N)`}
       aria-label={label}
+      aria-keyshortcuts={trip ? undefined : "n"}
       className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-accent text-on-accent shadow-raised transition active:scale-95 hover:brightness-110"
     >
       <Icon className="h-6 w-6 stroke-[2.4]" aria-hidden="true" />

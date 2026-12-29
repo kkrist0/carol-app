@@ -64,7 +64,10 @@ export function useBottomSheetDrag(sheetRef, onDismiss) {
     }
 
     if (shouldClose) {
-      timerRef.current = window.setTimeout(() => onDismissRef.current?.(), 180);
+      timerRef.current = window.setTimeout(() => {
+        // la chiusura può essere rifiutata (modifiche non salvate): il foglio torna su
+        if (onDismissRef.current?.() === false && sheetRef.current) sheetRef.current.style.transform = "translateY(0px)";
+      }, 180);
     } else {
       timerRef.current = window.setTimeout(() => {
         if (sheetRef.current) sheetRef.current.style.transition = "";

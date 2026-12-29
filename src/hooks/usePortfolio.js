@@ -1,7 +1,7 @@
 import { PALETTE } from '../config/constants'; 
 import { useMemo, useState } from 'react';
-import { monthKey, labelMkShort, addMonthsMk } from '../utils/helpers';
-import { investedCost, positionOf } from '../utils/finance';
+import { monthKey } from '../utils/helpers';
+import { portfolioTimeline, positionOf } from '../utils/finance';
 
 export function usePortfolio(assets, trades, quotes, snapshots) {
   const [now] = useState(() => Date.now());
@@ -39,38 +39,11 @@ export function usePortfolio(assets, trades, quotes, snapshots) {
     });
     const snapshotByMonth = (snapshots || []).reduce((map, s) => { if (s?.mese) map[s.mese] = s; return map; }, {});
 
-    /* capitale investito e valore di mercato nel tempo, mese per mese */
-    const tutte = [...(trades || [])].sort((a, b) => a.data.localeCompare(b.data));
-    const timeline = [];
-    if (tutte.length) {
-      let mk = monthKey(tutte[0].data);
-      const fine = monthKey(new Date());
-      let i = 0;
-      const holdings = {};
-      while (mk <= fine && timeline.length < 180) {
-        while (i < tutte.length && monthKey(tutte[i].data) <= mk) {
-          const t = tutte[i];
-          const segno = t.tipo === "acquisto" ? 1 : t.tipo === "vendita" ? -1 : 0;
-          holdings[t.assetId] = (holdings[t.assetId] || 0) + segno * t.quantita;
-          i++;
-        }
-        let valoreMk = 0;
-        Object.entries(holdings).forEach(([assetId, qta]) => {
-          if (qta <= 0) return;
-          const prezzoMk = priceHistoryByAsset[assetId]?.[mk];
-          if (prezzoMk != null) valoreMk += qta * prezzoMk;
-        });
-        const snapshot = snapshotByMonth[mk];
-        if (snapshot?.valore != null) {
-          valoreMk = snapshot.valore;
-        } else if (valoreMk === 0 && aperte.length && monthKey(new Date()) === mk) {
-          valoreMk = valore;
-        }
-        timeline.push({ mese: mk, label: labelMkShort(mk), Investito: Math.round(investedCost(tutte.slice(0, i))), Valore: valoreMk != null ? Math.round(valoreMk) : null });
-        mk = addMonthsMk(mk, 1);
-      }
-    }
-    const primo = tutte.find((t) => t.tipo === "acquisto");
+    // il mese in corso usa la quotazione di oggi, anche se inserita a mano
+    const meseOggi = monthKey(new Date());
+    posizioni.forEach((p) => { if (p.prezzo) priceHistoryByAsset[p.id][meseOggi] = p.prezzo; });
+    const timeline = portfolioTimeline(trades || [], priceHistoryByAsset, snapshotByMonth, meseOggi);
+    const primo = (trades || []).filter((t) => t.tipo === "acquisto").sort((a, b) => a.data.localeCompare(b.data))[0];
     const anni = primo ? Math.max(0.08, (now - Date.parse(primo.data + "T12:00")) / 31557600000) : 0;
     const twr = investito ? (pl / investito) * 100 : 0;
     const annuo = anni > 0.25 && investito ? (Math.pow(1 + pl / investito, 1 / anni) - 1) * 100 : null;

@@ -32,7 +32,10 @@ const CAMPI = {
   saldoIniziale: "saldo iniziale", iban: "IBAN", salvato: "messo da parte", target: "traguardo", riscosso: "ricevuto", movimentoId: "spesa collegata",
   contattoId: "contatto", contoRimborso: "conto del rimborso", prossimaData: "prossima scadenza", rateRimanenti: "rate rimanenti",
   citta: "città", quantita: "quantità", ral: "RAL", remindersSent: "promemoria inviati", colore: "colore",
+  archiviato: "archiviato", creditoId: "credito",
 };
+
+const IMPOSTAZIONI = { theme: "tema", currency: "valuta", travelMode: "modalità viaggio", patrimonioToggles: "voci del patrimonio", navOrder: "ordine del menu" };
 
 /** Nomi leggibili degli id citati dai record. */
 function namesOf(data) {
@@ -76,7 +79,7 @@ function differences(mine, other, names) {
 
 function title(conflict, names) {
   const label = LABELS[conflict.collection] || conflict.collection;
-  if (conflict.collection === "settings") return `${label}: ${conflict.id}`;
+  if (conflict.collection === "settings") return `${label}: ${IMPOSTAZIONI[conflict.id] || conflict.id}`;
   const [id, sub] = String(conflict.id).split("::");
   const record = conflict.local ?? conflict.remote;
   const name = names.get(id) || record?.nome || record?.persona || record?.azienda;

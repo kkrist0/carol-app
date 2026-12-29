@@ -143,6 +143,19 @@ class MarketDataService {
       : "Le quotazioni di ETF e azioni sono disponibili con un account.");
     throw new MarketError("nessunProvider", "Nessuna quotazione disponibile.", { suggerimento: dettaglio });
   }
+  /** Aggiorna più strumenti, uno alla volta: `{ nuove: { id: quotazione }, falliti }`. */
+  async quoteTutte(lista) {
+    const nuove = {}, falliti = [];
+    for (const a of lista) {
+      try {
+        const q = await this.quote(a, { forza: true });
+        nuove[a.id] = { prezzo: q.prezzo, varGiorno: q.variazione, ts: new Date().toISOString() };
+      } catch (e) {
+        falliti.push({ nome: a.nome, motivo: e.message, suggerimento: e.suggerimento });
+      }
+    }
+    return { nuove, falliti };
+  }
   async history(asset, giorni = 180) {
     /* se la quotazione in cache porta già la serie, non serve un'altra richiesta */
     const inCache = this.cache.get(this._chiave(asset));

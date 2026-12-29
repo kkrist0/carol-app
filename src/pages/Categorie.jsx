@@ -9,6 +9,7 @@ import Modal from "../components/ui/Modal";
 import { PageHeader } from "../components/ui/PageHeader";
 import { ColorPicker } from "../components/ui/SwatchPicker";
 import { Dot } from "../components/ui/ListRow";
+import { Dettagli } from "../components/ui/Dettagli";
 
 const CHIP = "relative inline-flex min-h-8 min-w-11 items-center justify-center gap-1 rounded-full border px-3 text-xs after:absolute after:inset-x-0 after:-inset-y-1.5";
 
@@ -18,6 +19,7 @@ export function CategoriePage({
   notify,
   txs,
   setCatEditor,
+  openMovimenti,
 }) {
   const dragged = useRef(null); // { id, group }: la categoria trascinata e il gruppo da cui parte
   const [dragOver, setDragOver] = useState(null);
@@ -168,15 +170,18 @@ export function CategoriePage({
                       data.budgets[c.id]
                         ? `budget ${eur(data.budgets[c.id])}`
                         : null,
-                      usage[c.id]
-                        ? `${usage[c.id]} movimenti`
-                        : "mai usata",
+                      usage[c.id] ? null : "mai usata",
                     ]
                       .filter(Boolean)
                       .join(", ")}
                   </span>
                 </span>
                 </button>
+                {usage[c.id] > 0 && (
+                  <button type="button" onClick={() => openMovimenti({ fCat: c.id })} aria-label={`${usage[c.id]} movimenti di ${c.nome}: aprili`} className="min-h-11 shrink-0 rounded-full px-2 text-xs tabular-nums text-muted hover:text-ink hover:underline">
+                    {usage[c.id]} mov.
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setGroupsFor(c)}
@@ -289,8 +294,6 @@ export function CatModal(props) {
 function CatForm({
   open,
   cat,
-  prefillName,
-  prefillGroup,
   onClose,
   data,
   update,
@@ -303,11 +306,9 @@ function CatForm({
   const [f, setF] = useState(() => {
     const initialGroups = getCategoryGroups(cat).length
       ? getCategoryGroups(cat)
-      : prefillGroup
-      ? [prefillGroup]
       : [CATEGORY_GROUPS[0]];
     return {
-      nome: cat?.nome || prefillName || "",
+      nome: cat?.nome || "",
       gruppi: initialGroups,
       colore: cat?.colore || "#8B9DF9",
       sottocategorie: [...(cat?.sottocategorie || [])],
@@ -406,8 +407,7 @@ function CatForm({
           <GroupChecks value={f.gruppi} onChange={(gruppi) => set("gruppi", gruppi)} />
         </div>
       </div>
-      <details open={isEdit || undefined} className="mt-2">
-      <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted hover:text-ink">Altri dettagli: colore, sottocategorie, budget</summary>
+      <Dettagli label="Altri dettagli: colore, sottocategorie, budget" open={isEdit} className="mt-2">
       <div className="mt-2">
         <Label>Colore</Label>
         <ColorPicker value={f.colore} onChange={(color) => set("colore", color)} />
@@ -452,7 +452,7 @@ function CatForm({
         </div>
       </div>
       <div className="mt-4">
-        <Label>Budget mensile (opzionale)</Label>
+        <Label>Budget mensile € (opzionale)</Label>
         <Input
           type="number"
           placeholder="es. 150"
@@ -460,7 +460,7 @@ function CatForm({
           onChange={(e) => set("budget", e.target.value)}
         />
       </div>
-      </details>
+      </Dettagli>
       <div className="modal-actions flex items-center gap-3 mt-6">
         {isEdit && (
           <BtnDanger type="button" onClick={remove}><Trash2 className="h-4 w-4" aria-hidden="true" />Elimina</BtnDanger>

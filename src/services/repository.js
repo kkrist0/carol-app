@@ -11,31 +11,20 @@ export class SyncError extends Error {
   constructor(message, { retriable = true, hint = "" } = {}) { super(message); this.name = "SyncError"; this.retriable = retriable; this.hint = hint; }
 }
 
-class DataProvider {
-  get id() { return "abstract"; }
-  async read() { throw new Error("not implemented"); }
-  async write() { throw new Error("not implemented"); } // <-- Errore _state risolto
-}
-
-class LocalProvider extends DataProvider {
-  get id() { return "local"; }
+class LocalProvider {
   read() { return storage.getJson(STORAGE_KEY); }
   async write(state) { 
     await storage.set(STORAGE_KEY, JSON.stringify(state)); // <-- window rimosso
     return true; 
   }
 }
-class SupabaseProvider extends DataProvider {
+class SupabaseProvider {
   constructor(userId) {
-    super(); 
     this.userId = userId;
     this.client = supabase;
     this.revision = 0;
     this.lastData = null;
   }
-  
-  get id() { return "supabase"; }
-  
   
   async read() {
     if (!this.userId) throw new SyncError("Accedi per sincronizzare con Supabase.", { retriable: false });

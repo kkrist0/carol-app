@@ -108,7 +108,7 @@ function MiniMap({ lat, lon, paese, colore = "#8B9DF9", height = 170 }) {
 };
 
 /* ---- Dettaglio viaggio: foto, budget, spese, giorni, album ---- */
-export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById, onClose, onEdit, onDelete }) {
+export function TripDetail({ trip, data, update, notify, catById, onClose, onEdit, onDelete }) {
   const [tab, setTab] = useState("panoramica");
   const [expModal, setExpModal] = useState(null);
   const [lightbox, setLightbox] = useState(null);
@@ -175,10 +175,16 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
     notify(isNew ? "Spesa aggiunta al bilancio" : "Spesa aggiornata");
   };
 
-  const delExp = (id) => setConfirmDlg({
-    msg: "Spostare questa spesa del viaggio nel cestino?",
-    onOk: () => { update((d) => { const tx = d.transactions.find((transaction) => transaction.id === id); if (tx) tx.deletedAt = new Date().toISOString(); return d; }); notify("Spesa spostata nel cestino"); },
-  });
+  // va nel cestino: si fa subito e si lascia il tempo di annullare
+  const delExp = (id) => {
+    const segna = (deletedAt) => update((d) => {
+      const tx = d.transactions.find((transaction) => transaction.id === id);
+      if (tx) { if (deletedAt) tx.deletedAt = deletedAt; else delete tx.deletedAt; }
+      return d;
+    });
+    segna(new Date().toISOString());
+    notify("Spesa spostata nel cestino", { undo: () => segna(null) });
+  };
 
   const roundButton = "grid h-11 w-11 place-items-center rounded-full bg-black/70 text-ink";
 
@@ -188,8 +194,8 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
       open
       wide
       title={trip.nome}
-      // la foto ingrandita non è una Modal: Esc non deve chiudere il viaggio sotto di lei
-      onClose={() => { if (lightbox == null) onClose(); }}
+      // la foto ingrandita non è una Modal: Esc e Indietro chiudono lei, non il viaggio sotto
+      onClose={() => { if (lightbox != null) { setLightbox(null); return false; } onClose(); }}
       sheetClassName="h-full sm:h-[88svh]"
       contentClassName="flex flex-col"
     >
@@ -336,8 +342,8 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
                     </div>
                     <span className="text-body tabular-nums text-ink">{eur(e.importo)}</span>
                     <div className="flex">
-                      <button onClick={() => setExpModal(e)} aria-label="Modifica spesa" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-field-muted hover:text-ink"><Pencil className="h-4 w-4" aria-hidden="true" /></button>
-                      <button onClick={() => delExp(e.id)} aria-label="Elimina spesa" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
+                      <button onClick={() => setExpModal(e)} aria-label="Modifica spesa" className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-field-muted hover:text-ink"><Pencil className="h-4 w-4" aria-hidden="true" /></button>
+                      <button onClick={() => delExp(e.id)} aria-label="Elimina spesa" className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
                     </div>
                   </div>
                 );
@@ -444,6 +450,7 @@ export function TripDetail({ trip, data, update, notify, setConfirmDlg, catById,
       trip={trip}
       accounts={data.accounts}
       categories={data.categories}
+      history={data.transactions}
       onClose={() => setExpModal(null)}
       onSave={saveExp}
     />

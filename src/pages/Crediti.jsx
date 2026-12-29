@@ -10,24 +10,12 @@ import { beginGoogleMailConnection } from "../services/googleMailAuth";
 import { mailService } from "../services/mail";
 import { creditPersonKey } from "../utils/contacts";
 import { eur, fmtDate, uid } from "../utils/helpers";
-import { cents, usableExpense } from "../utils/finance";
+import { activeAccounts, collectCredit, creditsExceed, refreshCreditTag, undoCollections, usableExpense } from "../utils/finance";
 import { CreditModal } from "./crediti/CreditModal";
 import { CollectionModal, BulkCollectionModal } from "./crediti/CollectionModal";
 
 // crediti mostrati per persona prima di "Mostra tutti"
 const CREDITI_IN_VISTA = 3;
-const amountLabel = (amount) => Number(amount).toLocaleString("it-IT", { maximumFractionDigits: 2 });
-
-function refreshCreditTag(data, movementId) {
-  const movement = data.transactions.find((transaction) => transaction.id === movementId);
-  if (!movement) return;
-  const outstanding = data.credits
-    .filter((credit) => credit.movimentoId === movementId)
-    .reduce((sum, credit) => sum + Math.max(0, credit.importo - credit.riscosso), 0);
-  movement.tags = (movement.tags || []).filter((tag) => !tag.startsWith("Da prendere "));
-  if (outstanding > 0) movement.tags.push(`Da prendere ${amountLabel(outstanding)} euro`);
-}
-
 export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtReminderBatch, openSettings }) {
   const contacts = data.contacts || [];
   const [editing, setEditing] = useState(null);
@@ -97,7 +85,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
   }, [credits]);
   const outstanding = credits.reduce((sum, credit) => sum + Math.max(0, credit.importo - credit.riscosso), 0);
   const collected = credits.reduce((sum, credit) => sum + credit.riscosso, 0);
-  const hasReminderIban = (data.accounts || []).some((account) => account.iban?.trim());
+  const hasReminderIban = activeAccounts(data.accounts || []).some((account) => account.iban?.trim());
 
   const deleteCredit = (credit) => setConfirmDlg({
     title: "Eliminare il credito?",
@@ -114,6 +102,18 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
     },
   });
 
+  // si fotografano crediti e spese collegate prima di toccarli
+  const annullaRimborsi = (crediti, ids) => {
+    const prima = {
+      credits: crediti.map((c) => ({ ...c })),
+      expenses: data.transactions.filter((t) => crediti.some((c) => c.movimentoId === t.id)).map((t) => ({ ...t })),
+    };
+    return () => {
+      update((d) => { undoCollections(d, prima, ids); return d; });
+      notify("Rimborso annullato");
+    };
+  };
+
   const recordCollection = (credit, form) => {
     const linkedTransaction = credit.movimentoId
       ? data.transactions.find((transaction) => transaction.id === credit.movimentoId)
@@ -122,62 +122,13 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
       notify("Il movimento collegato non è disponibile: modifica il credito prima di registrare il rimborso", { error: true });
       return;
     }
+    const id = uid();
+    const annulla = annullaRimborsi([credit], [id]);
     update((d) => {
-      const current = d.credits.find((entry) => entry.id === credit.id);
-      if (!current) return d;
-      const amount = Number(form.importo);
-      current.riscosso = cents(current.riscosso + amount);
-      if (current.movimentoId) {
-        const transaction = d.transactions.find((item) => item.id === current.movimentoId);
-        const appliedToExpense = Math.min(amount, transaction?.importo || 0);
-        if (transaction && appliedToExpense > 0) {
-          transaction.importo = Math.max(0, cents(transaction.importo - appliedToExpense));
-          if (transaction.importo === 0) transaction.deletedAt = new Date().toISOString();
-        }
-        refreshCreditTag(d, current.movimentoId);
-        if (amount > appliedToExpense) {
-          let category = d.categories.find((item) => item.nome.trim().toLocaleLowerCase("it-IT") === "arrotondamento credito");
-          if (!category) {
-            category = {
-              id: uid(),
-              nome: "Arrotondamento Credito",
-              gruppo: "Entrate",
-              colore: "#34D399",
-              sottocategorie: [],
-              ordine: Math.max(-1, ...d.categories.map((item) => item.ordine ?? -1)) + 1,
-            };
-            d.categories.push(category);
-          }
-          d.transactions.unshift({
-            id: uid(),
-            tipo: "entrata",
-            importo: cents(amount - appliedToExpense),
-            data: form.data,
-            categoria: category.id,
-            conto: form.conto || linkedTransaction.conto || d.accounts[0]?.id || "",
-            metodo: "Bonifico",
-            note: `Arrotondamento Credito · ${current.persona}`,
-            tags: [],
-          });
-          d.transactions.sort((a, b) => b.data.localeCompare(a.data));
-        }
-      } else {
-        d.transactions.unshift({
-          id: uid(),
-          tipo: "entrata",
-          importo: amount,
-          data: form.data,
-          categoria: null,
-          conto: form.conto,
-          metodo: "Bonifico",
-          note: `Rimborso da ${current.persona}${current.descrizione ? `: ${current.descrizione}` : ""}`,
-          tags: ["credito"],
-        });
-        d.transactions.sort((a, b) => b.data.localeCompare(a.data));
-      }
+      collectCredit(d, credit.id, { ...form, id });
       return d;
     });
-    notify(credit.movimentoId ? "Rimborso scalato dal movimento collegato" : "Rimborso registrato nei movimenti");
+    notify(credit.movimentoId ? "Rimborso scalato dal movimento collegato" : "Rimborso registrato nei movimenti", { undo: annulla });
     setCollecting(null);
   };
 
@@ -213,34 +164,15 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
       return;
     }
 
+    const ids = creditsToCollect.map(() => uid());
+    const annulla = annullaRimborsi(creditsToCollect, ids);
     update((draft) => {
-      creditsToCollect.forEach((credit) => {
-        const current = draft.credits.find((entry) => entry.id === credit.id);
-        const amount = Math.max(0, cents(current.importo - current.riscosso));
-        current.riscosso = cents(current.riscosso + amount);
-        if (current.movimentoId) {
-          const transaction = draft.transactions.find((entry) => entry.id === current.movimentoId);
-          transaction.importo = Math.max(0, cents(transaction.importo - amount));
-          if (transaction.importo === 0) transaction.deletedAt = new Date().toISOString();
-          refreshCreditTag(draft, current.movimentoId);
-        } else {
-          draft.transactions.unshift({
-            id: uid(),
-            tipo: "entrata",
-            importo: amount,
-            data: form.data,
-            categoria: null,
-            conto: form.conto,
-            metodo: "Bonifico",
-            note: `Rimborso da ${current.persona}${current.descrizione ? `: ${current.descrizione}` : ""}`,
-            tags: ["credito"],
-          });
-        }
+      creditsToCollect.forEach((credit, i) => {
+        collectCredit(draft, credit.id, { ...form, id: ids[i], importo: Math.max(0, credit.importo - credit.riscosso) });
       });
-      draft.transactions.sort((a, b) => b.data.localeCompare(a.data));
       return draft;
     });
-    notify(`Rimborsi registrati per ${creditsToCollect.length} crediti`);
+    notify(`Rimborsi registrati per ${creditsToCollect.length} crediti`, { undo: annulla });
     setBulkCollecting(null);
   };
 
@@ -343,10 +275,10 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
         )}
         {!riga && <div className="mt-4 flex items-end justify-between gap-3">
           <div>
-            <p className="text-sm text-muted">{excessReceived > 0 ? "Eccedenza ricevuta" : "Da ricevere"}</p>
-            <p className={`font-display text-2xl tabular-nums ${paid ? "text-up" : "text-ink"}`}>{eur(excessReceived || remaining)}</p>
+            <p className="text-sm text-muted">{excessReceived > 0 ? "Eccedenza ricevuta" : paid ? "Ricevuto" : "Da ricevere"}</p>
+            <p className={`font-display text-2xl tabular-nums ${paid ? "text-up" : "text-ink"}`}>{eur(excessReceived || (paid ? credit.riscosso : remaining))}</p>
           </div>
-          <p className="text-right text-xs text-muted">Totale {eur(credit.importo)}<br />Ricevuto {eur(credit.riscosso)}</p>
+          <p className="text-right text-xs text-muted">Totale {eur(credit.importo)}{(!paid || excessReceived > 0) && <><br />Ricevuto {eur(credit.riscosso)}</>}</p>
         </div>}
         {credit.scadenza && <p className="text-xs text-muted mt-4">Scadenza {fmtDate(credit.scadenza)}</p>}
         {credit.movimentoId && (
@@ -381,7 +313,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
           {!paid && credit.movimentoId && !data.transactions.some((transaction) => transaction.id === credit.movimentoId && usableExpense(transaction)) && (
             <span className="text-xs text-down px-2 py-2">Movimento non disponibile</span>
           )}
-          {paid && <span className="text-xs text-up px-2 py-2"><CircleCheck className="w-4 h-4 inline mr-1" />Credito saldato</span>}
+          {paid && riga && <span className="text-xs text-up px-2 py-2"><CircleCheck className="w-4 h-4 inline mr-1" />Credito saldato</span>}
           <BtnGhost onClick={() => setEditing(credit)}>Modifica</BtnGhost>
         </div>
       </Box>
@@ -520,7 +452,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
           key={editing.id || "new"}
           entry={editing}
           expenses={expenses}
-          accounts={data.accounts}
+          accounts={activeAccounts(data.accounts)}
           contacts={contacts}
           onClose={() => setEditing(null)}
           onDelete={() => deleteCredit(editing)}
@@ -540,7 +472,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
               const alreadyReceived = linkedCredits.reduce((sum, current) => sum + current.riscosso, 0);
               const originalAmount = movement.importo + alreadyReceived + (previousCredit?.movimentoId === movementId ? previousCredit.riscosso : 0);
               const amountToCredit = creditsToSaveList.reduce((sum, credit) => sum + credit.importo, 0);
-              if (amountAlreadyCredited + amountToCredit > originalAmount) {
+              if (creditsExceed([amountAlreadyCredited, amountToCredit], originalAmount)) {
                 notify("L'importo dei crediti collegati supera la spesa registrata", { error: true });
                 return;
               }
@@ -565,7 +497,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
         <CollectionModal
           key={collecting.id}
           credit={collecting}
-          accounts={data.accounts}
+          accounts={activeAccounts(data.accounts)}
           onClose={() => setCollecting(null)}
           onSave={(form) => recordCollection(collecting, form)}
         />
@@ -574,7 +506,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
         <BulkCollectionModal
           key={bulkCollecting.key}
           person={bulkCollecting}
-          accounts={data.accounts}
+          accounts={activeAccounts(data.accounts)}
           onClose={() => setBulkCollecting(null)}
           onSave={(form) => recordBulkCollection(bulkCollecting, form)}
         />

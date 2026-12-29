@@ -1,6 +1,6 @@
 import { CATEGORY_GROUPS, metodiEntrata, metodiSpesa, PALETTE } from "../config/constants.js";
 import { balancesAt, cents } from "./finance.js";
-import { getCategoryGroups, getTxGroup, uid } from "./helpers.js";
+import { getCategoryGroups, getTxGroup, parseNumber, uid } from "./helpers.js";
 
 /** Colonne del CSV dei movimenti, le stesse per l'esportazione e l'importazione. */
 export const CSV_COLUMNS = ["Data", "Tipo", "Categoria", "Conto", "Importo", "Metodo", "Note", "Tag", "Conto destinazione"];
@@ -62,14 +62,9 @@ function parseDate(text) {
   return `${y}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-/** Importo positivo: il verso lo decide il tipo. "1.234" vale milleduecentotrentaquattro, "1,234" uno virgola. */
+/** Importo positivo: il verso lo decide il tipo. */
 function parseAmount(text) {
-  let v = text.replace(/€|eur|\s|'/gi, "");
-  if (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(v)) v = v.replace(/\./g, "").replace(",", ".");
-  else if (/^[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(v) || /^[1-9]\d{0,2}(,\d{3}){2,}$/.test(v)) v = v.replace(/,/g, "");
-  else if (/^\d+,\d+$/.test(v)) v = v.replace(",", ".");
-  if (!/^\d+(\.\d+)?$/.test(v)) return null;
-  const amount = cents(Number(v));
+  const amount = cents(parseNumber(text) ?? 0);
   return amount > 0 ? amount : null;
 }
 

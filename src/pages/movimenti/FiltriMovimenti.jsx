@@ -5,7 +5,7 @@ import { Input, Label, Select } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
 import { Segmented } from "../../components/ui/Segmented";
 import { PeriodStepper } from "../../components/ui/PeriodStepper";
-import { MonthYearSelect } from "../../components/shared/MonthYearSelect";
+import { MonthNavigator } from "../../components/shared/MonthNavigator";
 import { YEAR_MAX } from "../../config/constants";
 import { labelMk, labelMkShort } from "../../utils/helpers";
 
@@ -63,12 +63,12 @@ export function FiltriMovimenti({ q, setQ, filtri, set, azzera, data, minYear, c
         </div>
       )}
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Filtri">
+      <Modal open={open} onClose={() => setOpen(false)} title="Filtri" giaSalvato>
         <div className="space-y-4">
           <div>
             <Label>Periodo</Label>
             <Segmented label="Periodo" block value={pmode} onChange={(value) => set({ pmode: value })} options={PERIODI} className={DUE_RIGHE} />
-            {pmode === "mese" && <div className="mt-2"><MonthYearSelect value={pMk} onChange={(value) => set({ pMk: value })} minYear={minYear} /></div>}
+            {pmode === "mese" && <div className="mt-2"><MonthNavigator value={pMk} onChange={(value) => set({ pMk: value })} minYear={minYear} /></div>}
             {pmode === "anno" && (
               <PeriodStepper
                 className="mt-2 w-fit"
@@ -80,11 +80,9 @@ export function FiltriMovimenti({ q, setQ, filtri, set, azzera, data, minYear, c
               />
             )}
             {pmode === "intervallo" && (
-              <div className="mt-2 grid grid-cols-[auto_1fr] items-center gap-2">
-                <span className="text-sm text-muted">Da</span>
-                <MonthYearSelect value={pFrom} onChange={(value) => set({ pFrom: value })} minYear={minYear} />
-                <span className="text-sm text-muted">A</span>
-                <MonthYearSelect value={pTo} onChange={(value) => set({ pTo: value })} minYear={minYear} />
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <div role="group" aria-label="Mese di inizio"><MonthNavigator compact="sempre" value={pFrom} onChange={(value) => set({ pFrom: value })} minYear={minYear} /></div>
+                <div role="group" aria-label="Mese di fine"><MonthNavigator compact="sempre" value={pTo} onChange={(value) => set({ pTo: value })} minYear={minYear} /></div>
               </div>
             )}
           </div>
@@ -103,7 +101,7 @@ export function FiltriMovimenti({ q, setQ, filtri, set, azzera, data, minYear, c
             <Label>Conto</Label>
             <Select aria-label="Conto" value={fConto} onChange={(e) => set({ fConto: e.target.value })}>
               <option value="">Tutti i conti</option>
-              {data.accounts.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              {data.accounts.map((c) => <option key={c.id} value={c.id}>{c.nome}{c.archiviato ? " (archiviato)" : ""}</option>)}
             </Select>
           </div>
         </div>

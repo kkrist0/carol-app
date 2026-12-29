@@ -100,7 +100,7 @@ export function JobModal({ open, job, onClose, onSave }) {
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div>
-            <Label>RAL</Label>
+            <Label>RAL €</Label>
             <Input
               type="number"
               value={f.ral}
@@ -122,7 +122,7 @@ export function JobModal({ open, job, onClose, onSave }) {
             </Select>
           </div>
           <div>
-            <Label>Netto mensile</Label>
+            <Label>Netto mensile €</Label>
             <Input
               type="number"
               value={f.netto}
@@ -131,7 +131,7 @@ export function JobModal({ open, job, onClose, onSave }) {
             />
           </div>
           <div>
-            <Label>Lordo mensile</Label>
+            <Label>Lordo mensile €</Label>
             <Input
               type="number"
               value={f.lordo}

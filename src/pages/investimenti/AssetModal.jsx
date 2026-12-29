@@ -4,6 +4,7 @@ import { BtnPrimary, BtnGhost } from "../../components/ui/Buttons";
 import { Input, Select, Label } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
 import { ASSET_TYPES, AREE, marketData, SETTORI } from "../../services/markets";
+import { Dettagli } from "../../components/ui/Dettagli";
 
 export function AssetModal({ open, asset, onClose, onSave }) {
   const [f, setF] = useState(null);
@@ -37,12 +38,8 @@ export function AssetModal({ open, asset, onClose, onSave }) {
   if (!open || !f) return null;
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
 
-  const areeList = typeof AREE !== "undefined" ? AREE : [];
-  const settoriList = typeof SETTORI !== "undefined" ? SETTORI : [];
-  const assetTypesList = typeof ASSET_TYPES !== "undefined" ? ASSET_TYPES : ["ETF", "Azione", "Obbligazione", "Crypto"];
-
   /* ricerca sul catalogo interno */
-  const risultati = ricerca.trim().length >= 2 && typeof marketData !== "undefined" ? marketData.cerca(ricerca) : [];
+  const risultati = ricerca.trim().length >= 2 ? marketData.cerca(ricerca) : [];
 
   const scegli = (e) => {
     setF((x) => ({
@@ -52,8 +49,8 @@ export function AssetModal({ open, asset, onClose, onSave }) {
       isin: e.isin,
       mercato: e.borsa,
       valuta: e.val,
-      area: areeList.includes(e.area) ? e.area : "Globale",
-      settore: settoriList.includes(e.settore) ? e.settore : "Diversificato",
+      area: AREE.includes(e.area) ? e.area : "Globale",
+      settore: SETTORI.includes(e.settore) ? e.settore : "Diversificato",
       tipo: e.tipo || "ETF"
     }));
     setRicerca("");
@@ -84,9 +81,8 @@ export function AssetModal({ open, asset, onClose, onSave }) {
           </div>
         )}
         <div><Label>Nome</Label><Input required data-modal-invalid={String(!f.nome.trim())} value={f.nome} onChange={(e) => set("nome", e.target.value)} placeholder="es. Vanguard FTSE All-World" /></div>
-        <div><Label>Tipo</Label><Select value={f.tipo} onChange={(e) => set("tipo", e.target.value)}>{assetTypesList.map((t) => <option key={t}>{t}</option>)}</Select></div>
-        <details open={!!f.id || undefined}>
-        <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted hover:text-ink">Altri dettagli</summary>
+        <div><Label>Tipo</Label><Select value={f.tipo} onChange={(e) => set("tipo", e.target.value)}>{ASSET_TYPES.map((t) => <option key={t}>{t}</option>)}</Select></div>
+        <Dettagli label="Altri dettagli" open={!!f.id}>
         <div className="space-y-4">
         <div className="grid grid-cols-2 gap-4">
           <div><Label>Ticker</Label><Input value={f.ticker} onChange={(e) => set("ticker", e.target.value.toUpperCase())} placeholder="es. VWCE.DE" /></div>
@@ -98,13 +94,13 @@ export function AssetModal({ open, asset, onClose, onSave }) {
           <div><Label>Broker</Label><Input value={f.broker} onChange={(e) => set("broker", e.target.value)} placeholder="Fineco" /></div>
         </div>
         <div className="grid grid-cols-2 gap-4">
-          <div><Label>Area</Label><Select value={f.area} onChange={(e) => set("area", e.target.value)}>{areeList.map((a) => <option key={a}>{a}</option>)}</Select></div>
-          <div><Label>Settore</Label><Select value={f.settore} onChange={(e) => set("settore", e.target.value)}>{settoriList.map((s2) => <option key={s2}>{s2}</option>)}</Select></div>
+          <div><Label>Area</Label><Select value={f.area} onChange={(e) => set("area", e.target.value)}>{AREE.map((a) => <option key={a}>{a}</option>)}</Select></div>
+          <div><Label>Settore</Label><Select value={f.settore} onChange={(e) => set("settore", e.target.value)}>{SETTORI.map((s2) => <option key={s2}>{s2}</option>)}</Select></div>
         </div>
         <div><Label>Note</Label><Input value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="TER, politica dividendi, strategia…" /></div>
         <p className="text-xs text-muted">Scegliendo dall'elenco, i simboli per le quotazioni vengono impostati da soli.</p>
         </div>
-        </details>
+        </Dettagli>
       </div>
       <div className="modal-actions flex justify-end gap-3 mt-6">
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
