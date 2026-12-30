@@ -1,10 +1,12 @@
 import { Menu as MenuIcon } from "lucide-react";
 import { AddButton } from "./AddButton";
+import { useDragScroll } from "../../hooks/useDragScroll";
 
 /** Barra in basso sul telefono, tasto + in basso a destra sul computer. */
-export function BottomBar({ page, setPage, orderedNav, onOpenMenu, menuTriggerRef, add }) {
+export function BottomBar({ page, setPage, orderedNav, onOpenMenu, menuTriggerRef, scrollerRef, add }) {
+  const dragRef = useDragScroll(scrollerRef);
   return (
-    <>
+    <div ref={dragRef}>
       {/* Barra in basso (telefono) */}
       <div
         className="md:hidden fixed left-0 right-0 w-full px-5 z-40 flex gap-2 items-stretch"
@@ -41,6 +43,6 @@ export function BottomBar({ page, setPage, orderedNav, onOpenMenu, menuTriggerRe
       <div className="hidden md:block fixed right-[max(2rem,env(safe-area-inset-right,0px))] bottom-[max(2rem,env(safe-area-inset-bottom,0px))] z-40">
         <AddButton {...add} />
       </div>
-    </>
+    </div>
   );
 }

@@ -213,6 +213,8 @@ html, body { height: 100%; height: 100dvh; touch-action: manipulation; }
 .app-height { height: 100dvh; }
 @media (display-mode: standalone), (display-mode: fullscreen) {
   html, body, .app-height { height: 100vh; }
+  /* scorre solo <main>: il documento non deve sollevarsi e scoprire lo sfondo */
+  html { overscroll-behavior-y: none; }
 }
 
 /* sotto i 16px iOS ingrandisce la pagina quando si tocca un campo */

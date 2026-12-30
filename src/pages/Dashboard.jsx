@@ -4,7 +4,7 @@ import { axisDate, eur, firstYear, fmtDate, monthKey, todayISO, addMonthsMk, lab
 import { countsFrom, applyQuotes, dueLabel, mtdWindow, oldPricesDate, staleQuotes, upcomingPayments } from "../utils/finance";
 import { Card } from "../components/ui/Card";
 import { ChartTip } from "../components/charts/ChartTip";
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContainer } from "recharts";
+import { AreaChart, CartesianGrid, Area, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContainer } from "recharts";
 import { usePortfolio } from "../hooks/usePortfolio";
 import { useCarrieraStats } from "../hooks/useCarriera";
 import { marketData } from "../services/markets";
@@ -16,7 +16,7 @@ import { Segmented } from "../components/ui/Segmented";
 import { Meter } from "../components/ui/Meter";
 import { StatGroup } from "../components/ui/StatGroup";
 import { Dot, ListRow } from "../components/ui/ListRow";
-import { AXIS, AXIS_Y, tinted } from "../components/charts/chartTheme";
+import { AXIS, AXIS_Y, GRID, tinted } from "../components/charts/chartTheme";
 import { PrimiPassi } from "../components/shared/PrimiPassi";
 import { BtnGhost } from "../components/ui/Buttons";
 
@@ -255,11 +255,6 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
               <span className="font-normal text-muted">{dalGiorno ? `dal ${new Date(`${dalGiorno}T00:00`).toLocaleDateString("it-IT", { day: "numeric", month: "short", ...(dalGiorno.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) })}` : ""}</span>
             </p>
 
-            <button type="button" onClick={() => delMese()} className="mt-1 flex min-h-11 flex-wrap items-center gap-x-3 text-left text-sm tabular-nums text-muted md:hidden">
-              <span>Entrate del mese <b className="font-semibold text-up">{eur(cur.entrate)}</b></span>
-              <span>Spese <b className="font-semibold text-down">{eur(cur.uscite)}</b></span>
-            </button>
-
             {isCurrentMonth && patrimonioToggles.investimenti && oldPricesDate(pf.aperte || [], today) && (
               <p className="mt-1 text-xs text-warn">Investimenti ai prezzi del {fmtDate(oldPricesDate(pf.aperte || [], today))}</p>
             )}
@@ -297,7 +292,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
           </div>
 
           <div className="lg:col-span-7 flex min-w-0 flex-col gap-3 border-t border-line pt-4 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0">
-            <Segmented label="Periodo del grafico" className="lg:ml-auto" options={ranges} value={chartRange} onChange={setChartRange} />
+            <Segmented label="Periodo del grafico" className="max-md:w-full max-md:[&>button]:flex-1 lg:ml-auto" options={ranges} value={chartRange} onChange={setChartRange} />
 
             {activeComponents.length === 0 ? (
               <div className="h-60 md:h-72 flex flex-col items-center justify-center rounded-xl border border-dashed border-edge p-6 text-center">
@@ -314,9 +309,10 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
               return (
                 <div className="h-48 md:h-72 w-full lg:h-auto lg:min-h-72 lg:flex-1">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart aria-label="Andamento del patrimonio" data={seriePatrimonio} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+                    <AreaChart aria-label="Andamento del patrimonio" data={seriePatrimonio} margin={{ top: 6, right: 8, left: 7, bottom: 0 }}>
+                      <CartesianGrid vertical={false} stroke={GRID} />
                       <XAxis dataKey="iso" {...AXIS} minTickGap={40} tickFormatter={dataAsse} />
-                      <YAxis {...AXIS_Y} width={52} domain={[daZero ? 0 : "auto", "auto"]} />
+                      <YAxis {...AXIS_Y} width="auto" domain={[daZero ? 0 : "auto", "auto"]} />
                       <Tooltip content={<ChartTip titolo={fmtDate} />} />
                       {chiusuraMtd && primo < chiusuraMtd && (
                         <ReferenceLine x={chiusuraMtd} stroke="var(--muted)" strokeDasharray="4 4" label={{ value: "inizio mese", position: "insideTopRight", fill: "var(--muted)", fontSize: 12 }} />
@@ -344,7 +340,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
       </div>
 
       <section className="mb-4" aria-label="Crediti e pagamenti ricorrenti">
-        <h2 className="mb-4 flex items-baseline gap-2 font-display text-lg text-ink">Da tenere d’occhio <span className="font-sans text-sm font-normal text-muted">a oggi</span></h2>
+        <h2 className="mb-4 font-display text-lg text-ink">Da tenere d’occhio</h2>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Card className="p-4 sm:p-6 min-w-0">
             <div className="flex items-start justify-between gap-3">

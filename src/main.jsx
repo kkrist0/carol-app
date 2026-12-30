@@ -7,6 +7,15 @@ import './index.css';
 
 reloadOnStaleBuild(window);
 
+// Recharts apre il dettaglio a ogni movimento del dito, anche scorrendo la pagina: così resta solo per il tocco fermo
+document.addEventListener("touchmove", (event) => {
+  if (event.target.closest?.(".recharts-wrapper")) event.stopPropagation();
+  // e quello già aperto si chiude appena si scorre: per Recharts è come se il mouse uscisse dal grafico
+  document.querySelectorAll(".recharts-tooltip-wrapper:not(:empty)").forEach((dettaglio) => {
+    dettaglio.closest(".recharts-wrapper").dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+  });
+}, { capture: true, passive: true });
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary

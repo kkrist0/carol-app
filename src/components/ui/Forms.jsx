@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from "react";
-const FIELD = "w-full rounded-xl min-h-10 border border-edge bg-raised px-3 py-1 text-body text-ink outline-none transition-colors placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent-soft";
+const FIELD = "w-full rounded-xl min-h-10 border border-edge bg-raised px-3 py-1 text-body text-ink outline-none transition-colors placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent-soft disabled:cursor-not-allowed disabled:opacity-50";
 
 export const Input = (props) => <input {...props} className={`${FIELD} ${props.className || ""}`} />;
 export const Select = (props) => <select {...props} className={`${FIELD} [&>option]:bg-raised ${props.className || ""}`} />;

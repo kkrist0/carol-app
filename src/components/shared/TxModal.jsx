@@ -91,6 +91,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
   // un rimborso non ha categoria: non è una dimenticanza
   const rimborso = form.tipo === "entrata" && (!!form.creditoId || form.tags.split(",").some((s) => s.trim() === "credito"));
   const selCat = data.categories.find((c) => c.id === form.categoria);
+  const sottocategorie = selCat?.sottocategorie || [];
   const catGroups = getCategoryGroups(selCat);
   const spendGroups = catGroups.filter((g) => g !== "Entrate");
   const showGroupSelect = !isTr && form.tipo !== "entrata" && spendGroups.length > 1;
@@ -264,6 +265,12 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
           <>
             <div className="grid grid-cols-2 gap-4">
               <div className="min-w-0"><Label>Conto</Label><Select required value={form.conto} onChange={(e) => scegli("conto", { conto: e.target.value })}>{contoMancante(form.conto)}{conti(form.conto).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select></div>
+              <div className="min-w-0">
+                <Label>Metodo</Label>
+                <Select value={form.metodo} onChange={(e) => scegli("metodo", { metodo: e.target.value })}>
+                  {metodiAttuali.map((m) => <option key={m}>{m}</option>)}
+                </Select>
+              </div>
               {/* CATEGORIA */}
               <div className="min-w-0">
                 <Label>Categoria</Label>
@@ -289,8 +296,18 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
                   }
                 </Select>
               </div>
+              {/* sempre al suo posto: spenta se la categoria non ne ha */}
+              <div className="min-w-0">
+                <Label>Sottocategoria</Label>
+                <Select disabled={!sottocategorie.length && !form.sottocategoria} value={form.sottocategoria} onChange={(e) => set("sottocategoria", e.target.value)}>
+                  <option value="">Nessuna</option>
+                  {/* una sottocategoria tolta dall'elenco resta scritta nel movimento: si vede e si può togliere */}
+                  {form.sottocategoria && !sottocategorie.includes(form.sottocategoria) && <option>{form.sottocategoria}</option>}
+                  {sottocategorie.map((s) => <option key={s} value={s}>{s}</option>)}
+                </Select>
+              </div>
             </div>
-            
+
             {showGroupSelect && (
               <div>
                 <Label>Gruppo di spesa</Label>
@@ -299,28 +316,10 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
                 </Select>
               </div>
             )}
-            
-            {selCat?.sottocategorie?.length > 0 && (
-              <div>
-                <Label>Sottocategoria</Label>
-                <Select value={form.sottocategoria} onChange={(e) => set("sottocategoria", e.target.value)}>
-                  <option value="">Nessuna</option>
-                  {selCat.sottocategorie.map((s) => <option key={s} value={s}>{s}</option>)}
-                </Select>
-              </div>
-            )}
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="min-w-0">
-                <Label>Metodo</Label>
-                <Select value={form.metodo} onChange={(e) => scegli("metodo", { metodo: e.target.value })}>
-                  {metodiAttuali.map((m) => <option key={m}>{m}</option>)}
-                </Select>
-              </div>
-              <div className="min-w-0">
-                <Label>Tag</Label>
-                <Input placeholder="es. vacanza..." value={form.tags} onChange={(e) => set("tags", e.target.value)} />
-              </div>
+            <div className="min-w-0">
+              <Label>Tag</Label>
+              <Input placeholder="es. vacanza..." value={form.tags} onChange={(e) => set("tags", e.target.value)} />
             </div>
           </>
         )}

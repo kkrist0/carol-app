@@ -906,7 +906,7 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
         <MobileMenu {...navProps} mobile={mobile} gridRef={mobileGridRef} onClose={closeMobileMenu} triggerRef={menuTriggerRef} />
       )}
 
-      <BottomBar {...{ page, setPage, orderedNav, menuTriggerRef }} onOpenMenu={() => setMenuOpen(true)} add={addProps} />
+      <BottomBar {...{ page, setPage, orderedNav, menuTriggerRef }} scrollerRef={mainRef} onOpenMenu={() => setMenuOpen(true)} add={addProps} />
 
       <Toast toast={toast} onClose={closeToast} onPause={pauseToast} onResume={resumeToast} />
 
