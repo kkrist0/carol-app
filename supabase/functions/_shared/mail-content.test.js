@@ -34,7 +34,8 @@ test("builds one reminder email with the per-credit balances and IBANs", () => {
   });
 
   assert.equal(message.subject, "Promemoria rimborsi · 2 crediti");
-  assert.match(message.text, /Ciao Simone Rossi,/);
+  // si saluta per nome, senza cognome
+  assert.match(message.text, /^Ciao Simone,/);
   assert.match(message.text, /Cena condivisa: 12,50/);
   assert.match(message.text, /Viaggio: 20,00/);
   assert.match(message.text, /IT00 0000/);

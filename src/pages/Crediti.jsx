@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownRight, ChevronDown, CircleCheck, Mail, Plus } from "lucide-react";
+import { ArrowDownRight, ChevronDown, ChevronsUpDown, CircleCheck, Mail, Plus } from "lucide-react";
 import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
 import { Card } from "../components/ui/Card";
 import { Chip } from "../components/ui/Typography";
@@ -27,6 +27,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
   const [reconnectingGoogle, setReconnectingGoogle] = useState(false);
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [archivedLimit, setArchivedLimit] = useState(12);
+  // per persona, l'altezza dell'elenco quando è aperto: la scheda non cambia misura
   const [expandedPeople, setExpandedPeople] = useState({});
   const userId = user?.id;
   const mailSettingsLoading = Boolean(userId && mailSettingsState.userId !== userId);
@@ -366,7 +367,9 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
         <h2 className="mb-4 font-display text-lg text-ink">Da ricevere, per persona</h2>
         {personSummaries.length ? (
           <div className="grid grid-cols-1 items-start sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            {personSummaries.map((person) => (
+            {personSummaries.map((person) => {
+              const altezza = person.credits.length > CREDITI_IN_VISTA && expandedPeople[person.key];
+              return (
               <Card key={person.key} className="p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-[9rem] flex-1 items-center gap-2">
@@ -414,22 +417,36 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
                   )}
                 </div>
                 {/* pochi in vista: dati tanti o sbagliati non devono allungare la pagina */}
-                <div id={`crediti-${person.key}`} className={expandedPeople[person.key] ? "max-h-[28rem] overflow-y-auto overscroll-contain" : ""}>
-                  {renderCreditCards(expandedPeople[person.key] ? person.credits : person.credits.slice(0, CREDITI_IN_VISTA), true, person.count === 1)}
+                {/* la sfumatura in fondo dice che sotto c'è altro; pb-10 lascia leggibile l'ultimo */}
+                <div
+                  id={`crediti-${person.key}`}
+                  className={altezza ? "overflow-y-auto pb-10 [mask-image:linear-gradient(to_bottom,black_calc(100%-2.5rem),transparent)]" : "flow-root"}
+                  style={altezza ? { maxHeight: altezza - 20 } : undefined}
+                >
+                  {renderCreditCards(altezza ? person.credits : person.credits.slice(0, CREDITI_IN_VISTA), true, person.count === 1)}
                 </div>
+                {altezza > 0 && (
+                  <p className="flex h-5 items-center justify-center gap-1 text-xs text-muted">
+                    <ChevronsUpDown className="h-3.5 w-3.5" aria-hidden="true" />Scorri per vedere tutti i {person.credits.length} crediti
+                  </p>
+                )}
                 {person.credits.length > CREDITI_IN_VISTA && (
                   <button
                     type="button"
-                    aria-expanded={Boolean(expandedPeople[person.key])}
+                    aria-expanded={Boolean(altezza)}
                     aria-controls={`crediti-${person.key}`}
-                    onClick={() => setExpandedPeople((open) => ({ ...open, [person.key]: !open[person.key] }))}
+                    onClick={() => {
+                      const misura = altezza ? 0 : document.getElementById(`crediti-${person.key}`).offsetHeight;
+                      setExpandedPeople((open) => ({ ...open, [person.key]: misura }));
+                    }}
                     className="mt-2 min-h-11 w-full rounded-full text-sm font-semibold text-accent-ink hover:underline"
                   >
-                    {expandedPeople[person.key] ? "Mostra meno" : `Mostra tutti (${person.credits.length})`}
+                    {altezza ? "Mostra meno" : `Mostra tutti (${person.credits.length})`}
                   </button>
                 )}
               </Card>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <Card className="p-4 text-sm text-muted">Non ci sono crediti aperti.</Card>

@@ -49,7 +49,8 @@ export function gmailSenderEmail(connection) {
 }
 
 export function buildReminderBatchContent({ person, credits }) {
-  const safePerson = String(person || "Ciao").trim() || "Ciao";
+  // shortcut: il nome è la prima parola, un doppio nome resta a metà; se serve, leggere "nome" dalla Rubrica nel database
+  const nome = String(person || "").trim().split(/\s+/)[0];
   const formatAmount = (amount) => new Intl.NumberFormat("it-IT", {
     style: "currency",
     currency: "EUR",
@@ -75,7 +76,7 @@ export function buildReminderBatchContent({ person, credits }) {
     ]);
   const subject = `Promemoria rimborsi · ${credits.length} ${credits.length === 1 ? "credito" : "crediti"}`;
   const text = [
-    `Ciao ${safePerson},`,
+    nome ? `Ciao ${nome},` : "Ciao,",
     "",
     "ecco cosa c'è ancora da rimborsare.",
     "",
