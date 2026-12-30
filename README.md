@@ -42,7 +42,7 @@ Non è un software di contabilità per aziende o partite IVA e non fornisce cons
 ## Primi passi
 
 1. **Accesso:** dalla [pagina dell'app](https://kkrist0.github.io/carol-app/), con email e password o con Google. Ogni account ha il proprio spazio.
-2. **Configurazione:** in **Conti** si aggiungono i conti con il saldo iniziale; in **Categorie** le voci di spesa e di entrata, raggruppate in necessità, desideri, investimenti ed entrate.
+2. **Configurazione:** in **Conti** si aggiungono i conti con il saldo iniziale; in **Categorie** le voci di spesa e di entrata, raggruppate in Needs (necessità), Wants (desideri), investimenti ed entrate, da riordinare trascinandole.
 3. **Uso quotidiano:** il pulsante **+**, sempre visibile, registra spese, entrate e trasferimenti. I saldi si aggiornano da soli.
 4. **Lettura:** il **Riepilogo** mostra il quadro generale, il **Report** il dettaglio di un mese, un anno o un periodo.
 
@@ -178,11 +178,13 @@ Alla fine elencami i file, con righe e totale di spese, entrate e trasferimenti 
 
 ### Movimenti e Report
 
-Lo storico è diviso per anno, ognuno con spese, entrate e saldo, e dentro l'anno per mese; in alternativa si legge come elenco. La ricerca è sempre a portata di mano e il pannello **Filtri** restringe per periodo, tipo, categoria e conto: i filtri attivi restano in vista e si tolgono con un tocco. Il logo dell’azienda si sceglie da solo dalla descrizione, e per i movimenti già presenti o importati l’app propone quali loghi aggiungere. I movimenti eliminati restano nel cestino e sono recuperabili. Un movimento con data futura entra nel saldo quel giorno, salvo scegliere **Conta già da oggi**.
+Lo storico è diviso per anno, ognuno con spese, entrate e saldo, e dentro l'anno per mese; in alternativa si legge come elenco. La ricerca è sempre a portata di mano e il pannello **Filtri** restringe per periodo, tipo, categoria e conto: i filtri attivi restano in vista e si tolgono con un tocco. Il logo dell’azienda si sceglie da solo dalla descrizione, e per i movimenti già presenti o importati l’app propone quali loghi aggiungere. I movimenti eliminati restano nel cestino e sono recuperabili. Un movimento con data futura entra nel saldo quel giorno, salvo scegliere **Conta già da oggi**. Un movimento simile a uno già registrato si crea con **Duplica**; da tastiera, **N** ne apre uno nuovo e **Ctrl/⌘ + Z** annulla l’ultima azione finché l’avviso è a schermo.
+
+Un conto chiuso, a saldo zero, si può **archiviare**: esce dai menu e il suo storico resta.
 
 ![Movimenti: ricerca, filtri, totali e storico diviso per anno e mese](docs/screenshots/movimenti.png)
 
-Il Report confronta entrate e uscite, scompone le spese per categoria e per giorno e riassume l'anno. I trasferimenti tra conti propri non contano come entrate né come uscite.
+Il Report confronta entrate e uscite, scompone le spese per categoria e per giorno e riassume l'anno. I trasferimenti tra conti propri non contano come entrate né come uscite. Dai numeri di Riepilogo, Report e Budget si aprono i movimenti corrispondenti.
 
 ![Report: entrate, uscite e spese per categoria](docs/screenshots/report.png)
 
@@ -190,11 +192,16 @@ Il Report confronta entrate e uscite, scompone le spese per categoria e per gior
 
 - **Ricorrenti:** affitto, abbonamenti e rate, con scadenze e peso mensile. La registrazione del pagamento richiede un tocco.
 - **Budget:** un limite mensile per categoria o sottocategoria, con il residuo o lo sforamento.
-- **Obiettivi:** traguardi di risparmio con avanzamento visibile.
+- **Obiettivi:** traguardi di risparmio con avanzamento visibile. Collegato a un conto, un obiettivo ne segue il saldo.
 
 ### Crediti e Rubrica
 
-Tengono traccia di chi deve restituire cosa, anche dividendo un importo tra più persone, e dei rimborsi ricevuti. Collegando Gmail è possibile inviare manualmente un **promemoria email** con importo e IBAN. La Rubrica raccoglie i contatti.
+Tengono traccia di chi deve restituire cosa, anche dividendo un importo tra più persone, e dei rimborsi ricevuti. La Rubrica raccoglie i contatti.
+
+- **Rimborso su un altro conto:** se la cena è pagata da un conto e la quota torna su un altro, la spesa si riduce e un trasferimento tra i due conti tiene giusti entrambi i saldi.
+- **Bonifico o contanti:** ogni credito indica il conto su cui restituire i soldi, con IBAN oppure di contanti.
+- **Promemoria email:** collegando Gmail si invia a mano un riepilogo dei crediti aperti di una persona, raggruppati per conto e con il totale di ciascuno, così basta un bonifico per conto.
+- **Ripensamenti:** un credito saldato o rimborsato in parte si può riaprire, e la spesa collegata torna com’era.
 
 ![Crediti: chi deve cosa e da quando](docs/screenshots/crediti.png)
 
@@ -255,7 +262,7 @@ C.A.R.O.L. è online ed è in sviluppo attivo dall'agosto 2026.
 | Settembre | Nuovo Riepilogo, budget per sottocategoria, loghi delle aziende |
 | Ottobre | Rinnovo dell'interfaccia |
 | Novembre | Pagamenti ricorrenti, crediti, promemoria email |
-| Dicembre | Account e sincronizzazione, rubrica, nuova interfaccia e sezione Viaggi, correzioni su integrità dei dati e calcoli |
+| Dicembre | Account e sincronizzazione, rubrica, nuova interfaccia e sezione Viaggi, conti archiviabili, rimborsi su un altro conto e promemoria per conto, correzioni su integrità dei dati, calcoli e uso da telefono |
 
 ## Documentazione
 

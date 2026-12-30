@@ -54,7 +54,7 @@ Logo.dev fornisce una **publishable key** da usare direttamente nel client: non 
 
 ## 6. Promemoria email manuali per i crediti
 
-L'invio manuale parte dal riepilogo **Totale da ricevere per persona** in Crediti e invia una sola email consolidata per il gruppo aperto con lo stesso nome ed email, elencando il residuo e l'IBAN di ciascun credito. I crediti senza email non hanno l'azione di invio. Non sono attivi scheduler, `pg_cron` o invii automatici.
+L'invio manuale parte dal riepilogo **Totale da ricevere per persona** in Crediti e invia una sola email consolidata per il gruppo aperto con lo stesso nome ed email, che raggruppa i residui per conto di rimborso, con il totale di ciascuno e il suo IBAN; i crediti da saldare in contanti (conti di tipo `Contanti`) sono in coda, e il saluto usa solo il nome. I crediti senza email non hanno l'azione di invio. Non sono attivi scheduler, `pg_cron` o invii automatici.
 
 `send-debt-reminder` verifica il JWT e usa RPC autenticate per leggere crediti e conti dalle tabelle tipizzate. `reminder_logs` è l'unico registro dei promemoria: una riga per richiesta, con `credit_ids` per un invio singolo o consolidato e stato/idempotenza del provider. La cronologia mostrata per ogni credito è derivata dai log inviati; non ci sono tabelle separate per batch o storico. Anche per un solo credito si usa il riepilogo. Le tabelle `user_mail_connections` e `reminder_logs` hanno RLS; il client non può leggere i token.
 
