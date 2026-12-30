@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "../../services/supabase";
 import { GoogleMark } from "./GoogleMark";
 import { Logo } from "../layout/Logo";
@@ -95,22 +96,31 @@ export function AuthScreen({ initialMode = "login", onPasswordUpdated }) {
           )}
           {mode !== "reset" && (
             <div>
-            <label className="block text-sm text-ink">
-              Password
-              <Input
-                type={visibile ? "text" : "password"}
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                minLength={8}
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="mt-2 py-3"
-              />
-            </label>
-            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted">
-              <span>{mode === "login" ? "" : "Almeno 8 caratteri."}</span>
-              <label className="ml-auto flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={visibile} onChange={(event) => setVisibile(event.target.checked)} />Mostra password</label>
-            </div>
+              <label htmlFor="password" className="block text-sm text-ink">Password</label>
+              <div className="relative mt-2">
+                <Input
+                  id="password"
+                  type={visibile ? "text" : "password"}
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  minLength={8}
+                  required
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  // Edge ha un suo occhio: senza nasconderlo sarebbero due
+                  className="py-3 pr-12 [&::-ms-reveal]:hidden"
+                />
+                <button
+                  type="button"
+                  // il campo tiene il fuoco: su telefono la tastiera non si chiude
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => setVisibile(!visibile)}
+                  aria-label={visibile ? "Nascondi password" : "Mostra password"}
+                  className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-full text-muted hover:text-ink"
+                >
+                  {visibile ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+              {mode !== "login" && <p className="mt-1 text-xs text-muted">Almeno 8 caratteri.</p>}
             </div>
           )}
           {error && <p role="alert" className="text-sm text-down">{error}</p>}

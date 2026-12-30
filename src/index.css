@@ -121,6 +121,10 @@ body { background-color: var(--page); color: var(--ink); }
 }
 
 /* ---------- Finestre ---------- */
+/* iOS disegna le date a modo suo e ignora la larghezza: senza il suo aspetto il campo sta nel riquadro */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"] { appearance: none; min-width: 0; }
+}
 @media (max-width: 639px) {
   .modal-viewport { overflow-x: clip; touch-action: pan-y pinch-zoom; }
   .modal-sheet { min-width: 0; overflow-x: clip; touch-action: pan-y pinch-zoom; border: 0; margin-bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px);  }
