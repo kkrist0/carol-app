@@ -251,7 +251,7 @@ Sono disponibili tema scuro e chiaro e la visualizzazione in euro, dollaro, fran
 - **Portabilità:** movimenti esportabili e importabili in CSV (per esempio da un foglio Excel o Google, [abbinando categorie e conti](#importare-i-movimenti-da-un-foglio-di-calcolo)) e copia completa in JSON, reimportabile.
 - **Backup automatici** nel browser, ripristinabili dalle Impostazioni.
 - **Separazione degli account:** ciascuno accede solo ai propri dati.
-- **Cifratura nel database:** importi, descrizioni, nomi, categorie, metodi, viaggi, contatti e IBAN sono cifrati con una chiave diversa per ogni account. **Non è una cifratura end-to-end:** la chiave sta sul server, quindi chi gestisce il progetto può ancora decifrare i dati. Restano in chiaro date, tipo di movimento, gruppo, collegamenti fra le voci, preferenze, quotazioni ed email di accesso.
+- **Cifratura nel database:** importi, descrizioni, nomi, categorie, metodi, viaggi, contatti e IBAN sono cifrati con una chiave diversa per ogni account. **Non è una cifratura end-to-end:** la chiave sta sul server, quindi chi gestisce il progetto può ancora decifrare i dati. Restano in chiaro date, tipo di movimento, gruppo, collegamenti fra le voci, preferenze, quotazioni, tipo di conto, tipo, mercato, valuta, area e settore degli strumenti di investimento, email di accesso e indirizzo Gmail collegato.
 - **Servizi esterni:** Yahoo Finance e CoinGecko (quotazioni), OpenStreetMap e Wikipedia (luoghi e foto), Logo.dev (loghi), un servizio di cambi valuta e, per i promemoria, il provider email dell'utente.
 
 ## Stato del progetto
