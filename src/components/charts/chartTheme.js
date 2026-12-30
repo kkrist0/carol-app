@@ -8,4 +8,6 @@ export const CURSOR = { fill: "var(--line)" };
 export const AXIS_Y = { ...AXIS, tickFormatter: axisNumber, niceTicks: "snap125" };
 
 /** Nel tema chiaro (--tint sotto 100%) i pastello si scuriscono quanto basta per vedersi. */
-export const tinted = (color) => `color-mix(in srgb, ${color} var(--tint), var(--ink))`;
+// rosso e ambra di stato cambiano già col tema: mescolati all'inchiostro diventano marroni
+const STATO = { "var(--down)": "var(--down)", "var(--warn)": "var(--warn-fill)" };
+export const tinted = (color) => STATO[color] || `color-mix(in srgb, ${color} var(--tint), var(--ink))`;

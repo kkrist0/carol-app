@@ -44,7 +44,6 @@ export function BudgetPage({ data, update, cur, catById, notify, selMonth, setSe
   };
 
   const nuovo = () => setForm({ categoria: "", sotto: "", limite: "" });
-  // shortcut: nei movimenti la sottocategoria si cerca come testo, quindi può entrare una nota che inizia uguale; se dà fastidio, serve un filtro apposta
   const colore = (r) => (r.speso > r.limite ? "var(--down)" : r.speso > r.limite * 0.8 ? "var(--warn)" : r.c?.colore || "var(--muted)");
 
   return (
@@ -77,7 +76,7 @@ export function BudgetPage({ data, update, cur, catById, notify, selMonth, setSe
               <Meter label={`Budget ${r.nome}`} max={r.limite} segments={[{ key: "speso", value: r.speso, color: colore(r) }]} />
               <span className={`mt-2 block text-sm ${r.speso > r.limite ? "text-down" : "text-muted"}`}>{r.speso > r.limite ? `Sforato di ${eur(r.speso - r.limite)}` : `Restano ${eur(r.limite - r.speso)}`}</span>
             </button>
-            <button type="button" onClick={() => openMovimenti({ pmode: "mese", pMk: selMonth, fCat: r.categoryId, fTipo: "spesa", q: r.subcategory || "" })} aria-label={`Movimenti di ${r.nome}`} className="min-h-11 self-start px-4 pb-2 text-sm font-semibold text-accent-ink hover:underline">Vedi i movimenti</button>
+            <button type="button" onClick={() => openMovimenti({ pmode: "mese", pMk: selMonth, fCat: r.categoryId, fTipo: "spesa", fSub: r.subcategory })} aria-label={`Movimenti di ${r.nome}`} className="min-h-11 self-start px-4 pb-2 text-sm font-semibold text-accent-ink hover:underline">Vedi i movimenti</button>
           </Card>
         ))}
         {righe.length === 0 && (

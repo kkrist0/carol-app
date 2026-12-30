@@ -305,7 +305,8 @@ export function collectCredit(d, creditId, { importo, data, conto, id = uid() })
       }
       const aperti = activeAccounts(d.accounts);
       const suo = aperti.some((a) => a.id === expense?.conto) ? expense.conto : aperti[0]?.id || "";
-      entrata({ importo: extra, categoria: category.id, conto: suo, note: `Arrotondamento Credito · ${credit.persona}`, tags: [] });
+      // legata al credito: riaprendolo si sa quanto era andato sulla spesa
+      entrata({ creditoId: credit.id, importo: extra, categoria: category.id, conto: suo, note: `Arrotondamento Credito · ${credit.persona}`, tags: [] });
     }
   }
   d.transactions.sort((a, b) => b.data.localeCompare(a.data));
@@ -315,6 +316,20 @@ export function collectCredit(d, creditId, { importo, data, conto, id = uid() })
 export function undoCollections(d, { credits, expenses }, ids) {
   d.transactions = d.transactions.filter((t) => !ids.includes(t.id)).map((t) => expenses.find((e) => e.id === t.id) || t);
   d.credits = d.credits.map((c) => credits.find((p) => p.id === c.id) || c);
+}
+
+/** Riapre un credito collegato: la spesa riprende quanto scalato, l'eventuale eccedenza va nel cestino. */
+export function reopenCredit(d, creditId, now = new Date().toISOString()) {
+  const credit = d.credits.find((c) => c.id === creditId);
+  const expense = credit && d.transactions.find((t) => t.id === credit.movimentoId);
+  if (!usableExpense(expense)) return;
+  const eccedenze = d.transactions.filter((t) => t.creditoId === credit.id && !t.deletedAt);
+  const scalato = cents(credit.riscosso - eccedenze.reduce((sum, t) => sum + t.importo, 0));
+  expense.importo = cents(expense.importo + scalato);
+  if (expense.importo > 0) delete expense.deletedAt;
+  for (const t of eccedenze) t.deletedAt = now;
+  credit.riscosso = 0;
+  refreshCreditTag(d, expense.id);
 }
 
 /** Il movimento di un rimborso tiene allineato il suo credito: eliminarlo lo riapre, ripristinarlo lo richiude. */

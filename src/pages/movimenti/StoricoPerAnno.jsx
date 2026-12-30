@@ -7,8 +7,9 @@ import { eur, labelMk } from "../../utils/helpers";
 import { groupByYear } from "../../utils/finance";
 
 const nomeMese = (mk) => labelMk(mk).split(" ")[0];
-// il margine sopra la pagina va tolto, altrimenti il titolo si ferma più in basso del bordo
-const FISSO = "sticky top-[-1.5rem] z-10 bg-card md:top-[-2rem]";
+// il titolo si ferma sotto la sfumatura di iOS (--clear-top), tolto il margine sopra la pagina.
+// Il tratto che resta sopra lo copre `before`: finché il titolo è in cima, lo taglia il riquadro
+const FISSO = "sticky top-[calc(var(--clear-top)-var(--safe-area-top)-1.5rem)] z-10 bg-card before:absolute before:inset-x-0 before:bottom-full before:h-(--clear-top) before:bg-card md:top-[calc(var(--clear-top)-max(2rem,var(--safe-area-top)))]";
 
 const Saldo = ({ value, className = "" }) => (
   <span className={`shrink-0 font-semibold tabular-nums ${value > 0 ? "text-up" : value < 0 ? "text-down" : "text-muted"} ${className}`}>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { eur, fmtDate, labelMk } from "../../utils/helpers";
 import Modal from "../ui/Modal";
 import { BtnGhost, BtnPrimary } from "../ui/Buttons";
+import { equalAppStates } from "../../services/stateSync";
 
 const LABELS = {
   transactions: "Movimento",
@@ -31,7 +32,7 @@ const CAMPI = {
   metodo: "metodo", note: "descrizione", deletedAt: "eliminato il", tripId: "viaggio", contaDal: "conta dal", compagnia: "logo",
   saldoIniziale: "saldo iniziale", iban: "IBAN", salvato: "messo da parte", target: "traguardo", riscosso: "ricevuto", movimentoId: "spesa collegata",
   contattoId: "contatto", contoRimborso: "conto del rimborso", prossimaData: "prossima scadenza", rateRimanenti: "rate rimanenti",
-  citta: "città", quantita: "quantità", ral: "RAL", remindersSent: "promemoria inviati", colore: "colore",
+  citta: "città", quantita: "quantità", ral: "RAL", colore: "colore",
   archiviato: "archiviato", creditoId: "credito",
 };
 
@@ -72,7 +73,7 @@ function describe(value, names, collection) {
 function differences(mine, other, names) {
   if (typeof mine !== "object" || typeof other !== "object" || !mine || !other) return "";
   return Object.keys(mine)
-    .filter((key) => key !== "id" && JSON.stringify(mine[key] ?? null) !== JSON.stringify(other[key] ?? null))
+    .filter((key) => key !== "id" && !equalAppStates({ [key]: mine[key] }, { [key]: other[key] }))
     .map((key) => `${CAMPI[key] || key}: ${show(mine[key], names, key)}`)
     .join(" · ");
 }

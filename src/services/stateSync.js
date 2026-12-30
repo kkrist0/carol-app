@@ -46,8 +46,9 @@ const AUTOMATIC = {
 function stableStringify(value) {
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
   if (value && typeof value === "object") {
-    // campo assente e campo null sono uguali: il database restituisce null per i campi mai scritti
-    return `{${Object.keys(value).filter((key) => value[key] != null).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
+    // campo assente, null e "" sono uguali: il database restituisce null per i campi vuoti.
+    // Lo storico dei promemoria lo scrive il server (reminder_logs): non è mai una modifica di qui
+    return `{${Object.keys(value).filter((key) => value[key] != null && value[key] !== "" && key !== "remindersSent").sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
   }
   if (typeof value === "string" && ISO_TIME.test(value)) return JSON.stringify(new Date(value));
   return JSON.stringify(value);
@@ -115,9 +116,11 @@ function mergeCollection(collection, base, local, remote, conflicts) {
     }
   }
 
-  return MAP_KEYS.has(collection)
-    ? Object.fromEntries(mergedEntries)
-    : mergedEntries.map(([, value]) => value);
+  if (MAP_KEYS.has(collection)) return Object.fromEntries(mergedEntries);
+  return mergedEntries.map(([key, value]) => {
+    const storico = remoteEntries.get(key)?.remindersSent;
+    return storico ? { ...value, remindersSent: storico } : value;
+  });
 }
 
 export function mergeAppStates(base, local, remote) {
@@ -183,8 +186,9 @@ export function resolveAppStateConflicts(state, conflicts, choices) {
     if (!Array.isArray(resolved[conflict.collection])) resolved[conflict.collection] = [];
     const records = resolved[conflict.collection];
     const index = records.findIndex((record, position) => recordKey(conflict.collection, record, position) === conflict.id);
-    if (index >= 0) records.splice(index, 1);
-    if (value !== undefined) records.push(value);
+    const scelto = value === undefined ? [] : [value];
+    if (index >= 0) records.splice(index, 1, ...scelto);
+    else records.push(...scelto);
   }
   return resolved;
 }

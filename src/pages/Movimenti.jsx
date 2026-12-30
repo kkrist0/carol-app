@@ -23,14 +23,14 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, update, not
   const [vuoto] = useState(() => {
     const year = new Date().getFullYear();
     // pmode: tutto | mese | anno | intervallo
-    return { pmode: "tutto", pMk: nowMk, pYear: year, pFrom: mkOf(year, 0), pTo: nowMk, fTipo: "", fCat: "", fConto: "" };
+    return { pmode: "tutto", pMk: nowMk, pYear: year, pFrom: mkOf(year, 0), pTo: nowMk, fTipo: "", fCat: "", fSub: "", fConto: "" };
   });
   // chi arriva da un numero (un conto, una categoria, un giorno) trova già i filtri
   useEffect(() => { onInizialeUsato?.(); }, [onInizialeUsato]);
   const [q, setQ] = useState(iniziale?.q || "");
   const dq = useDeferredValue(q);
   const [filtri, setFiltri] = useState(() => ({ ...vuoto, ...iniziale, q: undefined }));
-  const { pmode, pMk, pYear, pFrom, pTo, fTipo, fCat, fConto } = filtri;
+  const { pmode, pMk, pYear, pFrom, pTo, fTipo, fCat, fSub, fConto } = filtri;
   const [view, setView] = useState("gruppi"); // gruppi | lista
   const [limit, setLimit] = useState(60);
   const [scelti, setScelti] = useState(null); // null = non si sta selezionando
@@ -69,6 +69,7 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, update, not
   const filtered = useMemo(() => txs.filter((t) => {
     if (periodSet && !periodSet.has(monthKey(t.data))) return false;
     if (fCat && t.categoria !== fCat) return false;
+    if (fSub && t.sottocategoria !== fSub) return false;
     if (fConto && t.conto !== fConto && t.contoDest !== fConto) return false;
     if (fTipo && t.tipo !== fTipo) return false;
     if (dq) {
@@ -76,7 +77,7 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, update, not
       if (!matchesQuery(t, testo, dq)) return false;
     }
     return true;
-  }), [txs, dq, fCat, fConto, fTipo, periodSet, catById, accById]);
+  }), [txs, dq, fCat, fSub, fConto, fTipo, periodSet, catById, accById]);
 
   /* totali del set filtrato */
   const tot = useMemo(() => totals(filtered, catById), [filtered, catById]);
@@ -110,7 +111,7 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, update, not
     return { entries, max };
   }, [filtered, catById]);
 
-  const hasFilters = Boolean(q) || pmode !== "tutto" || Boolean(fTipo || fCat || fConto);
+  const hasFilters = Boolean(q) || pmode !== "tutto" || Boolean(fTipo || fCat || fSub || fConto);
 
   return (
     <div className="mx-auto w-full max-w-[2400px]">

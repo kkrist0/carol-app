@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, useEffect } from "react";
 import { GripVertical, Plus, Trash2, X } from "lucide-react";
 import { budgetKey, dropCategory, eur, getCategoryGroups, moveGroup, renameSubcategory, uid } from "../utils/helpers";
 import { CATEGORY_GROUPS } from "../config/constants";
@@ -72,6 +72,46 @@ export function CategoriePage({
     });
   };
 
+  // sul touch il trascinamento del browser non c'è: si parte dalla maniglia
+  const [mouse] = useState(() => window.matchMedia("(pointer: fine)").matches);
+  const dito = useRef(null); // { x, y, frame }
+  useEffect(() => () => cancelAnimationFrame(dito.current?.frame), []);
+  const sotto = ({ x, y }) => {
+    const el = document.elementFromPoint(x, y);
+    const group = el?.closest("[data-group]")?.dataset.group;
+    return group ? { id: el.closest("[data-cat]")?.dataset.cat || null, group } : null;
+  };
+  const prendi = (e, id, group) => {
+    if (e.pointerType === "mouse") return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragged.current = { id, group };
+    setDragOver(id);
+    const main = e.currentTarget.closest("main");
+    dito.current = { x: e.clientX, y: e.clientY };
+    // vicino ai bordi la pagina scorre anche a dito fermo
+    const scorri = () => {
+      const { y } = dito.current;
+      if (y < 120) main.scrollTop -= 8;
+      else if (y > window.innerHeight - 120) main.scrollTop += 8;
+      dito.current.frame = requestAnimationFrame(scorri);
+    };
+    scorri();
+  };
+  const muovi = (e) => {
+    if (!dito.current) return;
+    Object.assign(dito.current, { x: e.clientX, y: e.clientY });
+    setDragOver(sotto(dito.current)?.id ?? null);
+  };
+  const lascia = (e) => {
+    if (!dito.current) return;
+    cancelAnimationFrame(dito.current.frame);
+    const arrivo = e.type === "pointerup" && sotto({ x: e.clientX, y: e.clientY });
+    dito.current = null;
+    if (arrivo) return onDrop(arrivo.id, arrivo.group);
+    dragged.current = null;
+    setDragOver(null);
+  };
+
   const saveGroups = (cat, groups) => {
     const prima = cat.gruppo;
     const scrivi = (gruppo) => update((d) => {
@@ -122,21 +162,22 @@ export function CategoriePage({
       <PageHeader title="Categorie" primary={<BtnPrimary onClick={() => setCatEditor({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuova categoria</BtnPrimary>} />
       <p className="mb-4 text-sm text-muted">
         Tocca una categoria o una sottocategoria per modificarla. Con «Gruppi» sposti la categoria o la metti in più gruppi.
-        <span className="max-sm:hidden"> Trascinala per spostarla o riordinarla.</span>
+        {" "}Trascinala dai puntini per spostarla o riordinarla.
       </p>
 
       {/* due colonne sugli schermi larghi: mentre trascini vedi dove arrivi */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {CATEGORY_GROUPS.map((g) => (
         // tutto il riquadro riceve il trascinamento, non solo le righe
-        <div key={g} className="[&>*]:h-full" onDragOver={(e) => e.preventDefault()} onDrop={() => onDrop(null, g)}>
+        <div key={g} data-group={g} className="[&>*]:h-full" onDragOver={(e) => e.preventDefault()} onDrop={() => onDrop(null, g)}>
         <Card className="p-4">
           <h2 className="mb-2 font-display text-lg text-ink">{g}</h2>
           <div className="space-y-1">
             {(byGroup[g] || []).map((c) => (
               <div
                 key={c.id}
-                draggable
+                data-cat={c.id}
+                draggable={mouse}
                 onDragStart={(e) => {
                   e.stopPropagation();
                   dragged.current = { id: c.id, group: g };
@@ -160,7 +201,9 @@ export function CategoriePage({
                 }`}
               >
                 <div className="flex items-center gap-3">
-                <GripVertical className="hidden h-4 w-4 shrink-0 text-muted sm:block" aria-hidden="true" />
+                <span aria-hidden="true" onPointerDown={(e) => prendi(e, c.id, g)} onPointerMove={muovi} onPointerUp={lascia} onPointerCancel={lascia} onContextMenu={(e) => e.preventDefault()} className="-mx-2 grid h-11 w-8 shrink-0 touch-none select-none place-items-center text-muted">
+                  <GripVertical className="h-4 w-4" />
+                </span>
                 <button type="button" onClick={() => setCatEditor({ cat: c })} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left">
                 <Dot color={c.colore} />
                 <span className="min-w-0 flex-1">
@@ -192,7 +235,7 @@ export function CategoriePage({
                 </button>
                 </div>
                 {/* rientrate fino al nome della categoria */}
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-3 py-1 pl-5 sm:pl-12">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-3 py-1 pl-10 sm:pl-11">
                   {c.sottocategorie.map((sub) => (
                     <button key={sub} type="button" onClick={() => setSubFor({ cat: c, sub })} aria-label={`Modifica la sottocategoria ${sub} di ${c.nome}`} className={`${CHIP} max-w-full border-line bg-raised text-ink hover:border-edge`}>
                       <span className="truncate">{sub}</span>
@@ -208,8 +251,7 @@ export function CategoriePage({
             {(byGroup[g] || []).length === 0 && (
               <p className="text-xs text-muted py-2 px-2">
                 Gruppo vuoto.
-                <span className="max-sm:hidden"> Trascina qui una categoria.</span>
-                <span className="sm:hidden"> Tocca “Nuova categoria”.</span>
+                {" "}Trascina qui una categoria.
               </p>
             )}
           </div>

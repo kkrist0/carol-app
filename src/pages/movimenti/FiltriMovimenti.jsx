@@ -18,7 +18,7 @@ const DUE_RIGHE = "max-[399px]:!grid max-[399px]:grid-cols-2 max-[399px]:!rounde
 /** Ricerca sempre visibile, gli altri filtri in un pannello; quelli attivi si tolgono dalle pillole. */
 export function FiltriMovimenti({ q, setQ, filtri, set, azzera, data, minYear, count }) {
   const [open, setOpen] = useState(false);
-  const { pmode, pMk, pYear, pFrom, pTo, fTipo, fCat, fConto } = filtri;
+  const { pmode, pMk, pYear, pFrom, pTo, fTipo, fCat, fSub, fConto } = filtri;
   const [da, a] = pFrom > pTo ? [pTo, pFrom] : [pFrom, pTo];
 
   const attivi = [
@@ -28,7 +28,8 @@ export function FiltriMovimenti({ q, setQ, filtri, set, azzera, data, minYear, c
       reset: { pmode: "tutto" },
     },
     fTipo && { key: "tipo", label: NOMI_TIPO[fTipo], reset: { fTipo: "" } },
-    fCat && { key: "categoria", label: data.categories.find((c) => c.id === fCat)?.nome || "Categoria", reset: { fCat: "" } },
+    fCat && { key: "categoria", label: data.categories.find((c) => c.id === fCat)?.nome || "Categoria", reset: { fCat: "", fSub: "" } },
+    fSub && { key: "sottocategoria", label: fSub, reset: { fSub: "" } },
     fConto && { key: "conto", label: data.accounts.find((c) => c.id === fConto)?.nome || "Conto", reset: { fConto: "" } },
   ].filter(Boolean);
 
@@ -92,7 +93,7 @@ export function FiltriMovimenti({ q, setQ, filtri, set, azzera, data, minYear, c
           </div>
           <div>
             <Label>Categoria</Label>
-            <Select aria-label="Categoria" value={fCat} onChange={(e) => set({ fCat: e.target.value })}>
+            <Select aria-label="Categoria" value={fCat} onChange={(e) => set({ fCat: e.target.value, fSub: "" })}>
               <option value="">Tutte le categorie</option>
               {[...data.categories].sort((x, y) => x.ordine - y.ordine).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </Select>

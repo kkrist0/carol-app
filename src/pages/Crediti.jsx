@@ -10,7 +10,7 @@ import { beginGoogleMailConnection } from "../services/googleMailAuth";
 import { mailService } from "../services/mail";
 import { creditPersonKey } from "../utils/contacts";
 import { eur, fmtDate, uid } from "../utils/helpers";
-import { activeAccounts, collectCredit, creditsExceed, refreshCreditTag, undoCollections, usableExpense } from "../utils/finance";
+import { activeAccounts, collectCredit, creditsExceed, refreshCreditTag, reopenCredit, undoCollections, usableExpense } from "../utils/finance";
 import { CreditModal } from "./crediti/CreditModal";
 import { CollectionModal, BulkCollectionModal } from "./crediti/CollectionModal";
 
@@ -103,15 +103,21 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
   });
 
   // si fotografano crediti e spese collegate prima di toccarli
-  const annullaRimborsi = (crediti, ids) => {
+  const annullaRimborsi = (crediti, ids, esito = "Rimborso annullato") => {
     const prima = {
       credits: crediti.map((c) => ({ ...c })),
-      expenses: data.transactions.filter((t) => crediti.some((c) => c.movimentoId === t.id)).map((t) => ({ ...t })),
+      expenses: data.transactions.filter((t) => crediti.some((c) => c.movimentoId === t.id || c.id === t.creditoId)).map((t) => ({ ...t })),
     };
     return () => {
       update((d) => { undoCollections(d, prima, ids); return d; });
-      notify("Rimborso annullato");
+      notify(esito);
     };
+  };
+
+  const riapri = (credit) => {
+    const annulla = annullaRimborsi([credit], [], "Rimborsi ripristinati");
+    update((d) => { reopenCredit(d, credit.id); return d; });
+    notify("Credito riaperto: l'importo è tornato sulla spesa", { undo: annulla });
   };
 
   const recordCollection = (credit, form) => {
@@ -247,6 +253,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
     const remaining = Math.max(0, credit.importo - credit.riscosso);
     const excessReceived = Math.max(0, credit.riscosso - credit.importo);
     const paid = remaining === 0;
+    const spesaUsabile = data.transactions.some((transaction) => transaction.id === credit.movimentoId && usableExpense(transaction));
     const reminderHistory = Array.isArray(credit.remindersSent)
       ? [...credit.remindersSent].sort((a, b) => String(b.sentAt || "").localeCompare(String(a.sentAt || "")))
       : [];
@@ -305,15 +312,18 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
           </div>
         )}
         <div className="flex flex-wrap gap-2 mt-4">
-          {(!paid || credit.movimentoId) && (!credit.movimentoId || data.transactions.some((transaction) => transaction.id === credit.movimentoId && usableExpense(transaction))) && (
+          {(!paid || credit.movimentoId) && (!credit.movimentoId || spesaUsabile) && (
             <BtnPrimary onClick={() => setCollecting(credit)}>
               <ArrowDownRight className="h-4 w-4" aria-hidden="true" />Registra rimborso
             </BtnPrimary>
           )}
-          {!paid && credit.movimentoId && !data.transactions.some((transaction) => transaction.id === credit.movimentoId && usableExpense(transaction)) && (
+          {!paid && credit.movimentoId && !spesaUsabile && (
             <span className="text-xs text-down px-2 py-2">Movimento non disponibile</span>
           )}
           {paid && riga && <span className="text-xs text-up px-2 py-2"><CircleCheck className="w-4 h-4 inline mr-1" />Credito saldato</span>}
+          {credit.movimentoId && credit.riscosso > 0 && spesaUsabile && (
+            <BtnGhost onClick={() => riapri(credit)}>{paid ? "Riapri" : "Annulla rimborsi"}</BtnGhost>
+          )}
           <BtnGhost onClick={() => setEditing(credit)}>Modifica</BtnGhost>
         </div>
       </Box>

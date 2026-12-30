@@ -221,3 +221,28 @@ test("il valore di fine mese chiede solo se scritto a mano da entrambe le parti"
   }
   assert.equal(merge(mano(1), mano(2)).conflicts.length, 1);
 });
+
+test("la scelta di un conflitto lascia il record al suo posto", () => {
+  const state = { goals: [{ id: "a" }, { id: "b", nome: "vecchio" }, { id: "c" }] };
+  const conflict = { collection: "goals", id: "b", local: { id: "b", nome: "qui" }, remote: { id: "b", nome: "cloud" } };
+  const risolto = resolveAppStateConflicts(state, [conflict], { "goals:b": "local" });
+  assert.deepEqual(risolto.goals.map((g) => g.nome || g.id), ["a", "qui", "c"]);
+  const tolto = resolveAppStateConflicts(state, [{ ...conflict, local: undefined }], { "goals:b": "local" });
+  assert.deepEqual(tolto.goals.map((g) => g.id), ["a", "c"]);
+});
+
+test("un promemoria inviato non è un conflitto: lo storico è del server e \"\" vale come vuoto", () => {
+  const credito = { id: "c", persona: "Ada", importo: 1, scadenza: "", note: "" };
+  const voce = { id: "log", sentAt: "2026-12-30T13:23:31.392+00:00", provider: "gmail" };
+  const base = { credits: [credito] };
+  const remote = { credits: [{ id: "c", persona: "Ada", importo: 1, scadenza: null, note: null, remindersSent: [voce] }] };
+  const { state, conflicts } = mergeAppStates(base, { credits: [{ ...credito, remindersSent: [voce] }] }, remote);
+  assert.deepEqual(conflicts, []);
+  assert.deepEqual(state.credits[0].remindersSent, [voce]);
+  assert.deepEqual(diffAppStates(base, { credits: [{ ...credito, remindersSent: [voce] }] }), { upserts: {}, deletes: {} });
+
+  // una modifica vera fatta qui resta, e riceve lo storico arrivato dal server
+  const cambiato = mergeAppStates(base, { credits: [{ ...credito, importo: 2 }] }, remote);
+  assert.deepEqual(cambiato.conflicts, []);
+  assert.deepEqual([cambiato.state.credits[0].importo, cambiato.state.credits[0].remindersSent], [2, [voce]]);
+});

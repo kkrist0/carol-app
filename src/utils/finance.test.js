@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyQuotes, budgetStatus, dailyAverage, dueLabel, isInvestment, recategorize, matchesQuery, totals, upcomingPayments, suggestTx, oldPricesDate, staleQuotes, balancesAt, cents, collectCredit, creditsExceed, portfolioTimeline, addTradeIn, followCredit, undoCollections, countsFrom, groupByYear, investedCost, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
+import { applyQuotes, budgetStatus, dailyAverage, dueLabel, isInvestment, recategorize, matchesQuery, totals, upcomingPayments, suggestTx, oldPricesDate, staleQuotes, balancesAt, cents, collectCredit, creditsExceed, portfolioTimeline, addTradeIn, followCredit, undoCollections, reopenCredit, countsFrom, groupByYear, investedCost, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
 import { axisDate, dropCategory, escapeHtml, toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
@@ -349,4 +349,47 @@ test("annullare un rimborso rimette credito e spesa com'erano", () => {
   undoCollections(d, prima, ["r"]);
   assert.deepEqual(d.credits, prima.credits);
   assert.deepEqual(d.transactions, prima.expenses);
+});
+
+test("riaprire un credito collegato rimette l'importo sulla spesa e cestina l'eccedenza, e si può annullare", () => {
+  const prima = {
+    credits: [{ id: "c", persona: "Ada", importo: 20, riscosso: 0, movimentoId: "s" }],
+    expenses: [{ id: "s", tipo: "spesa", importo: 20, data: "2026-01-05", conto: "carta", tags: [] }],
+  };
+  const d = { credits: prima.credits.map((c) => ({ ...c })), transactions: prima.expenses.map((t) => ({ ...t })), categories: [], accounts: [{ id: "carta" }] };
+  collectCredit(d, "c", { importo: 25, data: "2026-02-01", conto: "carta", id: "r" });
+  const incassato = {
+    credits: d.credits.map((c) => ({ ...c })),
+    expenses: d.transactions.map((t) => ({ ...t })),
+  };
+
+  reopenCredit(d, "c");
+  const spesa = d.transactions.find((t) => t.id === "s");
+  assert.deepEqual([spesa.importo, spesa.deletedAt, d.credits[0].riscosso], [20, undefined, 0]);
+  assert.ok(d.transactions.find((t) => t.id === "r").deletedAt);
+  assert.deepEqual(spesa.tags, ["Da prendere 20 euro"]);
+
+  undoCollections(d, incassato, []);
+  assert.deepEqual(d.credits, incassato.credits);
+  assert.deepEqual(d.transactions, incassato.expenses);
+});
+
+test("riaprire un credito non tocca la quota degli altri sulla stessa spesa, né una spesa non disponibile", () => {
+  const d = {
+    accounts: [], categories: [],
+    transactions: [{ id: "s", tipo: "spesa", importo: 40, data: "2026-01-05", conto: "carta" }],
+    credits: [
+      { id: "a", persona: "Ada", importo: 20, riscosso: 0, movimentoId: "s" },
+      { id: "b", persona: "Bea", importo: 20, riscosso: 0, movimentoId: "s" },
+    ],
+  };
+  collectCredit(d, "a", { importo: 20, data: "2026-02-01" });
+  collectCredit(d, "b", { importo: 5, data: "2026-02-01" });
+  reopenCredit(d, "a");
+  assert.equal(d.transactions[0].importo, 35);
+  assert.deepEqual(d.credits.map((c) => c.riscosso), [0, 5]);
+
+  d.transactions[0].deletedAt = "x";
+  reopenCredit(d, "b");
+  assert.equal(d.credits[1].riscosso, 5);
 });
