@@ -250,7 +250,8 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
         <Segmented
           block
           label="Sezioni del viaggio"
-          className="mb-4 overflow-x-auto [&_button]:flex-auto max-[359px]:[&_button]:px-1"
+          // con lo scorrimento orizzontale i browser abilitano anche quello verticale, e l'area di tocco sporge di 2px
+          className="mb-4 overflow-x-auto overflow-y-hidden [&_button]:flex-auto max-[359px]:[&_button]:px-1"
           value={tab}
           onChange={setTab}
           options={[
