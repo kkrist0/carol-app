@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyQuotes, budgetStatus, dailyAverage, dueLabel, isInvestment, recategorize, matchesQuery, totals, upcomingPayments, suggestTx, oldPricesDate, staleQuotes, balancesAt, cents, collectCredit, creditsExceed, portfolioTimeline, addTradeIn, followCredit, undoCollections, reopenCredit, countsFrom, groupByYear, investedCost, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
+import { applyQuotes, budgetStatus, dailyAverage, dueLabel, isInvestment, recategorize, matchesQuery, totals, upcomingPayments, suggestTx, oldPricesDate, staleQuotes, balancesAt, cents, collectCredit, creditsExceed, portfolioTimeline, addTradeIn, followCredit, undoCollections, reopenCredit, repaymentAccount, repaymentAccounts, countsFrom, groupByYear, investedCost, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
 import { axisDate, dropCategory, escapeHtml, moveCategory, toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
@@ -256,14 +256,14 @@ test("cambia categoria a più movimenti dello stesso verso e permette di tornare
   assert.deepEqual(prima.map((t) => [t.id, t.categoria, t.gruppo]), [["a", "vecchia", "Needs"], ["b", "vecchia", "Wants"]]);
 });
 
-test("il rimborso in eccedenza torna sul conto della spesa", () => {
+test("senza un conto scelto l'eccedenza torna sul conto della spesa", () => {
   const d = {
     accounts: [{ id: "primo" }, { id: "carta" }],
     categories: [],
     credits: [{ id: "c", persona: "Ada", importo: 20, riscosso: 0, movimentoId: "s" }],
     transactions: [{ id: "s", tipo: "spesa", importo: 20, data: "2026-01-05", conto: "carta" }],
   };
-  collectCredit(d, "c", { importo: 25, data: "2026-02-01", conto: "primo" });
+  collectCredit(d, "c", { importo: 25, data: "2026-02-01" });
   const [extra, spesa] = d.transactions;
   assert.deepEqual([extra.tipo, extra.importo, extra.conto], ["entrata", 5, "carta"]);
   assert.equal(spesa.importo, 0);
@@ -345,8 +345,8 @@ test("annullare un rimborso rimette credito e spesa com'erano", () => {
     expenses: [{ id: "s", tipo: "spesa", importo: 20, data: "2026-01-05", conto: "carta", tags: ["Da prendere 20 euro"] }],
   };
   const d = { credits: prima.credits.map((c) => ({ ...c })), transactions: prima.expenses.map((t) => ({ ...t })), categories: [], accounts: [{ id: "carta" }] };
-  collectCredit(d, "c", { importo: 25, data: "2026-02-01", conto: "carta", id: "r" });
-  undoCollections(d, prima, ["r"]);
+  collectCredit(d, "c", { importo: 25, data: "2026-02-01", conto: "carta", id: "r", extraId: "x" });
+  undoCollections(d, prima, ["r", "x"]);
   assert.deepEqual(d.credits, prima.credits);
   assert.deepEqual(d.transactions, prima.expenses);
 });
@@ -357,7 +357,7 @@ test("riaprire un credito collegato rimette l'importo sulla spesa e cestina l'ec
     expenses: [{ id: "s", tipo: "spesa", importo: 20, data: "2026-01-05", conto: "carta", tags: [] }],
   };
   const d = { credits: prima.credits.map((c) => ({ ...c })), transactions: prima.expenses.map((t) => ({ ...t })), categories: [], accounts: [{ id: "carta" }] };
-  collectCredit(d, "c", { importo: 25, data: "2026-02-01", conto: "carta", id: "r" });
+  collectCredit(d, "c", { importo: 25, data: "2026-02-01", conto: "carta", extraId: "x" });
   const incassato = {
     credits: d.credits.map((c) => ({ ...c })),
     expenses: d.transactions.map((t) => ({ ...t })),
@@ -366,7 +366,7 @@ test("riaprire un credito collegato rimette l'importo sulla spesa e cestina l'ec
   reopenCredit(d, "c");
   const spesa = d.transactions.find((t) => t.id === "s");
   assert.deepEqual([spesa.importo, spesa.deletedAt, d.credits[0].riscosso], [20, undefined, 0]);
-  assert.ok(d.transactions.find((t) => t.id === "r").deletedAt);
+  assert.ok(d.transactions.find((t) => t.id === "x").deletedAt);
   assert.deepEqual(spesa.tags, ["Da prendere 20 euro"]);
 
   undoCollections(d, incassato, []);
@@ -411,4 +411,77 @@ test("trascinare una categoria la sposta anche di un posto in giù, e in un altr
   const altrove = muovi("a", "Needs", "w", "Wants");
   assert.equal(ordine(altrove), "bcaw");
   assert.equal(altrove.categories.find((c) => c.id === "a").gruppo, "Wants");
+});
+
+const cena = () => ({
+  accounts: [{ id: "fineco", saldoIniziale: 0 }, { id: "bbva", saldoIniziale: 0 }],
+  categories: [],
+  credits: [{ id: "c", persona: "Marco", descrizione: "cena", importo: 10, riscosso: 0, movimentoId: "s" }],
+  transactions: [{ id: "s", tipo: "spesa", importo: 20, data: "2026-01-05", conto: "fineco", tags: ["Da prendere 10 euro"] }],
+});
+const saldi = (d) => balancesAt(d.accounts, d.transactions.filter((t) => !t.deletedAt), "2026-12-31");
+
+test("un rimborso su un altro conto riduce la spesa e sposta i soldi con un trasferimento", () => {
+  const d = cena();
+  collectCredit(d, "c", { importo: 10, data: "2026-02-01", conto: "bbva", id: "r" });
+  const t = d.transactions.find((x) => x.id === "r");
+  assert.deepEqual([t.tipo, t.importo, t.conto, t.contoDest, t.creditoId, t.categoria], ["trasferimento", 10, "fineco", "bbva", "c", null]);
+  assert.equal(d.transactions.find((x) => x.id === "s").importo, 10);
+  assert.deepEqual(saldi(d), { fineco: -20, bbva: 10 });
+});
+
+test("l'eccedenza di un rimborso su un altro conto entra lì, e «Annulla» toglie tutti e due i movimenti", () => {
+  const d = cena();
+  const prima = { credits: d.credits.map((c) => ({ ...c })), expenses: d.transactions.map((t) => ({ ...t })) };
+  collectCredit(d, "c", { importo: 25, data: "2026-02-01", conto: "bbva", id: "r", extraId: "x" });
+  assert.deepEqual(d.transactions.filter((t) => t.creditoId === "c").map((t) => [t.id, t.tipo, t.importo, t.contoDest || t.conto]).sort(), [["r", "trasferimento", 20, "bbva"], ["x", "entrata", 5, "bbva"]]);
+  assert.deepEqual(saldi(d), { fineco: -20, bbva: 25 });
+  undoCollections(d, prima, ["r", "x"]);
+  assert.deepEqual(d.transactions, prima.expenses);
+  assert.deepEqual(d.credits, prima.credits);
+});
+
+test("riaprire un rimborso arrivato su un altro conto rimette la spesa e cestina il trasferimento", () => {
+  const d = cena();
+  collectCredit(d, "c", { importo: 25, data: "2026-02-01", conto: "bbva", id: "r" });
+  reopenCredit(d, "c");
+  assert.equal(d.transactions.find((t) => t.id === "s").importo, 20);
+  assert.equal(d.credits[0].riscosso, 0);
+  assert.deepEqual(saldi(d), { fineco: -20, bbva: 0 });
+});
+
+test("eliminare il trasferimento di un rimborso rimette la spesa, ripristinarlo la riduce di nuovo", () => {
+  const d = cena();
+  d.credits[0].importo = 20;
+  collectCredit(d, "c", { importo: 20, data: "2026-02-01", conto: "bbva", id: "r" });
+  const spesa = d.transactions.find((t) => t.id === "s");
+  const trasferimento = d.transactions.find((t) => t.id === "r");
+  assert.ok(spesa.deletedAt);
+  const eliminato = { ...trasferimento, deletedAt: "x" };
+
+  followCredit(d, trasferimento, eliminato);
+  assert.deepEqual([spesa.importo, spesa.deletedAt, d.credits[0].riscosso], [20, undefined, 0]);
+  assert.deepEqual(spesa.tags, ["Da prendere 20 euro"]);
+
+  followCredit(d, eliminato, trasferimento);
+  assert.deepEqual([spesa.importo, d.credits[0].riscosso], [0, 20]);
+  assert.ok(spesa.deletedAt);
+
+  followCredit(d, trasferimento, { ...trasferimento, importo: 15 });
+  assert.deepEqual([spesa.importo, spesa.deletedAt, d.credits[0].riscosso], [5, undefined, 15]);
+});
+
+test("ci si fa rimborsare su conti aperti con IBAN o in contanti, e si propone quello chiesto", () => {
+  const accounts = [
+    { id: "senza", tipo: "Conto corrente", iban: " " },
+    { id: "iban", tipo: "Conto corrente", iban: "IT00X" },
+    { id: "cassa", tipo: "Contanti" },
+    { id: "vecchio", tipo: "Contanti", archiviato: true },
+  ];
+  assert.deepEqual(repaymentAccounts(accounts).map((a) => a.id), ["iban", "cassa"]);
+
+  const d = { accounts, transactions: [{ id: "s", conto: "iban" }] };
+  assert.equal(repaymentAccount(d, { contoRimborso: "cassa", movimentoId: "s" }), "cassa");
+  assert.equal(repaymentAccount(d, { contoRimborso: "vecchio", movimentoId: "s" }), "iban");
+  assert.equal(repaymentAccount(d, {}), "senza");
 });

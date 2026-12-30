@@ -112,9 +112,11 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
   const submit = () => {
     const importo = Number(form.importo);
     if (!(importo > 0)) return;
+    // il legame con un credito vale solo finché il movimento resta dello stesso tipo
+    const creditoId = form.tipo === tx?.tipo ? form.creditoId : undefined;
     if (isTr) {
       if (!form.conto || !form.contoDest || form.conto === form.contoDest) return;
-      onSave({ id: form.id, tipo: "trasferimento", importo, data: form.data, conto: form.conto, contoDest: form.contoDest, categoria: null, sottocategoria: "", metodo: "Trasferimento", note: form.note, tags: [], contaDal: keptContaDal(form) });
+      onSave({ id: form.id, creditoId, tipo: "trasferimento", importo, data: form.data, conto: form.conto, contoDest: form.contoDest, categoria: null, sottocategoria: "", metodo: "Trasferimento", note: form.note, tags: [], contaDal: keptContaDal(form) });
     } else {
       if (!form.categoria && !rimborso) return;
       const gruppo = form.gruppo || (spendGroups[0] || (form.tipo === "entrata" ? "Entrate" : "Wants"));
@@ -122,7 +124,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
         ...form,
         scelti: undefined,
         categoria: form.categoria || null,
-        creditoId: form.tipo === "entrata" ? form.creditoId : undefined,
+        creditoId,
         contoDest: undefined,
         tripId: form.tipo === "spesa" ? form.tripId : undefined,
         ricevuta: form.tipo === "spesa" ? form.ricevuta : undefined,
@@ -339,7 +341,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
             </BtnDanger>
           )}
           {/* rimborsi e investimenti hanno un credito o un'operazione dietro: la copia resterebbe scollegata */}
-          {isEdit && !rimborso && tx.metodo !== "Investimento" && (
+          {isEdit && !rimborso && !tx.creditoId && tx.metodo !== "Investimento" && (
             <BtnGhost
               type="button"
               onClick={() => onDuplicate({ ...tx, conto: aperto(tx.conto), contoDest: aperto(tx.contoDest), id: undefined, data: todayISO(), contaDal: undefined, ricevuta: undefined, deletedAt: undefined, tags: (tx.tags || []).filter((t) => !t.startsWith("Da prendere ")) })}

@@ -6,7 +6,7 @@ import Modal from "../../components/ui/Modal";
 import { Segmented } from "../../components/ui/Segmented";
 import { contactFullName } from "../../utils/contacts";
 import { eur, fmtDate, uid } from "../../utils/helpers";
-import { matchesQuery } from "../../utils/finance";
+import { matchesQuery, repaymentAccounts } from "../../utils/finance";
 
 function calculateAmountSplit(total, people) {
   const totalCents = Math.round((Number(total) || 0) * 100);
@@ -234,11 +234,11 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
           <Label>Conto per il rimborso</Label>
           <Select value={form.contoRimborso} onChange={(event) => set("contoRimborso", event.target.value)}>
             <option value="">Seleziona un conto</option>
-            {accounts.filter((account) => account.iban?.trim()).map((account) => (
-              <option key={account.id} value={account.id}>{account.nome} · {account.iban}</option>
+            {repaymentAccounts(accounts).map((account) => (
+              <option key={account.id} value={account.id}>{account.nome} · {account.tipo === "Contanti" ? "Contanti" : account.iban}</option>
             ))}
           </Select>
-          {!accounts.some((account) => account.iban?.trim()) && <p className="text-xs text-muted mt-1">Inserisci prima l’IBAN nelle impostazioni di un conto per includerlo nell’email.</p>}
+          {!repaymentAccounts(accounts).length && <p className="text-xs text-muted mt-1">Per indicarlo nell’email serve un conto con IBAN o uno di tipo Contanti.</p>}
         </div>
         <div>
           <Label>Collega a una spesa (facoltativo)</Label>

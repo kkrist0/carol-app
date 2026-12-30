@@ -54,26 +54,33 @@ export function buildReminderBatchContent({ person, credits }) {
     style: "currency",
     currency: "EUR",
   }).format(amount);
-  const total = credits.reduce((sum, credit) => sum + Number(credit.remaining), 0);
-  const creditLines = credits.flatMap((credit, index) => {
-    const description = String(credit.description || "Credito personale")
-      .trim()
-      .replace(/\s+/g, " ");
-    const iban = String(credit.iban || "").trim().replace(/\s+/g, " ");
-    return [
-      `${index + 1}. ${description}: ${formatAmount(credit.remaining)}`,
-      `   IBAN: ${iban}`,
-    ];
-  });
+  const clean = (value) => String(value || "").trim().replace(/\s+/g, " ");
+  const somma = (voci) => voci.reduce((sum, credit) => sum + Number(credit.remaining), 0);
+  // un blocco per conto, così basta un bonifico per ciascuno
+  const gruppi = new Map();
+  for (const credit of credits) {
+    const iban = clean(credit.iban);
+    const chiave = credit.contanti ? "" : iban.replace(/ /g, "").toUpperCase();
+    const titolo = credit.contanti ? "In contanti" : [clean(credit.account), `IBAN ${iban}`].filter(Boolean).join(", ");
+    const gruppo = gruppi.get(chiave) || { titolo, contanti: Boolean(credit.contanti), voci: [] };
+    gruppo.voci.push(credit);
+    gruppi.set(chiave, gruppo);
+  }
+  const creditLines = [...gruppi.values()]
+    .sort((a, b) => a.contanti - b.contanti)
+    .flatMap(({ titolo, voci }) => [
+      `${titolo}: ${formatAmount(somma(voci))}`,
+      ...voci.map((credit) => `  - ${clean(credit.description) || "Credito personale"}: ${formatAmount(credit.remaining)}`),
+      "",
+    ]);
   const subject = `Promemoria rimborsi · ${credits.length} ${credits.length === 1 ? "credito" : "crediti"}`;
   const text = [
     `Ciao ${safePerson},`,
     "",
-    "ecco il riepilogo degli importi ancora da rimborsare:",
+    "ecco cosa c'è ancora da rimborsare.",
     "",
     ...creditLines,
-    "",
-    `Totale da rimborsare: ${formatAmount(total)}`,
+    `Totale da rimborsare: ${formatAmount(somma(credits))}`,
     "",
     "Grazie!",
   ].join("\r\n");

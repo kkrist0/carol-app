@@ -102,3 +102,29 @@ test("rejects a malformed sender address stored on a Gmail connection", () => {
     /valid sender address/
   );
 });
+
+test("raggruppa per conto su cui rimborsare, con i contanti in fondo", () => {
+  const { text } = buildReminderBatchContent({
+    person: "Marco",
+    credits: [
+      { description: "Caffè", remaining: 5, iban: null, account: "Portafoglio", contanti: true },
+      { description: "Cena", remaining: 10, iban: "IT00 AAA", account: "Fineco" },
+      { description: "Spesa", remaining: 15, iban: "IT11 BBB", account: "BBVA" },
+      { description: "Biglietti", remaining: 20, iban: "it00aaa", account: "Fineco" },
+    ],
+  });
+  const righe = text.split("\r\n").map((r) => r.replace(/\u00a0/g, " "));
+  assert.deepEqual(righe.slice(4, -3), [
+    "Fineco, IBAN IT00 AAA: 30,00 €",
+    "  - Cena: 10,00 €",
+    "  - Biglietti: 20,00 €",
+    "",
+    "BBVA, IBAN IT11 BBB: 15,00 €",
+    "  - Spesa: 15,00 €",
+    "",
+    "In contanti: 5,00 €",
+    "  - Caffè: 5,00 €",
+    "",
+  ]);
+  assert.equal(righe.at(-3), "Totale da rimborsare: 50,00 €");
+});

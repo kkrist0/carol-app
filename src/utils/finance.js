@@ -275,24 +275,39 @@ export function refreshCreditTag(data, movementId) {
 /** I crediti collegati a una spesa non possono superarla: al centesimo, 0,38 × 3 non supera 1,14. */
 export const creditsExceed = (amounts, expense) => cents(amounts.reduce((sum, v) => sum + v, 0)) > cents(expense);
 
+/** Conti su cui ci si può far rimborsare: aperti, con IBAN o di contanti. */
+export const repaymentAccounts = (accounts) => activeAccounts(accounts).filter((a) => a.tipo === "Contanti" || a.iban?.trim());
+
+/** Dove di solito arriva un rimborso: il conto chiesto sul credito, altrimenti quello della spesa, altrimenti il primo. */
+export function repaymentAccount(d, credit) {
+  const aperti = activeAccounts(d.accounts);
+  const spesa = d.transactions.find((t) => t.id === credit.movimentoId);
+  return [credit.contoRimborso, spesa?.conto].find((id) => aperti.some((a) => a.id === id)) || aperti[0]?.id || "";
+}
+
 /**
- * Registra un rimborso. Un credito collegato scala la sua spesa e l'eccedenza diventa un'entrata sullo stesso conto;
- * gli altri diventano un'entrata su `conto`. L'eventuale movimento nuovo prende l'`id` dato, per poterlo annullare.
+ * Registra un rimborso. Un credito collegato scala la sua spesa; se i soldi arrivano su un altro `conto` li sposta un
+ * trasferimento, e l'eccedenza diventa un'entrata. Gli altri crediti diventano un'entrata su `conto`.
+ * I movimenti nuovi prendono `id` (ed `extraId` l'eccedenza), per poterli annullare.
  */
-export function collectCredit(d, creditId, { importo, data, conto, id = uid() }) {
+export function collectCredit(d, creditId, { importo, data, conto, id = uid(), extraId = uid() }) {
   const credit = d.credits.find((entry) => entry.id === creditId);
   if (!credit) return;
   const amount = cents(Number(importo));
   credit.riscosso = cents(credit.riscosso + amount);
   const entrata = (fields) => d.transactions.unshift({ id, tipo: "entrata", data, metodo: "Bonifico", ...fields });
+  const nota = `Rimborso da ${credit.persona}${credit.descrizione ? `: ${credit.descrizione}` : ""}`;
   if (!credit.movimentoId) {
-    entrata({ creditoId: credit.id, importo: amount, categoria: null, conto, note: `Rimborso da ${credit.persona}${credit.descrizione ? `: ${credit.descrizione}` : ""}`, tags: ["credito"] });
+    entrata({ creditoId: credit.id, importo: amount, categoria: null, conto, note: nota, tags: ["credito"] });
   } else {
     const expense = d.transactions.find((t) => t.id === credit.movimentoId);
     const applied = Math.min(amount, expense?.importo || 0);
     if (applied > 0) {
       expense.importo = Math.max(0, cents(expense.importo - applied));
       if (expense.importo === 0) expense.deletedAt = new Date().toISOString();
+      if (conto && conto !== expense.conto) {
+        d.transactions.unshift({ id, creditoId: credit.id, tipo: "trasferimento", importo: applied, data, conto: expense.conto, contoDest: conto, categoria: null, sottocategoria: "", metodo: "Trasferimento", note: nota, tags: [] });
+      }
     }
     refreshCreditTag(d, credit.movimentoId);
     const extra = cents(amount - applied);
@@ -304,9 +319,9 @@ export function collectCredit(d, creditId, { importo, data, conto, id = uid() })
         d.categories.push(category);
       }
       const aperti = activeAccounts(d.accounts);
-      const suo = aperti.some((a) => a.id === expense?.conto) ? expense.conto : aperti[0]?.id || "";
+      const suo = [conto, expense?.conto].find((c) => aperti.some((a) => a.id === c)) || aperti[0]?.id || "";
       // legata al credito: riaprendolo si sa quanto era andato sulla spesa
-      entrata({ creditoId: credit.id, importo: extra, categoria: category.id, conto: suo, note: `Arrotondamento Credito · ${credit.persona}`, tags: [] });
+      entrata({ id: extraId, creditoId: credit.id, importo: extra, categoria: category.id, conto: suo, note: `Arrotondamento Credito · ${credit.persona}`, tags: [] });
     }
   }
   d.transactions.sort((a, b) => b.data.localeCompare(a.data));
@@ -318,16 +333,17 @@ export function undoCollections(d, { credits, expenses }, ids) {
   d.credits = d.credits.map((c) => credits.find((p) => p.id === c.id) || c);
 }
 
-/** Riapre un credito collegato: la spesa riprende quanto scalato, l'eventuale eccedenza va nel cestino. */
+/** Riapre un credito collegato: la spesa riprende quanto scalato; eccedenza e trasferimenti vanno nel cestino. */
 export function reopenCredit(d, creditId, now = new Date().toISOString()) {
   const credit = d.credits.find((c) => c.id === creditId);
   const expense = credit && d.transactions.find((t) => t.id === credit.movimentoId);
   if (!usableExpense(expense)) return;
-  const eccedenze = d.transactions.filter((t) => t.creditoId === credit.id && !t.deletedAt);
-  const scalato = cents(credit.riscosso - eccedenze.reduce((sum, t) => sum + t.importo, 0));
+  const legati = d.transactions.filter((t) => t.creditoId === credit.id && !t.deletedAt);
+  // i trasferimenti spostano soldi già scalati dalla spesa: eccedenza sono solo le entrate
+  const scalato = cents(credit.riscosso - legati.filter((t) => t.tipo === "entrata").reduce((sum, t) => sum + t.importo, 0));
   expense.importo = cents(expense.importo + scalato);
   if (expense.importo > 0) delete expense.deletedAt;
-  for (const t of eccedenze) t.deletedAt = now;
+  for (const t of legati) t.deletedAt = now;
   credit.riscosso = 0;
   refreshCreditTag(d, expense.id);
 }
@@ -339,7 +355,17 @@ export function followCredit(d, prima, dopo) {
   if (!credit) return;
   const vale = (t) => (t && !t.deletedAt && t.creditoId === id ? t.importo : 0);
   const delta = vale(dopo) - vale(prima);
-  if (delta) credit.riscosso = Math.max(0, cents(credit.riscosso + delta));
+  if (!delta) return;
+  credit.riscosso = Math.max(0, cents(credit.riscosso + delta));
+  // un trasferimento è la parte già scalata dalla spesa: la spesa si muove al contrario
+  if (![prima, dopo].some((t) => t?.tipo === "trasferimento")) return;
+  const expense = d.transactions.find((t) => t.id === credit.movimentoId);
+  if (!expense) return;
+  // shortcut: un trasferimento aumentato oltre la spesa la ferma a zero; se capita, va bloccato nel modulo
+  expense.importo = Math.max(0, cents(expense.importo - delta));
+  if (expense.importo > 0) delete expense.deletedAt;
+  else expense.deletedAt ||= new Date().toISOString();
+  refreshCreditTag(d, expense.id);
 }
 
 /** Categoria dei movimenti di investimento: quella che c'è, altrimenti "ETF". */

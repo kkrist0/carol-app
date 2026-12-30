@@ -10,7 +10,7 @@ import { beginGoogleMailConnection } from "../services/googleMailAuth";
 import { mailService } from "../services/mail";
 import { creditPersonKey } from "../utils/contacts";
 import { eur, fmtDate, uid } from "../utils/helpers";
-import { activeAccounts, collectCredit, creditsExceed, refreshCreditTag, reopenCredit, undoCollections, usableExpense } from "../utils/finance";
+import { activeAccounts, collectCredit, creditsExceed, refreshCreditTag, reopenCredit, repaymentAccount, repaymentAccounts, undoCollections, usableExpense } from "../utils/finance";
 import { CreditModal } from "./crediti/CreditModal";
 import { CollectionModal, BulkCollectionModal } from "./crediti/CollectionModal";
 
@@ -85,7 +85,9 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
   }, [credits]);
   const outstanding = credits.reduce((sum, credit) => sum + Math.max(0, credit.importo - credit.riscosso), 0);
   const collected = credits.reduce((sum, credit) => sum + credit.riscosso, 0);
-  const hasReminderIban = activeAccounts(data.accounts || []).some((account) => account.iban?.trim());
+  const puoRicevere = repaymentAccounts(data.accounts || []).length > 0;
+  const nomeConto = (id) => data.accounts.find((account) => account.id === id)?.nome || "Conto eliminato";
+  const contoSpesa = (credit) => data.transactions.find((transaction) => transaction.id === credit.movimentoId)?.conto;
 
   const deleteCredit = (credit) => setConfirmDlg({
     title: "Eliminare il credito?",
@@ -128,13 +130,16 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
       notify("Il movimento collegato non è disponibile: modifica il credito prima di registrare il rimborso", { error: true });
       return;
     }
-    const id = uid();
-    const annulla = annullaRimborsi([credit], [id]);
+    const [id, extraId] = [uid(), uid()];
+    const annulla = annullaRimborsi([credit], [id, extraId]);
     update((d) => {
-      collectCredit(d, credit.id, { ...form, id });
+      collectCredit(d, credit.id, { ...form, id, extraId });
       return d;
     });
-    notify(credit.movimentoId ? "Rimborso scalato dal movimento collegato" : "Rimborso registrato nei movimenti", { undo: annulla });
+    const trasferito = linkedTransaction && form.conto && form.conto !== linkedTransaction.conto;
+    notify(!linkedTransaction ? "Rimborso registrato nei movimenti"
+      : trasferito ? `Rimborso scalato dalla spesa e trasferito su ${nomeConto(form.conto)}`
+        : "Rimborso scalato dal movimento collegato", { undo: annulla });
     setCollecting(null);
   };
 
@@ -165,16 +170,18 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
       }
     }
 
-    if (!form.data || (creditsToCollect.some((credit) => !credit.movimentoId) && !form.conto)) {
+    if (!form.data || (creditsToCollect.some((credit) => !credit.movimentoId) && !activeAccounts(data.accounts).length)) {
       notify("Seleziona la data e il conto per registrare i rimborsi.", { error: true });
       return;
     }
 
-    const ids = creditsToCollect.map(() => uid());
-    const annulla = annullaRimborsi(creditsToCollect, ids);
+    const ids = creditsToCollect.map(() => [uid(), uid()]);
+    const annulla = annullaRimborsi(creditsToCollect, ids.flat());
     update((draft) => {
       creditsToCollect.forEach((credit, i) => {
-        collectCredit(draft, credit.id, { ...form, id: ids[i], importo: Math.max(0, credit.importo - credit.riscosso) });
+        const [id, extraId] = ids[i];
+        const conto = form.conto || repaymentAccount(data, credit);
+        collectCredit(draft, credit.id, { data: form.data, conto, id, extraId, importo: Math.max(0, credit.importo - credit.riscosso) });
       });
       return draft;
     });
@@ -384,8 +391,8 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
                   {person.email && (
                     !user ? (
                       <span className="text-xs text-muted">Il promemoria è disponibile con un account.</span>
-                    ) : !hasReminderIban ? (
-                      <span className="text-xs text-muted">Aggiungi un IBAN ai conti per preparare l’email</span>
+                    ) : !puoRicevere ? (
+                      <span className="text-xs text-muted">Per l’email serve un conto con IBAN o uno di tipo Contanti</span>
                     ) : mailSettingsLoading ? (
                       <BtnGhost type="button" disabled><Spinner />Verifica metodo email…</BtnGhost>
                     ) : mailReady ? (
@@ -509,6 +516,9 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
           credit={collecting}
           accounts={activeAccounts(data.accounts)}
           onClose={() => setCollecting(null)}
+          proposto={repaymentAccount(data, collecting)}
+          contoSpesa={contoSpesa(collecting)}
+          nomeConto={nomeConto}
           onSave={(form) => recordCollection(collecting, form)}
         />
       )}
@@ -518,6 +528,9 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
           person={bulkCollecting}
           accounts={activeAccounts(data.accounts)}
           onClose={() => setBulkCollecting(null)}
+          proposto={(credit) => repaymentAccount(data, credit)}
+          contoSpesa={contoSpesa}
+          nomeConto={nomeConto}
           onSave={(form) => recordBulkCollection(bulkCollecting, form)}
         />
       )}

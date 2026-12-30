@@ -26,7 +26,9 @@ type ClaimResult = {
     creditId?: string;
     description?: string | null;
     remaining?: number;
-    iban?: string;
+    iban?: string | null;
+    account?: string | null;
+    contanti?: boolean;
   }>;
 };
 
@@ -48,7 +50,7 @@ function claimError(code: string) {
     MISSING_RECIPIENT_EMAIL: { status: 422, message: "Aggiungi un indirizzo email valido al credito." },
     INVALID_CREDIT_AMOUNT: { status: 422, message: "Importo del credito non valido." },
     CREDIT_CLOSED: { status: 409, message: "Il credito è già stato saldato." },
-    MISSING_REIMBURSEMENT_IBAN: { status: 422, message: "Aggiungi un IBAN ai conti prima di inviare il promemoria." },
+    MISSING_REIMBURSEMENT_IBAN: { status: 422, message: "Scegli il conto per il rimborso sul credito, o aggiungi un IBAN a un conto." },
     MIXED_RECIPIENTS: { status: 422, message: "I crediti selezionati non hanno tutti lo stesso indirizzo email." },
     MIXED_PERSON_IDENTITIES: { status: 422, message: "I crediti selezionati non appartengono alla stessa persona." },
     INVALID_CREDIT_PERSON: { status: 422, message: "Il nome di una persona non è valido." },
@@ -122,15 +124,16 @@ export async function sendDebtReminderBatch(
         typeof credit.creditId !== "string"
         || !Number.isFinite(remaining)
         || remaining <= 0
-        || typeof credit.iban !== "string"
-        || !credit.iban.trim()
+        || (credit.contanti !== true && (typeof credit.iban !== "string" || !credit.iban.trim()))
       ) {
         throw new MailError("REMINDER_CLAIM_FAILED", "I dati di uno dei crediti non sono validi.", 500);
       }
       return {
         description: typeof credit.description === "string" ? credit.description : "",
         remaining,
-        iban: credit.iban.trim(),
+        iban: typeof credit.iban === "string" ? credit.iban.trim() : "",
+        account: typeof credit.account === "string" ? credit.account : "",
+        contanti: credit.contanti === true,
       };
     });
     const message = buildReminderBatchContent({
