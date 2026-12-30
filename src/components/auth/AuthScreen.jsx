@@ -74,7 +74,7 @@ export function AuthScreen({ initialMode = "login", onPasswordUpdated }) {
         <p className="flex items-center gap-2"><Logo size={32} /><span className="font-display text-xl text-ink">Carol</span></p>
         <h1 className="mt-6 font-display text-2xl text-ink">{title}</h1>
         <p className="mt-2 text-sm text-muted">
-          {mode === "signup" ? "Conti e movimenti tuoi, visibili solo a te e uguali su tutti i tuoi dispositivi."
+          {mode === "signup" ? "Conti e movimenti tuoi, separati da quelli degli altri e uguali su tutti i tuoi dispositivi."
             : mode === "reset" ? "Scrivi la tua email: ti mandiamo un link per sceglierne una nuova."
             : mode === "new-password" ? "Sostituirà quella usata finora."
             : "Accedi ai tuoi dati finanziari personali, sincronizzati in modo sicuro."}

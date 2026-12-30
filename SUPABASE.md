@@ -118,6 +118,12 @@ supabase functions deploy mail-settings send-debt-reminder --use-api
 
 Il database di produzione usa tabelle dedicate per movimenti, conti, categorie, crediti, viaggi e relative entità, lavoro, investimenti e impostazioni, con RLS e RPC autenticate. Il registro JSONB intermedio, la proiezione utente `user_app_state`, l'archivio della migrazione e il vecchio singleton `app_state` sono stati rimossi dopo il cutover. I tipi conto sono una lista statica nel client (`Conto corrente`, `Conto virtuale`, `Contanti`, `Carta di credito`, `Buoni pasto`, `Altro`), validata anche con un vincolo SQL; non esiste più un catalogo per-account. La cronologia invii è consolidata in `reminder_logs`; `debt_reminder_batches` e `user_credit_reminder_history` sono stati rimossi. `user_sync_state` tiene la revisione di sincronizzazione di ogni account. Le tabelle hanno RLS attiva e nessuna policy: si leggono e scrivono solo attraverso le funzioni.
 
+### Cifratura dei dati
+
+I campi sensibili stanno cifrati nella colonna `secret` di ogni tabella (`pgcrypto`, AES-256) e le colonne in chiaro restano vuote. La chiave madre è il segreto `carol_data_key` di Supabase Vault, creato dalla migrazione; ogni account ne usa una derivata con HMAC-SHA256 dal proprio id. Cifrano e decifrano solo le funzioni del database, quindi l'app non se ne accorge. Protegge da chi sfoglia le tabelle o ottiene una copia del database, non da chi amministra il progetto. Nella tabella dei budget la sottocategoria fa parte della chiave primaria: in colonna c'è il suo HMAC, il nome sta in `secret`.
+
+**Senza `carol_data_key` i dati non si recuperano.** Conservane una copia fuori da Supabase (`select decrypted_secret from vault.decrypted_secrets where name = 'carol_data_key';`). I ripristini nello stesso progetto e la copia in un nuovo progetto dal pannello mantengono la chiave di Vault; un export e import manuale in un altro progetto no, e lì il segreto va ricreato con la copia.
+
 Al primo accesso autenticato senza una baseline di sincronizzazione, i dati cloud esistenti sono autoritativi e la cache locale non genera conflitti; se il cloud è vuoto, i dati iniziali locali possono essere usati per inizializzarlo. Dopo la prima sincronizzazione, le modifiche concorrenti allo stesso record richiedono una scelta esplicita. Lo schema live è mantenuto nel progetto Supabase; i file SQL per ricrearlo sono esclusi da questo repository pubblico. Il vecchio provider Supabase anonimo nelle Impostazioni è stato rimosso; la sync autenticata con Supabase resta attiva.
 
 ## Dati già presenti
