@@ -959,8 +959,14 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
         title={confirmDlg?.title || "Confermi?"}
       >
         <p className="text-body text-ink mb-6">{confirmDlg?.msg}</p>
-        <div className="modal-actions flex gap-3 justify-end">
+        <div className="modal-actions flex flex-wrap gap-3 justify-end">
           <BtnGhost data-autofocus onClick={() => setConfirmDlg(null)}>Annulla</BtnGhost>
+          {/* seconda via, per le conferme che ne offrono due */}
+          {confirmDlg?.altro && (
+            <BtnDanger onClick={() => { setConfirmDlg(null); confirmDlg.altro.onOk(); }}>
+              {confirmDlg.altro.ok}
+            </BtnDanger>
+          )}
           <BtnDanger
             data-modal-submit
             onClick={() => {

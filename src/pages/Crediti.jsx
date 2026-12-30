@@ -10,7 +10,7 @@ import { beginGoogleMailConnection } from "../services/googleMailAuth";
 import { mailService } from "../services/mail";
 import { creditPersonKey } from "../utils/contacts";
 import { eur, fmtDate, uid } from "../utils/helpers";
-import { activeAccounts, collectCredit, creditsExceed, refreshCreditTag, reopenCredit, repaymentAccount, repaymentAccounts, undoCollections, usableExpense } from "../utils/finance";
+import { activeAccounts, collectCredit, creditsExceed, refreshCreditTag, removeCredit, reopenCredit, repaymentAccount, repaymentAccounts, undoCollections, usableExpense } from "../utils/finance";
 import { CreditModal } from "./crediti/CreditModal";
 import { CollectionModal, BulkCollectionModal } from "./crediti/CollectionModal";
 
@@ -90,21 +90,6 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
   const nomeConto = (id) => data.accounts.find((account) => account.id === id)?.nome || "Conto eliminato";
   const contoSpesa = (credit) => data.transactions.find((transaction) => transaction.id === credit.movimentoId)?.conto;
 
-  const deleteCredit = (credit) => setConfirmDlg({
-    title: "Eliminare il credito?",
-    ok: "Elimina credito",
-    msg: `Il credito di ${credit.persona} viene eliminato.`,
-    onOk: () => {
-      update((d) => {
-        d.credits = d.credits.filter((entry) => entry.id !== credit.id);
-        if (credit.movimentoId) refreshCreditTag(d, credit.movimentoId);
-        return d;
-      });
-      setEditing(null);
-      notify("Credito eliminato");
-    },
-  });
-
   // si fotografano crediti e spese collegate prima di toccarli
   const annullaRimborsi = (crediti, ids, esito = "Rimborso annullato") => {
     const prima = {
@@ -115,6 +100,28 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
       update((d) => { undoCollections(d, prima, ids); return d; });
       notify(esito);
     };
+  };
+
+  const deleteCredit = (credit) => {
+    const spesa = data.transactions.find((t) => t.id === credit.movimentoId);
+    // c'è qualcosa da annullare: movimenti legati, o una spesa ridotta dal rimborso
+    const annullabili = data.transactions.some((t) => t.creditoId === credit.id && !t.deletedAt)
+      || (credit.riscosso > 0 && usableExpense(spesa));
+    const elimina = (conRimborsi) => () => {
+      const annulla = annullaRimborsi([credit], [], "Credito ripristinato");
+      update((d) => { removeCredit(d, credit.id, conRimborsi); return d; });
+      setEditing(null);
+      notify(conRimborsi ? "Credito e rimborsi eliminati" : "Credito eliminato", { undo: annulla });
+    };
+    setConfirmDlg({
+      title: "Eliminare il credito?",
+      msg: annullabili
+        ? `Il credito di ${credit.persona} ha rimborsi per ${eur(credit.riscosso)}. Eliminando solo il credito i saldi restano come sono; eliminando anche i rimborsi, i loro movimenti vanno nel cestino${spesa ? " e la spesa collegata torna come prima" : ""}.`
+        : `Il credito di ${credit.persona} viene eliminato.${credit.riscosso > 0 ? " Il rimborso registrato resta nei movimenti." : ""}`,
+      ok: annullabili ? "Elimina solo il credito" : "Elimina credito",
+      onOk: elimina(false),
+      altro: annullabili ? { ok: "Elimina anche i rimborsi", onOk: elimina(true) } : null,
+    });
   };
 
   const riapri = (credit) => {

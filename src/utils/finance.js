@@ -330,7 +330,8 @@ export function collectCredit(d, creditId, { importo, data, conto, id = uid(), e
 /** Annulla rimborsi appena registrati: crediti e spese tornano quelli di `prima`, i movimenti `ids` spariscono. */
 export function undoCollections(d, { credits, expenses }, ids) {
   d.transactions = d.transactions.filter((t) => !ids.includes(t.id)).map((t) => expenses.find((e) => e.id === t.id) || t);
-  d.credits = d.credits.map((c) => credits.find((p) => p.id === c.id) || c);
+  // quelli eliminati nel frattempo tornano in coda
+  d.credits = [...d.credits.map((c) => credits.find((p) => p.id === c.id) || c), ...credits.filter((p) => !d.credits.some((c) => c.id === p.id))];
 }
 
 /** Riapre un credito collegato: la spesa riprende quanto scalato; eccedenza e trasferimenti vanno nel cestino. */
@@ -346,6 +347,19 @@ export function reopenCredit(d, creditId, now = new Date().toISOString()) {
   for (const t of legati) t.deletedAt = now;
   credit.riscosso = 0;
   refreshCreditTag(d, expense.id);
+}
+
+/** Elimina un credito. Con `conRimborsi` annulla anche quanto registrato: spesa ripristinata, movimenti nel cestino. */
+export function removeCredit(d, creditId, conRimborsi, now = new Date().toISOString()) {
+  const credit = d.credits.find((c) => c.id === creditId);
+  if (!credit) return;
+  if (conRimborsi) {
+    reopenCredit(d, creditId, now);
+    // non collegati, o con la spesa non più disponibile: restano solo i movimenti da togliere
+    for (const t of d.transactions) if (t.creditoId === creditId && !t.deletedAt) t.deletedAt = now;
+  }
+  d.credits = d.credits.filter((c) => c.id !== creditId);
+  if (credit.movimentoId) refreshCreditTag(d, credit.movimentoId);
 }
 
 /** Il movimento di un rimborso tiene allineato il suo credito: eliminarlo lo riapre, ripristinarlo lo richiude. */

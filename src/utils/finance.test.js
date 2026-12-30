@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyQuotes, budgetStatus, dailyAverage, dueLabel, isInvestment, recategorize, matchesQuery, totals, upcomingPayments, suggestTx, oldPricesDate, staleQuotes, balancesAt, cents, collectCredit, creditsExceed, portfolioTimeline, addTradeIn, followCredit, undoCollections, reopenCredit, repaymentAccount, repaymentAccounts, countsFrom, groupByYear, investedCost, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
+import { applyQuotes, budgetStatus, dailyAverage, dueLabel, isInvestment, recategorize, matchesQuery, totals, upcomingPayments, suggestTx, oldPricesDate, staleQuotes, balancesAt, cents, collectCredit, creditsExceed, portfolioTimeline, addTradeIn, followCredit, undoCollections, reopenCredit, removeCredit, repaymentAccount, repaymentAccounts, countsFrom, groupByYear, investedCost, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
 import { axisDate, dropCategory, escapeHtml, moveCategory, toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
@@ -485,3 +485,36 @@ test("ci si fa rimborsare su conti aperti con IBAN o in contanti, e si propone q
   assert.equal(repaymentAccount(d, { contoRimborso: "vecchio", movimentoId: "s" }), "iban");
   assert.equal(repaymentAccount(d, {}), "senza");
 });
+
+test("eliminando un credito i rimborsi restano, oppure spariscono con lui, e Annulla rimette tutto", () => {
+  const prima = { credits: [{ id: "c", persona: "Ada", importo: 10, riscosso: 0, movimentoId: null }], expenses: [] };
+  const d = { accounts: [{ id: "a" }], categories: [], transactions: [], credits: prima.credits.map((c) => ({ ...c })) };
+  collectCredit(d, "c", { importo: 10, data: "2026-02-01", conto: "a", id: "r" });
+  const incassato = { credits: d.credits.map((c) => ({ ...c })), expenses: d.transactions.map((t) => ({ ...t })) };
+
+  removeCredit(d, "c", false);
+  assert.deepEqual([d.credits.length, d.transactions[0].deletedAt], [0, undefined]);
+  undoCollections(d, incassato, []);
+
+  removeCredit(d, "c", true);
+  assert.equal(d.credits.length, 0);
+  assert.ok(d.transactions[0].deletedAt);
+  undoCollections(d, incassato, []);
+  assert.deepEqual(d.credits, incassato.credits);
+  assert.deepEqual(d.transactions, incassato.expenses);
+});
+
+test("eliminando anche i rimborsi di un credito collegato la spesa torna intera", () => {
+  const d = {
+    accounts: [{ id: "carta" }, { id: "banca" }], categories: [],
+    transactions: [{ id: "s", tipo: "spesa", importo: 20, data: "2026-01-05", conto: "carta", tags: [] }],
+    credits: [{ id: "c", persona: "Ada", importo: 20, riscosso: 0, movimentoId: "s" }],
+  };
+  collectCredit(d, "c", { importo: 25, data: "2026-02-01", conto: "banca", id: "r", extraId: "x" });
+  removeCredit(d, "c", true);
+  const spesa = d.transactions.find((t) => t.id === "s");
+  assert.deepEqual([spesa.importo, spesa.deletedAt, spesa.tags, d.credits.length], [20, undefined, [], 0]);
+  assert.ok(d.transactions.find((t) => t.id === "r").deletedAt);
+  assert.ok(d.transactions.find((t) => t.id === "x").deletedAt);
+});
+
