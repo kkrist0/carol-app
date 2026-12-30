@@ -11,7 +11,7 @@
   /* iOS sfuma anche un tratto sotto la barra di stato: chi sta in alto parte da qui */
   --clear-top: calc(var(--safe-area-top) + min(var(--safe-area-top), 2.5rem));
   --page: #1e1e21;
-  --card: #29292d;
+  --card: #2e2e33;
   --raised: #333338;
   --field-muted: #3b3c41;
   --line: rgba(168, 172, 176, .18);
@@ -29,9 +29,10 @@
   --warn: #f2b84b;
   /* le barre non sono testo: basta 3:1, e a quel contrasto l'ambra resta ambra */
   --warn-fill: #f2b84b;
-  /* due sole ombre: appoggiata (schede) e sollevata (ciò che sta sopra la pagina) */
-  --depth-card: 0 1px 2px rgba(0, 0, 0, .24), 0 4px 16px rgba(0, 0, 0, .16);
-  --depth-raised: 0 8px 32px rgba(0, 0, 0, .4);
+  /* due sole ombre, uguali nei due temi: appoggiata (schede, senza bordo) e sollevata
+     (ciò che sta sopra la pagina, e le schede cliccabili al passaggio) */
+  --depth-card: 2px 4px 12px rgba(0, 0, 0, .08);
+  --depth-raised: 2px 4px 16px rgba(0, 0, 0, .16);
 }
 
 html.light-theme {
@@ -53,8 +54,6 @@ html.light-theme {
   --down: #b3260f;
   --warn: #7a5200;
   --warn-fill: #b87400;
-  --depth-card: 0 1px 2px rgba(30, 30, 33, .06), 0 4px 16px rgba(30, 30, 33, .08);
-  --depth-raised: 0 8px 32px rgba(30, 30, 33, .16);
 }
 
 @theme {
@@ -92,7 +91,7 @@ body { background-color: var(--page); color: var(--ink); }
 .font-body { font-family: var(--font-sans); }
 
 /* superfici piene: finestre, menu, avvisi */
-.glass, .glass-strong { background: var(--card); border: 1px solid var(--line); }
+.glass, .glass-strong { background: var(--card); }
 .card-hover { transition: border-color .2s; }
 .card-hover:hover { border-color: var(--edge); }
 
@@ -211,7 +210,7 @@ body:has([role="dialog"]) .toast { bottom: auto; top: max(1.25rem, calc(var(--cl
 .gm-label { position: absolute; bottom: calc(100% - 2px); left: 50%; transform: translateX(-50%); display: none; white-space: nowrap; padding: 4px 8px; border-radius: 999px; background: var(--ink); color: var(--page); font-size: 12px; font-weight: 600; pointer-events: none; }
 .gm-sel .gm-label, .gm:hover .gm-label, .gm:focus-visible .gm-label { display: block; }
 
-.skeleton { position: relative; overflow: hidden; background: var(--card); border: 1px solid var(--line); }
+.skeleton { position: relative; overflow: hidden; background: var(--card); }
 .skeleton::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, var(--line), transparent); animation: shimmer 1.6s ease-in-out infinite; }
 
 /* Altezza dell'app. Nel browser segue la barra degli indirizzi (dvh). Installata si usa vh:

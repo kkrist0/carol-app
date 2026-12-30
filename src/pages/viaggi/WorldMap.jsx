@@ -76,7 +76,7 @@ export function WorldMap({ trips, wishlist = [], onSelectTrip, onSelectCountry, 
   const inv = 1 / view.k;
 
   return (
-    <div className="theme-dark-surface relative rounded-2xl overflow-hidden border border-line" style={{ height }}>
+    <div className="theme-dark-surface relative rounded-2xl overflow-hidden shadow-card" style={{ height }}>
       <svg ref={svgRef} viewBox={vb} preserveAspectRatio="xMidYMid slice" className="w-full h-full touch-none select-none cursor-grab active:cursor-grabbing"
         onWheel={onWheel} onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={onUp}
         onTouchStart={onDown} onTouchMove={onMove} onTouchEnd={onUp}>

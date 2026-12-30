@@ -240,7 +240,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
       ) : (
         <>
           {esitoAgg && (
-            <Card className="p-4 mb-4 border-warn/40">
+            <Card className="p-4 mb-4 border border-warn/40">
               <div className="flex items-start gap-3">
                 <Info className="h-5 w-5 shrink-0 text-warn" aria-hidden="true" />
                 <div className="min-w-0 flex-1">

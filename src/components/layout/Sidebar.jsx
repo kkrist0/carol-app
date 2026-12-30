@@ -3,7 +3,7 @@ import { Logo } from "./Logo";
 
 export function Sidebar({ page, setPage, orderedNav, draggedNavId, desktop, user, onSignOut, signOutError, status }) {
   return (
-    <aside className="relative z-10 hidden md:flex flex-col w-[calc(14rem+env(safe-area-inset-left,0px))] shrink-0 p-5 pl-[max(1.25rem,env(safe-area-inset-left,0px))] pt-[max(1.25rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] gap-1 border-r border-line bg-card shadow-card h-full overflow-y-auto overflow-x-hidden">
+    <aside className="relative z-10 hidden md:flex flex-col w-[calc(14rem+env(safe-area-inset-left,0px))] shrink-0 p-5 pl-[max(1.25rem,env(safe-area-inset-left,0px))] pt-[max(1.25rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] gap-1 bg-card shadow-card h-full overflow-y-auto overflow-x-hidden">
       <div className="flex items-center gap-3 mb-4 px-1">
         <Logo size={32} />
         <span className="font-display text-xl text-ink leading-none">Carol</span>

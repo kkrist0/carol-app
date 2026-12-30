@@ -270,7 +270,7 @@ const TripCard = memo(function TripCard({ trip, spesa, speso, onOpen, onHighligh
   const badge = { passato: "Completato", corso: "In corso", futuro: "In programma" }[status];
   const accent = CONTINENT_COLORS[countryRegion(trip.paese)] || trip.colore;
   return (
-    <div className={`cursor-pointer overflow-hidden rounded-2xl border bg-card shadow-card transition-colors hover:border-edge ${active ? "border-accent" : "border-line"}`} onMouseEnter={onHighlight} onClick={onOpen}>
+    <div className={`cursor-pointer overflow-hidden rounded-2xl border bg-card shadow-card transition hover:shadow-raised ${active ? "border-accent" : "border-transparent"}`} onMouseEnter={onHighlight} onClick={onOpen}>
       {/* senza foto niente copertina vuota: la scheda resta bassa */}
       {trip.cover && (
         <div className="theme-dark-surface relative h-32 overflow-hidden" style={{ background: `linear-gradient(135deg, ${trip.colore}55, transparent), #1e1e21` }}>

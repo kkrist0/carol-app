@@ -23,7 +23,7 @@ export function AccountSetup({ email, legacyData, onComplete, onSignOut }) {
 
   return (
     <main className="min-h-screen bg-page text-ink flex items-center justify-center p-4">
-      <section className="w-full max-w-lg rounded-3xl border border-line bg-card p-6 sm:p-7">
+      <section className="w-full max-w-lg rounded-3xl bg-card shadow-card p-6 sm:p-7">
         <p className="flex items-center gap-2"><Logo size={32} /><span className="font-display text-xl text-ink">Carol</span></p>
         <h1 className="mt-6 font-display text-2xl text-ink">Configura il tuo spazio</h1>
         <p className="mt-2 text-sm text-muted">

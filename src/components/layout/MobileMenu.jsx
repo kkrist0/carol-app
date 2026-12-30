@@ -35,7 +35,7 @@ export function MobileMenu({ page, setPage, orderedNav, draggedNavId, mobile, gr
       <button
         type="button"
         aria-label="Chiudi menu"
-        className="absolute inset-0 w-full border-0 bg-black/60 p-0"
+        className="absolute inset-0 w-full border-0 bg-black/60 p-0 backdrop-blur-sm"
         style={{ animation: "fadeIn .2s both" }}
         onClick={onClose}
       />

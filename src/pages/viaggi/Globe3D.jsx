@@ -219,7 +219,7 @@ export function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, he
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div className="relative h-[340px] overflow-hidden rounded-2xl border border-line bg-card shadow-card sm:h-[472px] lg:h-auto lg:min-h-0 lg:flex-1">
+      <div className="relative h-[340px] overflow-hidden rounded-2xl bg-card shadow-card sm:h-[472px] lg:h-auto lg:min-h-0 lg:flex-1">
         <div ref={holder} className="absolute inset-x-0 top-0 bottom-8" />
 
         {status === "loading" && (
