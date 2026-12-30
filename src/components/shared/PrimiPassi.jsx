@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { ACCOUNT_TYPES, CATEGORY_GROUPS, COLOR_SET } from "../../config/constants";
+import { ACCOUNT_TYPES, COLOR_SET } from "../../config/constants";
 import { parseNumber, uid } from "../../utils/helpers";
 import { cents } from "../../utils/finance";
 import { BtnPrimary } from "../ui/Buttons";
 import { Input, Label, Select } from "../ui/Forms";
+
+// il primo movimento è una spesa: gli altri gruppi si aggiungono poi in Categorie
+const GRUPPI_SPESA = ["Needs", "Wants"];
 
 const Passo = ({ numero, fatto, titolo, children }) => (
   <li className="flex gap-3">
@@ -21,7 +24,7 @@ const Passo = ({ numero, fatto, titolo, children }) => (
 /** Senza un conto e una categoria non si registra nulla: si creano qui, senza cambiare pagina. */
 export function PrimiPassi({ data, update }) {
   const [f, setF] = useState({ nome: "", tipo: ACCOUNT_TYPES[0], saldo: "" });
-  const [c, setC] = useState({ nome: "", gruppo: CATEGORY_GROUPS[0] });
+  const [c, setC] = useState({ nome: "", gruppo: GRUPPI_SPESA[0] });
   const conto = data.accounts.length > 0;
   const categorie = data.categories.length > 0;
 
@@ -62,9 +65,9 @@ export function PrimiPassi({ data, update }) {
       <Passo numero={2} fatto={categorie} titolo="La tua prima categoria">
         <form onSubmit={creaCategoria} className="grid gap-4 sm:grid-cols-2">
           <div><Label>Nome della categoria</Label><Input required placeholder="Es. Spesa" value={c.nome} onChange={(e) => setC({ ...c, nome: e.target.value })} /></div>
-          <div><Label>Gruppo</Label><Select value={c.gruppo} onChange={(e) => setC({ ...c, gruppo: e.target.value })}>{CATEGORY_GROUPS.map((g) => <option key={g}>{g}</option>)}</Select></div>
+          <div><Label>Gruppo</Label><Select value={c.gruppo} onChange={(e) => setC({ ...c, gruppo: e.target.value })}>{GRUPPI_SPESA.map((g) => <option key={g}>{g}</option>)}</Select></div>
           <BtnPrimary type="submit" className="sm:col-span-2 sm:justify-self-start">Crea la categoria</BtnPrimary>
-          <p className="text-sm text-muted sm:col-span-2">Le altre si aggiungono nella pagina Categorie.</p>
+          <p className="text-sm text-muted sm:col-span-2">Nella pagina Categorie potrai poi crearne altre: per le spese, per gli investimenti e per le entrate.</p>
         </form>
       </Passo>
     </ol>

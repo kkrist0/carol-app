@@ -514,7 +514,35 @@ test("eliminando anche i rimborsi di un credito collegato la spesa torna intera"
   removeCredit(d, "c", true);
   const spesa = d.transactions.find((t) => t.id === "s");
   assert.deepEqual([spesa.importo, spesa.deletedAt, spesa.tags, d.credits.length], [20, undefined, [], 0]);
-  assert.ok(d.transactions.find((t) => t.id === "r").deletedAt);
+  assert.equal(d.transactions.find((t) => t.id === "r"), undefined);
   assert.ok(d.transactions.find((t) => t.id === "x").deletedAt);
+});
+
+test("un credito eliminato non lascia nel cestino trasferimenti che conterebbero due volte", () => {
+  const nuovo = () => {
+    const d = {
+      accounts: [{ id: "carta" }, { id: "banca" }], categories: [],
+      transactions: [{ id: "s", tipo: "spesa", importo: 20, data: "2026-01-05", conto: "carta", tags: [] }],
+      credits: [{ id: "c", persona: "Ada", importo: 10, riscosso: 0, movimentoId: "s" }],
+    };
+    collectCredit(d, "c", { importo: 10, data: "2026-02-01", conto: "banca", id: "r" });
+    return d;
+  };
+  const trasferimento = (d) => d.transactions.find((t) => t.id === "r");
+
+  // già nel cestino per un "Riapri": sparisce anche eliminando solo il credito, e Annulla lo rimette
+  const riaperto = nuovo();
+  reopenCredit(riaperto, "c");
+  const prima = structuredClone({ credits: riaperto.credits, expenses: riaperto.transactions });
+  removeCredit(riaperto, "c", false);
+  assert.equal(trasferimento(riaperto), undefined);
+  undoCollections(riaperto, prima, []);
+  assert.deepEqual(riaperto.transactions, prima.expenses);
+
+  // spesa cestinata a mano: l'importo non risale, quindi il trasferimento resta recuperabile
+  const cestinata = nuovo();
+  cestinata.transactions.find((t) => t.id === "s").deletedAt = "x";
+  removeCredit(cestinata, "c", true);
+  assert.ok(trasferimento(cestinata).deletedAt);
 });
 

@@ -116,8 +116,8 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
     setConfirmDlg({
       title: "Eliminare il credito?",
       msg: annullabili
-        ? `Il credito di ${credit.persona} ha rimborsi per ${eur(credit.riscosso)}. Eliminando solo il credito i saldi restano come sono; eliminando anche i rimborsi, i loro movimenti vanno nel cestino${spesa ? " e la spesa collegata torna come prima" : ""}.`
-        : `Il credito di ${credit.persona} viene eliminato.${credit.riscosso > 0 ? " Il rimborso registrato resta nei movimenti." : ""}`,
+        ? `Il credito di ${credit.persona} ha rimborsi per ${eur(credit.riscosso)}. Eliminando solo il credito i saldi restano come sono; eliminando anche i rimborsi, i loro movimenti vengono tolti${usableExpense(spesa) ? " e la spesa collegata torna come prima" : ""}.`
+        : `Il credito di ${credit.persona} viene eliminato.${credit.riscosso > 0 && !credit.movimentoId ? " Il rimborso registrato resta nei movimenti." : ""}`,
       ok: annullabili ? "Elimina solo il credito" : "Elimina credito",
       onOk: elimina(false),
       altro: annullabili ? { ok: "Elimina anche i rimborsi", onOk: elimina(true) } : null,

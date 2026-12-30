@@ -329,8 +329,10 @@ export function collectCredit(d, creditId, { importo, data, conto, id = uid(), e
 
 /** Annulla rimborsi appena registrati: crediti e spese tornano quelli di `prima`, i movimenti `ids` spariscono. */
 export function undoCollections(d, { credits, expenses }, ids) {
-  d.transactions = d.transactions.filter((t) => !ids.includes(t.id)).map((t) => expenses.find((e) => e.id === t.id) || t);
-  // quelli eliminati nel frattempo tornano in coda
+  const restanti = d.transactions.filter((t) => !ids.includes(t.id)).map((t) => expenses.find((e) => e.id === t.id) || t);
+  // quelli eliminati nel frattempo tornano
+  const tolti = expenses.filter((e) => !d.transactions.some((t) => t.id === e.id));
+  d.transactions = [...restanti, ...tolti].sort((a, b) => b.data.localeCompare(a.data));
   d.credits = [...d.credits.map((c) => credits.find((p) => p.id === c.id) || c), ...credits.filter((p) => !d.credits.some((c) => c.id === p.id))];
 }
 
@@ -353,11 +355,11 @@ export function reopenCredit(d, creditId, now = new Date().toISOString()) {
 export function removeCredit(d, creditId, conRimborsi, now = new Date().toISOString()) {
   const credit = d.credits.find((c) => c.id === creditId);
   if (!credit) return;
-  if (conRimborsi) {
-    reopenCredit(d, creditId, now);
-    // non collegati, o con la spesa non più disponibile: restano solo i movimenti da togliere
-    for (const t of d.transactions) if (t.creditoId === creditId && !t.deletedAt) t.deletedAt = now;
-  }
+  if (conRimborsi) reopenCredit(d, creditId, now);
+  // un trasferimento già nel cestino ha restituito l'importo alla spesa: ripristinato senza credito conterebbe due volte
+  d.transactions = d.transactions.filter((t) => !(t.creditoId === creditId && t.tipo === "trasferimento" && t.deletedAt));
+  // non collegati, o con la spesa non più disponibile: restano solo i movimenti da togliere
+  if (conRimborsi) for (const t of d.transactions) if (t.creditoId === creditId && !t.deletedAt) t.deletedAt = now;
   d.credits = d.credits.filter((c) => c.id !== creditId);
   if (credit.movimentoId) refreshCreditTag(d, credit.movimentoId);
 }
