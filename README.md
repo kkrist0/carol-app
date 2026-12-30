@@ -55,9 +55,10 @@ Chi tiene già i conti su Google Fogli o Excel non deve ricopiarli uno a uno: in
 Il file si può far preparare a un assistente AI (Claude, ChatGPT, Gemini o altri):
 
 1. Copiare le istruzioni qui sotto.
-2. Compilare **Le mie scelte**: il periodo da estrarre, se avere un file unico o uno per mese e, se si vuole, due righe su come sono segnati i movimenti nel foglio.
-3. Dare all'assistente le istruzioni insieme al foglio, aperto nel browser o allegato.
-4. Controllare i totali che riporta e importare il file nell'app.
+2. Creare nella pagina **Conti** dell’app i conti che compaiono nel foglio: durante l’importazione si abbinano, non si creano. Le categorie invece si possono creare anche lì.
+3. Compilare **Le mie scelte**: il periodo da estrarre, se avere un file unico o uno per mese e, se si vuole, due righe su come sono segnati i movimenti nel foglio.
+4. Dare all'assistente le istruzioni insieme al foglio, aperto nel browser o allegato.
+5. Controllare i totali che riporta e importare il file nell'app.
 
 > [!WARNING]
 > **L'assistente AI legge il foglio, con tutti i dati finanziari personali che contiene.** Prima di darglielo, verificare come il servizio scelto conserva e usa i dati, e fornire una copia senza ciò che non serve ai movimenti (per esempio IBAN, numeri di carta o password).
@@ -125,7 +126,7 @@ Sotto, una riga per ogni movimento.
 |---|---|
 | Data | `GG/MM/AAAA`, con l'anno di quattro cifre. |
 | Tipo | `spesa`, `entrata` oppure `trasferimento`. |
-| Categoria | La categoria del foglio. Vuota per i trasferimenti, obbligatoria per gli altri. Per le spese, se il foglio segna anche il gruppo (Needs, Wants o Investimenti, o parole come necessità e desideri), aggiungilo dopo il nome con uno spazio: `Alimentari Needs`, `Alimentari Wants`. Se non è segnato, lascia solo il nome: non dedurlo. |
+| Categoria | La categoria del foglio. Vuota per i trasferimenti, obbligatoria per gli altri. Per le spese, se il foglio segna anche il gruppo, aggiungilo dopo il nome con uno spazio, scritto sempre `Needs`, `Wants` o `Investimenti` anche se il foglio usa altre parole (necessità diventa `Needs`, desideri diventa `Wants`): `Alimentari Needs`, `Alimentari Wants`. Se non è segnato, lascia solo il nome: non dedurlo. |
 | Conto | Da quale conto escono i soldi (spese e trasferimenti) o su quale entrano (entrate). Sempre obbligatorio. |
 | Importo | In euro, sempre maggiore di zero, senza il segno meno, con due decimali. Il verso lo indica `Tipo`. |
 | Metodo | Lascia vuoto: lo scelgo durante l'importazione. |
