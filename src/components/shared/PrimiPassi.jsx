@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { ACCOUNT_TYPES, COLOR_SET, STARTER_CATEGORIES } from "../../config/constants";
+import { ACCOUNT_TYPES, CATEGORY_GROUPS, COLOR_SET } from "../../config/constants";
 import { parseNumber, uid } from "../../utils/helpers";
 import { cents } from "../../utils/finance";
-import { BtnGhost, BtnPrimary } from "../ui/Buttons";
+import { BtnPrimary } from "../ui/Buttons";
 import { Input, Label, Select } from "../ui/Forms";
 
 const Passo = ({ numero, fatto, titolo, children }) => (
@@ -21,6 +21,7 @@ const Passo = ({ numero, fatto, titolo, children }) => (
 /** Senza un conto e una categoria non si registra nulla: si creano qui, senza cambiare pagina. */
 export function PrimiPassi({ data, update }) {
   const [f, setF] = useState({ nome: "", tipo: ACCOUNT_TYPES[0], saldo: "" });
+  const [c, setC] = useState({ nome: "", gruppo: CATEGORY_GROUPS[0] });
   const conto = data.accounts.length > 0;
   const categorie = data.categories.length > 0;
 
@@ -39,10 +40,14 @@ export function PrimiPassi({ data, update }) {
       return d;
     });
   };
-  const creaCategorie = () => update((d) => {
-    if (!d.categories.length) d.categories = STARTER_CATEGORIES.map((c, i) => ({ ...c, id: uid(), ordine: i, sottocategorie: [] }));
-    return d;
-  });
+  const creaCategoria = (e) => {
+    e.preventDefault();
+    if (!c.nome.trim()) return;
+    update((d) => {
+      d.categories.push({ id: uid(), nome: c.nome.trim(), gruppo: c.gruppo, colore: COLOR_SET[0], sottocategorie: [], ordine: 0 });
+      return d;
+    });
+  };
 
   return (
     <ol className="space-y-6">
@@ -54,9 +59,13 @@ export function PrimiPassi({ data, update }) {
           <BtnPrimary type="submit" className="sm:col-span-3 sm:justify-self-start">Crea il conto</BtnPrimary>
         </form>
       </Passo>
-      <Passo numero={2} fatto={categorie} titolo="Le categorie di spesa">
-        <p className="mb-2 text-sm text-muted">Parti da {STARTER_CATEGORIES.length} categorie comuni: puoi rinominarle o toglierle quando vuoi.</p>
-        <BtnGhost type="button" onClick={creaCategorie}>Aggiungi le categorie di base</BtnGhost>
+      <Passo numero={2} fatto={categorie} titolo="La tua prima categoria">
+        <form onSubmit={creaCategoria} className="grid gap-4 sm:grid-cols-2">
+          <div><Label>Nome della categoria</Label><Input required placeholder="Es. Spesa" value={c.nome} onChange={(e) => setC({ ...c, nome: e.target.value })} /></div>
+          <div><Label>Gruppo</Label><Select value={c.gruppo} onChange={(e) => setC({ ...c, gruppo: e.target.value })}>{CATEGORY_GROUPS.map((g) => <option key={g}>{g}</option>)}</Select></div>
+          <BtnPrimary type="submit" className="sm:col-span-2 sm:justify-self-start">Crea la categoria</BtnPrimary>
+          <p className="text-sm text-muted sm:col-span-2">Le altre si aggiungono nella pagina Categorie.</p>
+        </form>
       </Passo>
     </ol>
   );

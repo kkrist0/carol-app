@@ -16,12 +16,6 @@ export const ACCOUNT_TYPES = [
 export const SNAPSHOT_AUTO = "Autosalvataggio chiusura mercati";
 
 export const CATEGORY_GROUPS = ["Needs", "Wants", "Investimenti", "Entrate"];
-export const STARTER_CATEGORIES = [
-  ["Stipendio", "Entrate", "#86EFAC"], ["Altre entrate", "Entrate", "#5EEAD4"],
-  ["Casa", "Needs", "#8B9DF9"], ["Spesa", "Needs", "#93C5FD"], ["Trasporti", "Needs", "#67E8F9"], ["Salute", "Needs", "#FCA5A5"],
-  ["Ristoranti", "Wants", "#FDBA74"], ["Svago", "Wants", "#F9A8D4"], ["Shopping", "Wants", "#C4B5FD"], ["Viaggi", "Wants", "#FDE68A"],
-  ["Investimenti", "Investimenti", "#2DD4BF"],
-].map(([nome, gruppo, colore]) => ({ nome, gruppo, colore }));
 
 export function freshData() {
   return {
