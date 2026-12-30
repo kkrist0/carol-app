@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { confirmSent, recordSent, onceWithin, diffAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts, syncableState } from "./stateSync.js";
+import { confirmSent, recordSent, onceWithin, diffAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts, sameTabState, syncableState } from "./stateSync.js";
 import { SNAPSHOT_AUTO } from "../config/constants.js";
 
 test("uses populated cloud state on first sync without a baseline", () => {
@@ -245,4 +245,13 @@ test("un promemoria inviato non è un conflitto: lo storico è del server e \"\"
   const cambiato = mergeAppStates(base, { credits: [{ ...credito, importo: 2 }] }, remote);
   assert.deepEqual(cambiato.conflicts, []);
   assert.deepEqual([cambiato.state.credits[0].importo, cambiato.state.credits[0].remindersSent], [2, [voce]]);
+});
+
+test("un'altra scheda con un promemoria in più non ha gli stessi dati, anche se per la sincronizzazione sì", () => {
+  const credito = { id: "c", persona: "Ada", importo: 1, note: "" };
+  const senza = { credits: [credito] };
+  const con = { credits: [{ ...credito, remindersSent: [{ id: "log" }] }] };
+  assert.equal(sameTabState(senza, con), false);
+  assert.equal(sameTabState(con, structuredClone(con)), true);
+  assert.equal(sameTabState(senza, { credits: [{ id: "c", persona: "Ada", importo: 1 }] }), true);
 });

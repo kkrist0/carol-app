@@ -37,6 +37,23 @@ export const splitGroups = (v) => (v == null ? [] : String(v).split(/[|,]/).map(
 export const getCategoryGroups = (cat) => (cat ? splitGroups(cat.gruppo) : []);
 /** Gruppi di una categoria trascinata da `from` a `to`: cambia solo quello di partenza. */
 export const moveGroup = (groups, from, to) => [...new Set(groups.includes(from) ? groups.map((g) => (g === from ? to : g)) : [...groups, to])];
+/**
+ * Trascinamento in Categorie: scendendo nel suo gruppo va dopo quella su cui si lascia, altrimenti prima.
+ * `targetId` nullo = in fondo.
+ */
+export function moveCategory(d, id, fromGroup, targetId, targetGroup) {
+  if (id === targetId) return d;
+  const ordered = [...d.categories].sort((a, b) => a.ordine - b.ordine);
+  const from = ordered.findIndex((c) => c.id === id);
+  if (from < 0) return d;
+  const [moved] = ordered.splice(from, 1);
+  moved.gruppo = moveGroup(getCategoryGroups(moved), fromGroup, targetGroup).join("|");
+  const idx = ordered.findIndex((c) => c.id === targetId);
+  const dopo = fromGroup === targetGroup && idx >= from ? 1 : 0;
+  ordered.splice(idx < 0 ? ordered.length : idx + dopo, 0, moved);
+  ordered.forEach((c, i) => { c.ordine = i; });
+  return d;
+}
 /** Nome da mostrare: un rimborso senza categoria non è un movimento dimenticato. */
 export const categoryName = (t, cat) => cat?.nome || (t.tipo === "entrata" && t.tags?.includes("credito") ? "Rimborso" : "Senza categoria");
 export const getCategoryGroupLabel = (cat) => { const groups = getCategoryGroups(cat); return groups.length > 1 ? groups.join(" / ") : groups[0] || "Wants"; };

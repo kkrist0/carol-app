@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { applyQuotes, budgetStatus, dailyAverage, dueLabel, isInvestment, recategorize, matchesQuery, totals, upcomingPayments, suggestTx, oldPricesDate, staleQuotes, balancesAt, cents, collectCredit, creditsExceed, portfolioTimeline, addTradeIn, followCredit, undoCollections, reopenCredit, countsFrom, groupByYear, investedCost, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
-import { axisDate, dropCategory, escapeHtml, toCsv } from "./helpers.js";
+import { axisDate, dropCategory, escapeHtml, moveCategory, toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
 test("keeps the average cost after a partial sale", () => {
@@ -392,4 +392,23 @@ test("riaprire un credito non tocca la quota degli altri sulla stessa spesa, né
   d.transactions[0].deletedAt = "x";
   reopenCredit(d, "b");
   assert.equal(d.credits[1].riscosso, 5);
+});
+
+test("trascinare una categoria la sposta anche di un posto in giù, e in un altro gruppo la mette prima di quella scelta", () => {
+  const nuovi = () => ({ categories: [
+    { id: "a", gruppo: "Needs", ordine: 0 },
+    { id: "b", gruppo: "Needs", ordine: 1 },
+    { id: "c", gruppo: "Needs", ordine: 2 },
+    { id: "w", gruppo: "Wants", ordine: 3 },
+  ] });
+  const ordine = (d) => [...d.categories].sort((x, y) => x.ordine - y.ordine).map((c) => c.id).join("");
+  const muovi = (...args) => moveCategory(nuovi(), ...args);
+
+  assert.equal(ordine(muovi("a", "Needs", "b", "Needs")), "bacw");
+  assert.equal(ordine(muovi("c", "Needs", "a", "Needs")), "cabw");
+  assert.equal(ordine(muovi("a", "Needs", null, "Needs")), "bcwa");
+
+  const altrove = muovi("a", "Needs", "w", "Wants");
+  assert.equal(ordine(altrove), "bcaw");
+  assert.equal(altrove.categories.find((c) => c.id === "a").gruppo, "Wants");
 });

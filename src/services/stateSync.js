@@ -203,6 +203,14 @@ export function equalAppStates(left, right) {
   return sameValue(left, right);
 }
 
+// lo storico dei promemoria non conta come modifica, ma un'altra scheda deve riceverlo lo stesso
+const storico = (state) => JSON.stringify((state?.credits || []).map((c) => (c.remindersSent || []).map((r) => r.id)));
+
+/** Un'altra scheda ha qualcosa che questa non ha? */
+export function sameTabState(left, right) {
+  return sameValue(syncableState(left), syncableState(right)) && storico(left) === storico(right);
+}
+
 export function diffAppStates(base, next) {
   const upserts = {};
   const deletes = {};

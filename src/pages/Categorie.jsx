@@ -1,6 +1,6 @@
 import { useState, useRef, useMemo, useEffect } from "react";
 import { GripVertical, Plus, Trash2, X } from "lucide-react";
-import { budgetKey, dropCategory, eur, getCategoryGroups, moveGroup, renameSubcategory, uid } from "../utils/helpers";
+import { budgetKey, dropCategory, eur, getCategoryGroups, moveCategory, renameSubcategory, uid } from "../utils/helpers";
 import { CATEGORY_GROUPS } from "../config/constants";
 import { Card } from "../components/ui/Card";
 import { BtnPrimary, BtnGhost, BtnDanger } from "../components/ui/Buttons";
@@ -21,7 +21,8 @@ export function CategoriePage({
   setCatEditor,
   openMovimenti,
 }) {
-  const dragged = useRef(null); // { id, group }: la categoria trascinata e il gruppo da cui parte
+  const drag = useRef(null); // { id, group, pointer, x, y, y0, frame }
+  const [preso, setPreso] = useState(null);
   const [dragOver, setDragOver] = useState(null);
   const [groupsFor, setGroupsFor] = useState(null);
   const [subFor, setSubFor] = useState(null); // { cat, sub }: senza `sub` se ne aggiunge una
@@ -48,68 +49,51 @@ export function CategoriePage({
     return m;
   }, [data]);
 
-  const onDrop = (targetId, targetGroup) => {
-    const { id, group } = dragged.current || {};
-    dragged.current = null;
-    setDragOver(null);
-    if (!id || id === targetId) return;
-    update((d) => {
-      const ordered = [...d.categories].sort((a, b) => a.ordine - b.ordine);
-      const moved = ordered.find((c) => c.id === id);
-      if (!moved) return d;
-      const rest = ordered.filter((c) => c.id !== id);
-      moved.gruppo = moveGroup(getCategoryGroups(moved), group, targetGroup).join("|");
-      const idx = targetId
-        ? rest.findIndex((c) => c.id === targetId)
-        : rest.length;
-      rest.splice(idx < 0 ? rest.length : idx, 0, moved);
-      rest.forEach((c, i) => {
-        const orig = d.categories.find((x) => x.id === c.id);
-        orig.ordine = i;
-        orig.gruppo = c.gruppo;
-      });
-      return d;
-    });
-  };
-
-  // sul touch il trascinamento del browser non c'è: si parte dalla maniglia
-  const [mouse] = useState(() => window.matchMedia("(pointer: fine)").matches);
-  const dito = useRef(null); // { x, y, frame }
-  useEffect(() => () => cancelAnimationFrame(dito.current?.frame), []);
+  // un solo trascinamento per mouse, trackpad e dito: si parte dalla maniglia
+  useEffect(() => () => cancelAnimationFrame(drag.current?.frame), []);
   const sotto = ({ x, y }) => {
     const el = document.elementFromPoint(x, y);
     const group = el?.closest("[data-group]")?.dataset.group;
     return group ? { id: el.closest("[data-cat]")?.dataset.cat || null, group } : null;
   };
+  const molla = () => {
+    cancelAnimationFrame(drag.current?.frame);
+    drag.current = null;
+    setPreso(null);
+    setDragOver(null);
+  };
   const prendi = (e, id, group) => {
-    if (e.pointerType === "mouse") return;
+    if (e.button !== 0) return;
+    e.preventDefault(); // col mouse selezionerebbe il testo
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragged.current = { id, group };
-    setDragOver(id);
+    molla();
     const main = e.currentTarget.closest("main");
-    dito.current = { x: e.clientX, y: e.clientY };
-    // vicino ai bordi la pagina scorre anche a dito fermo
+    const mio = { id, group, pointer: e.pointerId, x: e.clientX, y: e.clientY, y0: e.clientY };
+    drag.current = mio;
+    setPreso(id);
+    setDragOver(id);
+    // vicino a un bordo la pagina scorre anche a dito fermo, ma solo se ci si è andati apposta
     const scorri = () => {
-      const { y } = dito.current;
-      if (y < 120) main.scrollTop -= 8;
-      else if (y > window.innerHeight - 120) main.scrollTop += 8;
-      dito.current.frame = requestAnimationFrame(scorri);
+      const passo = mio.y < 120 && mio.y < mio.y0 - 8 ? -8 : mio.y > window.innerHeight - 120 && mio.y > mio.y0 + 8 ? 8 : 0;
+      if (passo) {
+        main.scrollTop += passo;
+        setDragOver(sotto(mio)?.id ?? null);
+      }
+      mio.frame = requestAnimationFrame(scorri);
     };
     scorri();
   };
   const muovi = (e) => {
-    if (!dito.current) return;
-    Object.assign(dito.current, { x: e.clientX, y: e.clientY });
-    setDragOver(sotto(dito.current)?.id ?? null);
+    if (drag.current?.pointer !== e.pointerId) return;
+    Object.assign(drag.current, { x: e.clientX, y: e.clientY });
+    setDragOver(sotto(drag.current)?.id ?? null);
   };
   const lascia = (e) => {
-    if (!dito.current) return;
-    cancelAnimationFrame(dito.current.frame);
+    if (drag.current?.pointer !== e.pointerId) return;
+    const { id, group } = drag.current;
     const arrivo = e.type === "pointerup" && sotto({ x: e.clientX, y: e.clientY });
-    dito.current = null;
-    if (arrivo) return onDrop(arrivo.id, arrivo.group);
-    dragged.current = null;
-    setDragOver(null);
+    molla();
+    if (arrivo && arrivo.id !== id) update((d) => moveCategory(d, id, group, arrivo.id, arrivo.group));
   };
 
   const saveGroups = (cat, groups) => {
@@ -168,8 +152,8 @@ export function CategoriePage({
       {/* due colonne sugli schermi larghi: mentre trascini vedi dove arrivi */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {CATEGORY_GROUPS.map((g) => (
-        // tutto il riquadro riceve il trascinamento, non solo le righe
-        <div key={g} data-group={g} className="[&>*]:h-full" onDragOver={(e) => e.preventDefault()} onDrop={() => onDrop(null, g)}>
+        // si può lasciare su tutto il riquadro, non solo sulle righe
+        <div key={g} data-group={g} className="[&>*]:h-full">
         <Card className="p-4">
           <h2 className="mb-2 font-display text-lg text-ink">{g}</h2>
           <div className="space-y-1">
@@ -177,31 +161,14 @@ export function CategoriePage({
               <div
                 key={c.id}
                 data-cat={c.id}
-                draggable={mouse}
-                onDragStart={(e) => {
-                  e.stopPropagation();
-                  dragged.current = { id: c.id, group: g };
-                }}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setDragOver(c.id);
-                }}
-                onDragLeave={() =>
-                  setDragOver((x) => (x === c.id ? null : x))
-                }
-                onDrop={(e) => {
-                  e.stopPropagation();
-                  onDrop(c.id, g);
-                }}
-                className={`group p-2 rounded-xl cursor-grab active:cursor-grabbing transition-all border ${
+                className={`group p-2 rounded-xl transition-all border ${preso === c.id ? "opacity-50 " : ""}${
                   dragOver === c.id
                     ? "border-accent bg-accent-soft"
                     : "border-transparent hover:bg-field-muted"
                 }`}
               >
                 <div className="flex items-center gap-3">
-                <span aria-hidden="true" onPointerDown={(e) => prendi(e, c.id, g)} onPointerMove={muovi} onPointerUp={lascia} onPointerCancel={lascia} onContextMenu={(e) => e.preventDefault()} className="-mx-2 grid h-11 w-8 shrink-0 touch-none select-none place-items-center text-muted">
+                <span aria-hidden="true" onPointerDown={(e) => prendi(e, c.id, g)} onPointerMove={muovi} onPointerUp={lascia} onPointerCancel={lascia} onContextMenu={(e) => e.preventDefault()} className="-mx-2 grid h-11 w-8 shrink-0 cursor-grab touch-none select-none active:cursor-grabbing place-items-center text-muted">
                   <GripVertical className="h-4 w-4" />
                 </span>
                 <button type="button" onClick={() => setCatEditor({ cat: c })} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left">

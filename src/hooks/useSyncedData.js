@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BACKUP_PREFIX, DEFAULT_SYNC_CFG, freshData, STORAGE_KEY, SYNC_CFG_KEY } from "../config/constants";
 import { repository, SYNC_BASE_KEY, syncableState } from "../services/repository";
-import { equalAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts } from "../services/stateSync";
+import { equalAppStates, mergeAppStates, rebaseEdits, resolveAppStateConflicts, sameTabState } from "../services/stateSync";
 import { storage } from "../services/storage";
 import { normalize } from "../utils/normalize";
 
@@ -354,7 +354,7 @@ export function useSyncedData({ notify }) {
       }
       const saved = savedRef.current || current;
       savedRef.current = incoming;
-      if (equalAppStates(syncableState(current), syncableState(incoming))) return;
+      if (sameTabState(current, incoming)) return;
       // le modifiche non ancora salvate di questa scheda restano; senza, non c'è nulla da riscrivere
       if (equalAppStates(syncableState(current), syncableState(saved))) skipSave.current = true;
       const next = normalize({ ...current, ...rebaseEdits(saved, current, incoming) });
