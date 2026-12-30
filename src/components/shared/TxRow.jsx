@@ -21,8 +21,9 @@ const Account = ({ account, fallback }) => (
 );
 
 // `selected` c'è solo mentre si scelgono più movimenti: i trasferimenti non si scelgono.
+// `giorno` serve dove l'elenco non è diviso per data.
 // `importo` arriva già scritto: con `memo`, la riga non si accorgerebbe che è cambiata la valuta.
-export const TxRow = memo(function TxRow({ t, c, conto, contoDest, onEdit, selected, importo }) {
+export const TxRow = memo(function TxRow({ t, c, conto, contoDest, onEdit, selected, importo, giorno }) {
   const isIn = t.tipo === "entrata";
   const isTr = t.tipo === "trasferimento";
   const futuro = t.data > todayISO() ? (countsFrom(t) > todayISO() ? "in programma" : "già nel saldo") : null;
@@ -64,6 +65,7 @@ export const TxRow = memo(function TxRow({ t, c, conto, contoDest, onEdit, selec
         <>
           {futuro && <span className="shrink-0 rounded-full border border-edge px-2">{futuro}</span>}
           <span className="flex min-w-0 max-w-full items-center gap-2">
+            {giorno && <><span className="shrink-0">{giorno}</span><span aria-hidden="true" className="h-4 w-px shrink-0 bg-edge" /></>}
             {isTr ? (
               <>
                 <Account account={conto} fallback="?" />

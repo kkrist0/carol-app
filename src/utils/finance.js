@@ -1,5 +1,5 @@
 import { metodiEntrata, metodiSpesa } from "../config/constants.js";
-import { addMonthsMk, getCategoryGroups, getTxGroup, labelMkShort, monthKey, todayISO, uid, wordStartRegex } from "./helpers.js";
+import { addMonthsMk, getCategoryGroups, getTxGroup, labelMkShort, monthKey, parseBudgetKey, todayISO, uid, wordStartRegex } from "./helpers.js";
 /** Arrotonda al centesimo: 0,8 - (0,7 + 0,1) non deve lasciare un residuo. */
 export const cents = (value) => Math.round(value * 100) / 100;
 
@@ -34,6 +34,28 @@ export function totals(list, catById) {
     else if (t.tipo === "entrata") entrate += t.importo;
   }
   return { spese: cents(spese), investito: cents(investito), entrate: cents(entrate), saldo: cents(entrate - spese - investito) };
+}
+
+/** Quanto è stato speso di ogni budget con i movimenti del mese, e in tutto. */
+export function budgetStatus(budgets, monthTxs) {
+  const righe = Object.entries(budgets || {}).map(([key, limite]) => {
+    const { categoryId, subcategory } = parseBudgetKey(key);
+    const speso = monthTxs
+      .filter((t) => t.tipo === "spesa" && t.categoria === categoryId && (!subcategory || t.sottocategoria === subcategory))
+      .reduce((sum, t) => sum + t.importo, 0);
+    return { key, categoryId, subcategory, limite: Number(limite) || 0, speso: cents(speso) };
+  });
+  // una sottocategoria con il budget della categoria intera è già contata lì
+  const intere = new Set(righe.filter((r) => !r.subcategory).map((r) => r.categoryId));
+  const contate = righe.filter((r) => !r.subcategory || !intere.has(r.categoryId));
+  const somma = (campo) => cents(contate.reduce((sum, r) => sum + r[campo], 0));
+  return { righe, totale: somma("limite"), speso: somma("speso") };
+}
+
+/** Spesa media al giorno: il mese in corso conta fino a oggi, gli altri per intero. */
+export function dailyAverage(spese, mk, today) {
+  const [year, month] = mk.split("-").map(Number);
+  return spese / (mk === monthKey(today) ? Number(today.slice(8, 10)) : new Date(year, month, 0).getDate());
 }
 
 /** Movimenti per anno e mese, dal più recente; dentro il mese restano nell'ordine ricevuto. */
@@ -105,12 +127,17 @@ export function matchesQuery(t, testo, query) {
   return t.importo.toFixed(2).replace(".", ",").startsWith(q.replace(/\./g, ""));
 }
 
-/** Pagamenti attivi scaduti o in arrivo entro `giorni`, dal più vecchio. */
+/** Pagamenti attivi scaduti o in arrivo entro `giorni`, dal più vecchio; `volte` dice quante scadenze cadono nel periodo. */
 export function upcomingPayments(payments, today, giorni = 30) {
   const [year, month, day] = today.split("-").map(Number);
   const limite = todayISO(new Date(year, month - 1, day + giorni));
   return payments
     .filter((p) => p.attivo && p.prossimaData && p.prossimaData <= limite)
+    .map((p) => {
+      let volte = 0;
+      for (let data = p.prossimaData; data <= limite && volte < (p.rateRimanenti ?? Infinity); data = nextOccurrence(data, p.frequenza, p.giorno)) volte += 1;
+      return { ...p, volte };
+    })
     .sort((a, b) => a.prossimaData.localeCompare(b.prossimaData));
 }
 

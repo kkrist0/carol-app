@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyQuotes, dueLabel, isInvestment, recategorize, matchesQuery, totals, upcomingPayments, suggestTx, oldPricesDate, staleQuotes, balancesAt, cents, collectCredit, creditsExceed, portfolioTimeline, addTradeIn, followCredit, undoCollections, countsFrom, groupByYear, investedCost, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
+import { applyQuotes, budgetStatus, dailyAverage, dueLabel, isInvestment, recategorize, matchesQuery, totals, upcomingPayments, suggestTx, oldPricesDate, staleQuotes, balancesAt, cents, collectCredit, creditsExceed, portfolioTimeline, addTradeIn, followCredit, undoCollections, countsFrom, groupByYear, investedCost, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
 import { axisDate, dropCategory, escapeHtml, toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
@@ -172,6 +172,29 @@ test("upcoming payments include overdue ones and the next 30 days, whatever the 
     { id: "paused", attivo: false, prossimaData: "2026-12-30" },
   ];
   assert.deepEqual(upcomingPayments(payments, "2026-12-29").map((p) => p.id), ["overdue", "nextYear"]);
+});
+
+test("counts every time a payment falls due in the window", () => {
+  const volte = (p) => upcomingPayments([{ attivo: true, ...p }], "2026-12-30").map((x) => x.volte);
+  assert.deepEqual(volte({ prossimaData: "2027-01-01", frequenza: "weekly" }), [5]); // 1, 8, 15, 22, 29 gennaio
+  assert.deepEqual(volte({ prossimaData: "2027-01-01", frequenza: "weekly", rateRimanenti: 2 }), [2]);
+  assert.deepEqual(volte({ prossimaData: "2026-12-20", frequenza: "monthly", giorno: 20 }), [2]); // scaduto, più il 20 gennaio
+  assert.deepEqual(volte({ prossimaData: "2027-01-05", frequenza: "monthly", giorno: 5 }), [1]);
+});
+
+test("does not count a subcategory budget twice when the whole category has one", () => {
+  const spesa = (categoria, sottocategoria, importo) => ({ tipo: "spesa", categoria, sottocategoria, importo });
+  const txs = [spesa("casa", "Luce", 0.1), spesa("casa", "Luce", 0.2), spesa("casa", "", 60), spesa("svago", "Cinema", 30), { tipo: "entrata", categoria: "casa", importo: 99 }];
+  const { righe, totale, speso } = budgetStatus({ casa: 100, "casa::Luce": 0.3, "svago::Cinema": 20 }, txs);
+  assert.deepEqual(righe.map((r) => [r.key, r.speso]), [["casa", 60.3], ["casa::Luce", 0.3], ["svago::Cinema", 30]]);
+  assert.equal(totale, 120);
+  assert.equal(speso, 90.3);
+  assert.deepEqual(budgetStatus(undefined, txs), { righe: [], totale: 0, speso: 0 });
+});
+
+test("averages the current month up to today, a past month on all its days", () => {
+  assert.equal(dailyAverage(300, "2026-12", "2026-12-10"), 30);
+  assert.equal(dailyAverage(280, "2026-02", "2026-12-10"), 10);
 });
 
 test("says how close a due date is", () => {

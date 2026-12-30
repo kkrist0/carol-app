@@ -1,7 +1,8 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { Check, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
-import { axisDate, eur, firstYear, fmtDate, monthKey, todayISO, addMonthsMk, labelMk, labelMkShort, parseBudgetKey } from "../utils/helpers";
-import { countsFrom, applyQuotes, dueLabel, mtdWindow, oldPricesDate, staleQuotes, upcomingPayments } from "../utils/finance";
+import { axisDate, eur, firstYear, fmtDate, monthKey, todayISO, addMonthsMk, labelMk, labelMkShort } from "../utils/helpers";
+import { creditPersonKey } from "../utils/contacts";
+import { countsFrom, applyQuotes, budgetStatus, dailyAverage, dueLabel, mtdWindow, oldPricesDate, staleQuotes, upcomingPayments } from "../utils/finance";
 import { Card } from "../components/ui/Card";
 import { ChartTip } from "../components/charts/ChartTip";
 import { AreaChart, CartesianGrid, Area, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContainer } from "recharts";
@@ -10,7 +11,7 @@ import { useCarrieraStats } from "../hooks/useCarriera";
 import { marketData } from "../services/markets";
 import { MonthNavigator } from "../components/shared/MonthNavigator";
 import { CountEur, CountPct, EmptyState } from "../components/ui/Typography";
-import { TxList } from "../components/shared/TxList";
+import { TxRow } from "../components/shared/TxRow";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Segmented } from "../components/ui/Segmented";
 import { Meter } from "../components/ui/Meter";
@@ -20,9 +21,18 @@ import { AXIS, AXIS_Y, GRID, tinted } from "../components/charts/chartTheme";
 import { PrimiPassi } from "../components/shared/PrimiPassi";
 import { BtnGhost } from "../components/ui/Buttons";
 
+// in cima a ogni riquadro: il dato che conta, e in piccolo che cosa dice
+const Dato = ({ value, tone = "text-ink", children }) => (
+  <p className={`font-display text-2xl tabular-nums ${tone}`}>{value} <span className="font-sans text-sm font-normal text-muted">{children}</span></p>
+);
+
 export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, cur, series, chartRange, setChartRange, txs, catById, accById, data, update, setTxModal, setPage, openMovimenti }) {
-  const budgetEntries = Object.entries(data.budgets || {});
-  const monthTxs = useMemo(() => txs.filter((t) => monthKey(t.data) === selMonth).slice(0, 6), [txs, selMonth]);
+  const budget = budgetStatus(data.budgets, cur.mt);
+  const budgetOltre = budget.speso > budget.totale;
+  // prima gli sforati, dal più grave, poi quelli a cui resta meno
+  const vicini = [...budget.righe].sort((a, b) => (a.limite - a.speso) - (b.limite - b.speso)).slice(0, 4);
+  // quanti ne servono perché le due card affiancate finiscano alla stessa altezza (con più di 4 budget c'è anche "Vedi tutti")
+  const recenti = cur.mt.slice(0, budget.righe.length > 4 ? 5 : Math.max(3, vicini.length));
   const openCredits = useMemo(
     () => (data.credits || [])
       .filter((credit) => credit.importo > credit.riscosso)
@@ -30,6 +40,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
     [data.credits]
   );
   const creditsDue = openCredits.reduce((sum, credit) => sum + credit.importo - credit.riscosso, 0);
+  const persone = new Set(openCredits.map((credit) => creditPersonKey(credit.persona, credit.email))).size;
   // le scadenze guardano avanti da oggi, qualunque mese si stia sfogliando
   const inScadenza = useMemo(() => upcomingPayments(data.recurringPayments || [], todayISO()), [data.recurringPayments]);
   const primoAvvio = !data.accounts.length || (!data.categories.length && !txs.length);
@@ -229,7 +240,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
           <div className="lg:col-span-5">
             <div className="flex items-center gap-1">
-              <h2 className="text-sm text-muted">
+              <h2 className="font-display text-lg text-ink">
                 {isCurrentMonth ? "Patrimonio" : `Patrimonio a ${labelMkShort(selMonth)}`}
               </h2>
               {/* aggiorna solo sul mese in corso e se ci sono investimenti */}
@@ -247,7 +258,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
               )}
             </div>
 
-            <CountEur value={patrimonioVisualizzato} cls="mt-1 block break-words font-display text-[2.375rem] sm:text-5xl leading-none text-ink tabular-nums" />
+            <CountEur value={patrimonioVisualizzato} cls="mt-2 block break-words font-display text-[2.375rem] sm:text-5xl leading-none text-ink tabular-nums" />
 
             <p className={`mt-2 flex items-center gap-2 text-sm font-semibold tabular-nums ${deltaPatrimonio >= 0 ? "text-up" : "text-down"}`}>
               {deltaPatrimonio >= 0 ? <TrendingUp className="h-4 w-4" aria-hidden="true" /> : <TrendingDown className="h-4 w-4" aria-hidden="true" />}
@@ -328,7 +339,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
         </div>
       </Card>
 
-      <div className="mb-6">
+      <div className="mb-4">
         <StatGroup
           items={[
             { label: "Entrate del mese", value: numero(cur.entrate, "entrata", "Entrate"), tone: "text-up" },
@@ -339,65 +350,64 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
         />
       </div>
 
-      <section className="mb-4" aria-label="Crediti e pagamenti ricorrenti">
-        <h2 className="mb-4 font-display text-lg text-ink">Da tenere d’occhio</h2>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <Card className="p-4 sm:p-6 min-w-0">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-sm text-muted">Crediti da ricevere</h3>
-                <p className="mt-1 font-display text-2xl text-ink tabular-nums">{eur(creditsDue)}</p>
-              </div>
-              <button type="button" onClick={() => setPage("crediti")} className={openPage}>Apri</button>
-            </div>
-            <div className="mt-2 divide-y divide-line">
-              {openCredits.slice(0, 4).map((credit) => (
-                <ListRow
-                  key={credit.id}
-                  onClick={() => setPage("crediti")}
-                  title={credit.persona}
-                  meta={<span className="truncate">{credit.descrizione || "Credito aperto"}{credit.scadenza ? ` · entro ${fmtDate(credit.scadenza)}` : ""}</span>}
-                  trailing={<span className="shrink-0 text-body font-semibold text-ink tabular-nums">{eur(credit.importo - credit.riscosso)}</span>}
-                />
-              ))}
-              {openCredits.length === 0 && <p className="pt-2 text-sm text-muted">Non hai crediti aperti.</p>}
-              {openCredits.length > 4 && <button type="button" onClick={() => setPage("crediti")} className={openPage}>Vedi tutti i {openCredits.length} crediti</button>}
-            </div>
-          </Card>
+      <div className="mb-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card className="p-4 sm:p-6 min-w-0">
+          <div className="mb-1 flex items-center justify-between gap-3">
+            <h2 className="font-display text-lg text-ink">Crediti da ricevere</h2>
+            <button type="button" onClick={() => setPage("crediti")} className={openPage}>Apri</button>
+          </div>
+          <Dato value={eur(creditsDue)}>{persone > 0 && `da ${persone} ${persone === 1 ? "persona" : "persone"}`}</Dato>
+          <div className="mt-2 divide-y divide-line">
+            {openCredits.slice(0, 4).map((credit) => (
+              <ListRow
+                key={credit.id}
+                onClick={() => setPage("crediti")}
+                title={credit.persona}
+                meta={<span className="truncate">{credit.descrizione || "Credito aperto"}{credit.scadenza ? ` · entro ${fmtDate(credit.scadenza)}` : ""}</span>}
+                trailing={<span className="shrink-0 text-body font-semibold text-ink tabular-nums">{eur(credit.importo - credit.riscosso)}</span>}
+              />
+            ))}
+            {openCredits.length === 0 && <p className="pt-2 text-sm text-muted">Non hai crediti aperti.</p>}
+            {openCredits.length > 4 && <button type="button" onClick={() => setPage("crediti")} className={openPage}>Vedi tutti i {openCredits.length} crediti</button>}
+          </div>
+        </Card>
 
-          <Card className="p-4 sm:p-6 min-w-0">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-sm text-muted">Pagamenti ricorrenti in scadenza</h3>
-                <p className="mt-1 font-display text-2xl text-ink">{inScadenza.length} <span className="font-sans text-sm font-normal text-muted">{inScadenza.length === 1 ? "pagamento" : "pagamenti"} entro 30 giorni</span></p>
-              </div>
-              <button type="button" onClick={() => setPage("ricorrenti")} className={openPage}>Apri</button>
-            </div>
-            <div className="mt-2 divide-y divide-line">
-              {inScadenza.slice(0, 4).map((payment) => (
-                <ListRow
-                  key={payment.id}
-                  onClick={() => setPage("ricorrenti")}
-                  title={payment.nome}
-                  meta={<span className={payment.prossimaData < today ? "text-down" : ""}>{fmtDate(payment.prossimaData)} · {dueLabel(payment.prossimaData, today)}</span>}
-                  trailing={<span className="shrink-0 text-body font-semibold text-ink tabular-nums">{eur(payment.importo)}</span>}
-                />
-              ))}
-              {inScadenza.length === 0 && <p className="pt-2 text-sm text-muted">Nessun pagamento in scadenza nei prossimi 30 giorni.</p>}
-              {inScadenza.length > 4 && <button type="button" onClick={() => setPage("ricorrenti")} className={openPage}>Vedi tutti i {inScadenza.length} pagamenti</button>}
-            </div>
-          </Card>
-        </div>
-      </section>
+        <Card className="p-4 sm:p-6 min-w-0">
+          <div className="mb-1 flex items-center justify-between gap-3">
+            <h2 className="font-display text-lg text-ink">Pagamenti in scadenza</h2>
+            <button type="button" onClick={() => setPage("ricorrenti")} className={openPage}>Apri</button>
+          </div>
+          <Dato value={eur(inScadenza.reduce((sum, payment) => sum + payment.importo * payment.volte, 0))}>da pagare entro 30 giorni</Dato>
+          <div className="mt-2 divide-y divide-line">
+            {inScadenza.slice(0, 4).map((payment) => (
+              <ListRow
+                key={payment.id}
+                onClick={() => setPage("ricorrenti")}
+                title={payment.nome}
+                meta={<span className={payment.prossimaData < today ? "text-down" : ""}>{fmtDate(payment.prossimaData)} · {dueLabel(payment.prossimaData, today)}{payment.volte > 1 ? ` · ${payment.volte} volte in 30 giorni` : ""}</span>}
+                trailing={<span className="shrink-0 text-body font-semibold text-ink tabular-nums">{eur(payment.importo)}</span>}
+              />
+            ))}
+            {inScadenza.length === 0 && <p className="pt-2 text-sm text-muted">Nessun pagamento in scadenza nei prossimi 30 giorni.</p>}
+            {inScadenza.length > 4 && <button type="button" onClick={() => setPage("ricorrenti")} className={openPage}>Vedi tutti i {inScadenza.length} pagamenti</button>}
+          </div>
+        </Card>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         <Card className="lg:col-span-3 p-4 sm:p-6 min-w-0">
-          <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="mb-1 flex items-center justify-between gap-3">
             <h2 className="font-display text-lg text-ink">Movimenti del mese</h2>
-            <button type="button" onClick={() => openMovimenti({ pmode: "mese", pMk: selMonth })} className={openPage}>Apri</button>
+            <button type="button" onClick={() => delMese()} className={openPage}>Apri</button>
           </div>
-          <TxList txs={monthTxs} catById={catById} accById={accById} onEdit={setTxModal} />
-          {monthTxs.length === 0 && (
+          {cur.mt.length > 0 && <Dato value={eur(dailyAverage(cur.uscite, selMonth, today))}>di spesa media al giorno</Dato>}
+          <div className="mt-2 divide-y divide-line">
+            {recenti.map((t) => (
+              <TxRow key={t.id} t={t} c={catById[t.categoria]} conto={accById[t.conto]} contoDest={accById[t.contoDest]} onEdit={setTxModal} importo={eur(t.importo)} giorno={fmtDate(t.data).slice(0, -5)} />
+            ))}
+            {cur.mt.length > recenti.length && <button type="button" onClick={() => delMese()} className={openPage}>Vedi tutti i {cur.mt.length} movimenti</button>}
+          </div>
+          {cur.mt.length === 0 && (
             <div className="text-center">
               <EmptyState text={`Nessun movimento a ${labelMk(selMonth).toLowerCase()}.`} />
               <BtnGhost onClick={() => setTxModal({})}>Nuovo movimento</BtnGhost>
@@ -410,38 +420,39 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
             <h2 className="font-display text-lg text-ink">Budget del mese</h2>
             <button type="button" onClick={() => setPage("budget")} className={openPage}>Apri</button>
           </div>
-          <div className="divide-y divide-line">
-            {budgetEntries.map(([categoryId, limit]) => {
-              const { categoryId: parentCategoryId, subcategory } = parseBudgetKey(categoryId);
-              const budget = Number(limit) || 0;
-              const spent = cur.mt
-                .filter((t) => t.tipo === "spesa" && t.categoria === parentCategoryId && (!subcategory || t.sottocategoria === subcategory))
-                .reduce((sum, t) => sum + t.importo, 0);
-              const category = catById[parentCategoryId];
-              const over = spent > budget;
-              const color = over ? "var(--down)" : spent > budget * 0.8 ? "var(--warn)" : (category?.colore || "var(--muted)");
-              const name = `${category?.nome || parentCategoryId}${subcategory ? ` › ${subcategory}` : ""}`;
+          {budget.righe.length > 0 && (
+            <Dato value={eur(Math.abs(budget.totale - budget.speso))} tone={budgetOltre ? "text-down" : "text-ink"}>
+              {budgetOltre ? "oltre il limite di" : "rimasti su"} {eur(budget.totale)}
+            </Dato>
+          )}
+          <div className="mt-2 divide-y divide-line">
+            {vicini.map(({ key, categoryId, subcategory, limite, speso }) => {
+              const category = catById[categoryId];
+              const over = speso > limite;
+              const color = over ? "var(--down)" : speso > limite * 0.8 ? "var(--warn)" : (category?.colore || "var(--muted)");
+              const name = `${category?.nome || categoryId}${subcategory ? ` › ${subcategory}` : ""}`;
 
               return (
-                <div key={categoryId} className="py-3">
+                <div key={key} className="rounded-xl px-1 py-3">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3">
                     <span className="flex min-w-0 items-center gap-2 text-body text-ink">
                       <Dot color={color} />
                       <span className="min-w-0 break-words">{name}</span>
                     </span>
                     <span className={`ml-auto shrink-0 text-sm font-semibold tabular-nums ${over ? "text-down" : "text-ink"}`}>
-                      {over ? `sforato di ${eur(spent - budget)}` : `restano ${eur(budget - spent)}`}
+                      {over ? `sforato di ${eur(speso - limite)}` : `restano ${eur(limite - speso)}`}
                     </span>
                   </div>
-                  <Meter label={`Budget ${name}`} max={budget} segments={[{ key: "speso", value: spent, color }]} />
-                  <button type="button" onClick={() => delMese({ fCat: parentCategoryId, fTipo: "spesa", q: subcategory || "" })} aria-label={`Movimenti di ${name}`} className={`-mb-3 min-h-8 text-left text-xs hover:underline ${over ? "text-down" : "text-muted"}`}>
-                    Speso {eur(spent)} su {eur(budget)}
+                  <Meter label={`Budget ${name}`} max={limite} segments={[{ key: "speso", value: speso, color }]} />
+                  <button type="button" onClick={() => delMese({ fCat: categoryId, fTipo: "spesa", q: subcategory || "" })} aria-label={`Movimenti di ${name}`} className={`-mb-3 min-h-8 text-left text-xs hover:underline ${over ? "text-down" : "text-muted"}`}>
+                    Speso {eur(speso)} su {eur(limite)}
                   </button>
                 </div>
               );
             })}
+            {budget.righe.length > vicini.length && <button type="button" onClick={() => setPage("budget")} className={openPage}>Vedi tutti i {budget.righe.length} budget</button>}
           </div>
-          {budgetEntries.length === 0 && (
+          {budget.righe.length === 0 && (
             <div className="text-center">
               <EmptyState text="Nessun budget impostato." />
               <BtnGhost onClick={() => setPage("budget")}>Imposta un budget</BtnGhost>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, Flame, TrendingDown, TrendingUp, Trophy } from "lucide-react";
 import { addMonthsMk, endOfMonthIso, eur, firstYear, labelMk, labelMkShort, mkOf, monthKey, parseMk, pct, todayISO } from "../utils/helpers";
-import { isExpense, netWorthAt } from "../utils/finance";
+import { dailyAverage, isExpense, netWorthAt } from "../utils/finance";
 import { MESI, VIEW_PERIOD_KEY } from "../config/constants";
 import { storage } from "../services/storage";
 import { Card } from "../components/ui/Card";
@@ -116,13 +116,6 @@ export function Report({ txs, catById, monthStats, data, setTxModal, openMovimen
     return { prevMk, dSpese: a.uscite - b.uscite, pctSpese: b.uscite > 0 ? ((a.uscite - b.uscite) / b.uscite) * 100 : null, dEntrate: a.entrate - b.entrate };
   }, [mode, pMk, monthStats]);
 
-  const mediaGiorn = useMemo(() => {
-    if (mode !== "mese") return null;
-    const { y, m } = parseMk(pMk);
-    const days = pMk === nowMk ? new Date().getDate() : new Date(y, m + 1, 0).getDate();
-    return pStats.uscite / Math.max(1, days);
-  }, [mode, pMk, pStats, nowMk]);
-
   /* ---- sezione annuale, solo nella scheda Anno ---- */
   const annual = useMemo(() => {
     const now = new Date();
@@ -212,7 +205,7 @@ export function Report({ txs, catById, monthStats, data, setTxModal, openMovimen
             { label: "Spese", value: eur(pStats.uscite), tone: "text-down" },
             { label: "Investito", value: eur(pStats.inv) },
             { label: "Risparmio", value: eur(pStats.risparmio), tone: pStats.risparmio >= 0 ? "text-up" : "text-down", hint: "entrate − spese − investito" },
-            mode === "mese" ? { label: "Spesa media al giorno", value: eur(mediaGiorn || 0) }
+            mode === "mese" ? { label: "Spesa media al giorno", value: eur(dailyAverage(pStats.uscite, pMk, todayISO())) }
             : mode === "anno" ? { label: "Spesa media al mese", value: eur(annual.media) }
             : { label: "Liquidità a fine periodo", value: eur(patAt(periodEndIso)) },
           ]}

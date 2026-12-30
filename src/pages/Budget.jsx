@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { budgetKey, eur, getCategoryGroups, labelMk, monthKey, parseBudgetKey } from "../utils/helpers";
+import { budgetKey, eur, getCategoryGroups, labelMk, monthKey } from "../utils/helpers";
+import { budgetStatus } from "../utils/finance";
 import { Card } from "../components/ui/Card";
 import { Dot } from "../components/ui/ListRow";
 import { Input, Label, Select } from "../components/ui/Forms";
@@ -15,19 +16,11 @@ export function BudgetPage({ data, update, cur, catById, notify, selMonth, setSe
   const [form, setForm] = useState(null); // null | { key?, categoria, sotto, limite }
   const spendCats = data.categories.filter((c) => !getCategoryGroups(c).includes("Entrate"));
   const selectedCat = spendCats.find((c) => c.id === form?.categoria);
-  const righe = Object.entries(data.budgets || {}).map(([key, limite]) => {
-    const { categoryId, subcategory } = parseBudgetKey(key);
-    const speso = cur.mt
-      .filter((t) => t.tipo === "spesa" && t.categoria === categoryId && (!subcategory || t.sottocategoria === subcategory))
-      .reduce((s, t) => s + t.importo, 0);
-    const c = catById[categoryId];
-    return { key, limite, speso, c, categoryId, subcategory, nome: `${c?.nome || "Categoria eliminata"}${subcategory ? ` › ${subcategory}` : ""}` };
+  const { righe: budget, totale, speso } = budgetStatus(data.budgets, cur.mt);
+  const righe = budget.map((r) => {
+    const c = catById[r.categoryId];
+    return { ...r, c, nome: `${c?.nome || "Categoria eliminata"}${r.subcategory ? ` › ${r.subcategory}` : ""}` };
   });
-  // una sottocategoria con il budget della categoria intera è già contata lì
-  const intere = new Set(righe.filter((r) => !r.subcategory).map((r) => r.categoryId));
-  const contate = righe.filter((r) => !r.subcategory || !intere.has(r.categoryId));
-  const totale = contate.reduce((s, r) => s + r.limite, 0);
-  const speso = contate.reduce((s, r) => s + r.speso, 0);
 
   const salva = (e) => {
     e.preventDefault();
