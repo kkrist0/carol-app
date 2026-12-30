@@ -15,6 +15,8 @@ test("un importo non va a capo tra numero e simbolo, e le migliaia hanno sempre 
   assert.equal(eur(5, "USD", { USD: 1 }), "$\u00a05,00");
   assert.equal(eur(-400.8, "EUR"), "−400,80\u00a0€");
   assert.deepEqual([0, 950, -1500, 25250, 2e6].map(axisNumber), ["0", "950", "−1,5k", "25,25k", "2 M"]);
+  // un grafico piatto ha tacche a un euro l'una dall'altra: non devono uscire tutte uguali
+  assert.deepEqual([1899, 1900, 1901].map(axisNumber), ["1,899k", "1,9k", "1,901k"]);
 });
 
 test("le percentuali sono scritte all'italiana", () => {

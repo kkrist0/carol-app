@@ -153,7 +153,7 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
               <TripCard key={t.id} trip={t} spesa={st.speseByTrip[t.id] || 0} speso={eur(st.speseByTrip[t.id] || 0)} active={panelTrip?.id === t.id}
                 onOpen={() => setOpenTrip(t)} onHighlight={() => setSel(t.id)} />
             ))}
-            <button onClick={() => setEditTrip({})} className="grid min-h-52 place-items-center rounded-2xl border border-dashed border-edge text-muted transition-colors hover:border-accent hover:text-ink">
+            <button onClick={() => setEditTrip({})} className="grid min-h-28 place-items-center rounded-2xl border border-dashed border-edge text-muted transition-colors hover:border-accent hover:text-ink">
               <span className="flex flex-col items-center gap-1 text-sm"><Plus className="h-6 w-6" aria-hidden="true" />Nuovo viaggio</span>
             </button>
           </div>

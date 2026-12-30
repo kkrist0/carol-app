@@ -105,7 +105,7 @@ function Obiettivo({ g, conto, saldo, onMuovi, onEdit, notify }) {
       {conto ? <p className="mt-4 text-sm text-muted">Segue il saldo di {conto.nome}.</p> : <>
       <p className="mt-1 text-xs text-muted">Segnato a mano: i conti non cambiano.</p>
       <form onSubmit={(e) => { e.preventDefault(); muovi(1); }} noValidate className="mt-4 flex flex-wrap gap-2">
-        <div className="min-w-32 flex-1"><Input type="number" inputMode="decimal" min="0.01" step="0.01" aria-label={`Importo per ${g.nome}`} placeholder="Importo €" value={importo} onChange={(e) => setImporto(e.target.value)} /></div>
+        <div className="min-w-24 flex-1"><Input type="number" inputMode="decimal" min="0.01" step="0.01" aria-label={`Importo per ${g.nome}`} placeholder="0,00 €" value={importo} onChange={(e) => setImporto(e.target.value)} /></div>
         <BtnGhost type="button" onClick={() => muovi(-1)} disabled={!g.salvato}>Togli</BtnGhost>
         <BtnGhost type="submit">Aggiungi</BtnGhost>
       </form>

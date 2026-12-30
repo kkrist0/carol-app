@@ -92,6 +92,8 @@ body { background-color: var(--page); color: var(--ink); }
 
 /* superfici piene: finestre, menu, avvisi */
 .glass, .glass-strong { background: var(--card); }
+/* il filo sta sotto la riga: con l'angolo arrotondato si arriccerebbe alle estremità */
+.divide-y > :not(:last-child) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .card-hover { transition: border-color .2s; }
 .card-hover:hover { border-color: var(--edge); }
 

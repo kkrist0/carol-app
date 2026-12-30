@@ -257,7 +257,7 @@ export function Report({ txs, catById, monthStats, data, setTxModal, openMovimen
                 </PieChart>
               </ResponsiveContainer>
             </div>
-            <div className="grid flex-1 grid-cols-1 gap-y-2 text-sm sm:max-h-52 sm:overflow-y-auto sm:pr-1">
+            <div className="grid flex-1 grid-cols-1 gap-y-2 text-sm sm:max-h-72 sm:overflow-y-auto sm:pr-1">
               {donut.map((d) => {
                 // "Altro" e le categorie eliminate non hanno un elenco da aprire
                 const Riga = d.id ? "button" : "div";

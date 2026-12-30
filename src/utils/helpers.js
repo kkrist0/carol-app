@@ -152,7 +152,7 @@ export function axisNumber(val) {
   const n = val * (EXCHANGE_RATES[CURRENT_CURRENCY] ?? 1);
   const abs = Math.abs(n);
   const [divisore, sigla] = abs >= 1e6 ? [1e6, " M"] : abs >= 1000 ? [1000, "k"] : [1, ""];
-  const testo = (abs / divisore).toLocaleString("it-IT", { maximumFractionDigits: divisore === 1 ? 0 : 2 });
+  const testo = (abs / divisore).toLocaleString("it-IT", { maximumFractionDigits: divisore === 1 ? 0 : 3 });
   return `${n < 0 ? "−" : ""}${testo}${sigla}`;
 }
 

@@ -62,7 +62,7 @@ export function AssetModal({ open, asset, onClose, onSave }) {
         {!f.id && (
           <div className="relative">
             <Label>Cerca lo strumento</Label>
-            <Input value={ricerca} onChange={(e) => setRicerca(e.target.value)} placeholder="Scrivi VWCE, SWDA, CSSPX, EIMI, un ISIN o un nome…" />
+            <Input value={ricerca} onChange={(e) => setRicerca(e.target.value)} placeholder="VWCE, SWDA, un ISIN o un nome…" />
             {risultati.length > 0 && (
               <div className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-edge bg-raised shadow-raised" style={{ animation: "popIn .18s both" }}>
                 {risultati.map((e) => (

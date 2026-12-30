@@ -230,7 +230,7 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
 
         <div className="mb-4">
           <StatGroup
-            className="grid-cols-1 min-[360px]:grid-cols-3"
+            className="grid-cols-1 border border-line min-[360px]:grid-cols-3"
             items={[
               { label: "Speso", value: <CountEur value={totale} />, tone: pct > 100 ? "text-down" : "text-ink" },
               { label: "Budget", value: trip.budget > 0 ? eur(trip.budget) : "—" },
@@ -270,7 +270,7 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
               </p>
             )}
             <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-              <Card className="p-4">
+              <Card className="border border-line p-4">
                 <h3 className="mb-4 text-sm font-semibold text-muted">Spese per categoria</h3>
                 {byCat.length ? (
                   <ul className="space-y-4">
@@ -288,7 +288,7 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
                   <EmptyState text="Nessuna spesa registrata." />
                 )}
               </Card>
-              <Card className="p-4">
+              <Card className="border border-line p-4">
                 <h3 className="mb-2 text-sm font-semibold text-muted">Dove</h3>
                 <MiniMap
                   lat={trip.lat}
@@ -316,7 +316,7 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
               </Card>
             </div>
             {trip.note && (
-              <Card className="p-4">
+              <Card className="border border-line p-4">
                 <h3 className="mb-1 text-sm font-semibold text-muted">Note</h3>
                 <p className="text-sm text-ink whitespace-pre-wrap">
                   {trip.note}
