@@ -1,10 +1,10 @@
 import { memo, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Luggage, Plus } from "lucide-react";
 import { countryFlag, countryLabel, countryRegion, raggruppaViaggi } from "../services/geo";
-import { dayCount, daysTo, eur, fmtDate, todayISO, tripStatus, uid } from "../utils/helpers";
+import { dayCount, daysTo, eur, fmtDate, quanti, rinominaNoteViaggio, todayISO, tripStatus, uid } from "../utils/helpers";
 import { useTripStats } from "../hooks/useTrips";
 import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
-import { trashTrip } from "../utils/finance";
+import { restoreTrip, trashTrip } from "../utils/finance";
 import { statoDi } from "../utils/wishlist";
 import { Card } from "../components/ui/Card";
 import { CountEur } from "../components/ui/Typography";
@@ -18,7 +18,7 @@ import { TripDetail } from "./viaggi/TripDetail";
 import { TripModal } from "./viaggi/TripModal";
 import { TripStats } from "./viaggi/TripStats";
 
-export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
+export function ViaggiPage({ data, update, notify, setConfirmDlg, catById, onApriVoce }) {
   const [tab, setTab] = useState("mappa");
   const [openTrip, setOpenTrip] = useState(null);
   const [editTrip, setEditTrip] = useState(null);
@@ -31,7 +31,8 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
   );
   // un luogo prenotato ha già il segnaposto del suo viaggio
   const wishlist = useMemo(() => data.wishlist.filter((w) => w.tipo === "luogo" && statoDi(w, trips).stato === "sospeso"), [data.wishlist, trips]);
-  const st = useTripStats(trips, expenses);
+  const casa = data.settings?.casa;
+  const st = useTripStats(trips, expenses, casa);
   const sorted = useMemo(() => [...trips].sort((a, b) => (b.partenza || "").localeCompare(a.partenza || "")), [trips]);
   const prossimo = useMemo(() => [...trips].filter((t) => tripStatus(t) !== "passato").sort((a, b) => a.partenza.localeCompare(b.partenza))[0], [trips]);
   const annoCorr = String(new Date().getFullYear());
@@ -51,19 +52,32 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
       if (!d.trips) d.trips = [];
       const i = d.trips.findIndex((x) => x.id === t.id);
       const savedTrip = { ...t, id: t.id || uid() };
-      delete savedTrip.syncFinanza;
-      if (i >= 0) d.trips[i] = savedTrip; else d.trips.push(savedTrip);
+      if (i >= 0) {
+        if (d.trips[i].nome !== t.nome) rinominaNoteViaggio(d.transactions, d.trips[i], t.nome);
+        d.trips[i] = savedTrip;
+      } else d.trips.push(savedTrip);
       return d;
     });
     setEditTrip(null);
     notify(trips.some((x) => x.id === t.id) ? "Viaggio aggiornato" : `"${t.nome}" aggiunto`);
   };
-  const removeTrip = (t) => setConfirmDlg({
-    title: "Eliminare il viaggio?",
-    ok: "Elimina viaggio",
-    msg: `Eliminare il viaggio "${t.nome}" e le sue ${expenses.filter((e) => e.tripId === t.id).length} spese? Le spese vanno nel cestino.`,
-    onOk: () => { update((d) => { trashTrip(d, t.id); return d; }); setOpenTrip(null); setSel(null); notify("Viaggio eliminato"); },
-  });
+  const removeTrip = (t) => {
+    const n = expenses.filter((e) => e.tripId === t.id).length;
+    setConfirmDlg({
+      title: "Eliminare il viaggio?",
+      ok: "Elimina viaggio",
+      msg: `Il viaggio "${t.nome}" viene eliminato${n ? `, con ${quanti(n, "spesa che va", "spese che vanno")} nel cestino` : ""}.`,
+      onOk: () => {
+        update((d) => { trashTrip(d, t.id); return d; });
+        setEditTrip(null);
+        setSel(null);
+        notify(`"${t.nome}" eliminato`, { undo: () => {
+          update((d) => { restoreTrip(d, t.id, data); return d; });
+          notify(`"${t.nome}" ripristinato`);
+        } });
+      },
+    });
+  };
 
   // Logica Modalità Viaggio
   const isTravelMode = data?.settings?.travelMode || false;
@@ -98,7 +112,7 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
         <>
           {/* mappa + pannello laterale */}
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_20rem] gap-4 mb-4">
-            <Globe3D trips={trips} wishlist={wishlist} selectedTripId={panelTrip?.id} onSelectTrip={(t) => setSel(t.id)} height={typeof window !== "undefined" && window.innerWidth < 640 ? 340 : 470} />
+            <Globe3D trips={trips} wishlist={wishlist} selectedTripId={panelTrip?.id} onSelectTrip={(t) => setSel(t.id)} onSelectWish={onApriVoce} height={typeof window !== "undefined" && window.innerWidth < 640 ? 340 : 470} />
             <TripPanel trip={panelTrip} spesa={panelTrip ? st.speseByTrip[panelTrip.id] || 0 : 0} expenses={expenses} categoriesById={catById} vicini={vicini} onSfoglia={(t) => setSel(t.id)}
               onOpen={() => panelTrip && setOpenTrip(panelTrip)} onNew={() => setEditTrip({})} />
           </div>
@@ -110,7 +124,9 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
                 { label: "Spesa totale viaggi", value: eur(st.spesaTot), hint: `${eur(quest.spesa)} quest’anno` },
                 { label: "Paesi visitati", value: st.paesi, hint: quest.paesi ? `+${quest.paesi} quest’anno` : null },
                 { label: "Viaggi fatti", value: st.nViaggi, hint: quest.viaggi ? `+${quest.viaggi} quest’anno` : null },
-                { label: "Distanza percorsa", value: `${st.km.toLocaleString("it-IT")} km`, hint: `${st.giorni} giorni fuori` },
+                casa
+                  ? { label: "Distanza percorsa", value: `${st.km.toLocaleString("it-IT")} km`, hint: `${st.giorni} giorni fuori` }
+                  : { label: "Giorni fuori", value: st.giorni, hint: "per i km scegli la tua casa in Impostazioni" },
                 { label: "Media a viaggio", value: eur(st.mediaViaggio), hint: `${eur(st.mediaGiorno)} al giorno` },
               ]}
             />
@@ -129,15 +145,15 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
         </>
       )}
 
-      {tab === "statistiche" && <TripStats st={st} trips={trips} expenses={expenses} categoriesById={catById} />}
+      {tab === "statistiche" && <TripStats st={st} inProgramma={trips.length - st.nViaggi} categoriesById={catById} />}
 
-      {openTrip && <TripDetail trip={trips.find((x) => x.id === openTrip.id) || openTrip} {...{ data, update, notify, setConfirmDlg, catById }} onClose={() => setOpenTrip(null)} onEdit={() => { setEditTrip(trips.find((x) => x.id === openTrip.id)); setOpenTrip(null); }} onDelete={() => removeTrip(openTrip)} />}
-      <TripModal open={!!editTrip} trip={editTrip} onClose={() => setEditTrip(null)} onSave={saveTrip} />
+      {openTrip && <TripDetail trip={trips.find((x) => x.id === openTrip.id) || openTrip} {...{ data, update, notify, setConfirmDlg, catById }} onClose={() => setOpenTrip(null)} onEdit={() => { setEditTrip(trips.find((x) => x.id === openTrip.id)); setOpenTrip(null); }} />}
+      <TripModal open={!!editTrip} trip={editTrip} onClose={() => setEditTrip(null)} onSave={saveTrip} onDelete={() => removeTrip(editTrip)} casa={casa} />
     </div>
   );
 };
 
-/* pannello laterale: dettaglio rapido del viaggio selezionato sulla mappa, sempre della stessa altezza */
+/* pannello laterale: dettaglio rapido del viaggio selezionato sulla mappa, sul computer sempre della stessa altezza */
 function TripPanel({ trip, spesa, expenses, categoriesById, vicini, onSfoglia, onOpen, onNew }) {
   const tocco = useRef(null);
   const byCat = useMemo(() => {
@@ -153,7 +169,7 @@ function TripPanel({ trip, spesa, expenses, categoriesById, vicini, onSfoglia, o
   }, [trip, expenses, categoriesById]);
 
   if (!trip) return (
-    <Card className="flex h-[32rem] flex-col items-center justify-center p-4 sm:p-6 text-center">
+    <Card className="flex flex-col items-center justify-center p-6 text-center lg:h-[32rem]">
       <p className="text-body text-ink">Nessun viaggio ancora</p>
       <p className="text-xs text-muted mt-1 mb-4">Aggiungi il primo e comincia a riempire la mappa.</p>
       <BtnPrimary onClick={onNew}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo viaggio</BtnPrimary>
@@ -177,7 +193,7 @@ function TripPanel({ trip, spesa, expenses, categoriesById, vicini, onSfoglia, o
   };
 
   return (
-    <Card className="flex h-[32rem] flex-col overflow-hidden">
+    <Card className="flex flex-col overflow-hidden lg:h-[32rem]">
       <div className="contents" onTouchStart={(e) => { tocco.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }} onTouchEnd={fineTocco}>
       <div className={`theme-dark-surface relative shrink-0 ${trip.cover ? "h-32" : "h-14"}`} style={{ background: `linear-gradient(135deg, ${trip.colore}55, transparent), #1e1e21` }}>
         {trip.cover && <img key={trip.cover} src={trip.cover} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-80" onError={(e) => (e.currentTarget.style.display = "none")} />}
@@ -238,27 +254,27 @@ const TripCard = memo(function TripCard({ trip, spesa, speso, onOpen, onHighligh
   const badge = { passato: "Completato", corso: "In corso", futuro: "In programma" }[status];
   const accent = CONTINENT_COLORS[countryRegion(trip.paese)] || trip.colore;
   return (
-    <div className={`cursor-pointer overflow-hidden rounded-2xl border bg-card shadow-card transition hover:shadow-raised ${active ? "border-accent" : "border-transparent"}`} onMouseEnter={onHighlight} onClick={onOpen}>
+    <button type="button" className={`flex w-full flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-card transition hover:shadow-raised ${active ? "border-accent" : "border-transparent"}`} onMouseEnter={onHighlight} onClick={onOpen}>
       {/* senza foto niente copertina vuota: la scheda resta bassa */}
       {trip.cover && (
-        <div className="theme-dark-surface relative h-32 overflow-hidden" style={{ background: `linear-gradient(135deg, ${trip.colore}55, transparent), #1e1e21` }}>
+        <span className="theme-dark-surface relative block h-32 w-full shrink-0 overflow-hidden" style={{ background: `linear-gradient(135deg, ${trip.colore}55, transparent), #1e1e21` }}>
           <img src={trip.cover} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-80" onError={(e) => (e.currentTarget.style.display = "none")} />
           <span className="absolute right-3 top-3 rounded-full bg-black/70 px-2 py-1 text-xs text-ink">{badge}</span>
-        </div>
+        </span>
       )}
-      <div className="p-4">
-        <div className="flex items-center gap-2">
+      <span className="block w-full p-4">
+        <span className="flex items-center gap-2">
           <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: accent }} />
-          <h3 className="truncate text-body font-semibold text-ink">{trip.citta ? `${trip.citta}, ${countryLabel(trip.paese)}` : trip.nome}</h3>
-        </div>
-        <p className="mt-1 truncate text-xs text-muted">{fmtDate(trip.partenza)}, {gg} {gg === 1 ? "giorno" : "giorni"}{trip.persone > 1 ? `, ${trip.persone} persone` : ""}{!trip.cover && `, ${badge.toLowerCase()}`}</p>
-        <div className="mt-2 flex items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">
+          <span className="truncate text-body font-semibold text-ink">{trip.citta ? `${trip.citta}, ${countryLabel(trip.paese)}` : trip.nome}</span>
+        </span>
+        <span className="mt-1 block text-xs text-muted">{fmtDate(trip.partenza)}, {gg} {gg === 1 ? "giorno" : "giorni"}{trip.persone > 1 ? `, ${trip.persone} persone` : ""}{!trip.cover && `, ${badge.toLowerCase()}`}</span>
+        <span className="mt-2 flex items-center justify-between gap-3">
+          <span className="min-w-0 flex-1">
             {trip.budget > 0 && <Meter className="h-2" label={`${Math.round((spesa / trip.budget) * 100)}% del budget`} max={trip.budget} segments={[{ key: "speso", value: spesa, color: over ? "var(--down)" : accent }]} />}
-          </div>
+          </span>
           <span className={`shrink-0 text-body font-semibold tabular-nums ${over ? "text-down" : "text-ink"}`}>{speso}</span>
-        </div>
-      </div>
-    </div>
+        </span>
+      </span>
+    </button>
   );
 });

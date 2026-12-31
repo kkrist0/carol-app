@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
 import { eur, todayISO, uid } from "../../utils/helpers";
-import { BtnPrimary, BtnGhost } from "../../components/ui/Buttons";
-import { Input, Select, Label } from "../../components/ui/Forms";
+import { BtnPrimary, BtnGhost, BtnDanger } from "../../components/ui/Buttons";
+import { Input, Interruttore, Select, Label } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
 import { quotaTfrAnnua } from "../../hooks/useCarriera";
 
-export function JobModal({ open, job, onClose, onSave }) {
+export function JobModal({ open, job, onClose, onSave, onDelete }) {
   const [f, setF] = useState(null);
   useEffect(() => {
   if (!open) return;
@@ -147,33 +147,9 @@ export function JobModal({ open, job, onClose, onSave }) {
             l'anno, circa {eur(quotaTfrAnnua(ralNum) / 12)} al mese.
           </p>
         )}
-        <button
-          onClick={() => set("tfrInAzienda", !f.tfrInAzienda)}
-          className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all ${
-            f.tfrInAzienda
-              ? "bg-accent-soft border-accent"
-              : "bg-raised border-line"
-          }`}
-        >
-          <span
-            className={`w-10 rounded-full transition-all relative shrink-0 ${
-              f.tfrInAzienda
-                ? "bg-accent"
-                : "bg-field-muted"
-            }`}
-            style={{ height: 22 }}
-          >
-            <span
-              className={`absolute top-1 w-4.5 h-4.5 rounded-full bg-white transition-all ${
-                f.tfrInAzienda ? "left-5.5" : "left-1"
-              }`}
-            />
-          </span>
-          <span className="text-sm text-ink text-left">
-            TFR lasciato in azienda (se destinato a un fondo pensione,
-            disattiva)
-          </span>
-        </button>
+        <Interruttore checked={f.tfrInAzienda} onChange={(v) => set("tfrInAzienda", v)}>
+          TFR lasciato in azienda (se destinato a un fondo pensione, disattiva)
+        </Interruttore>
         <div>
           <Label>Note</Label>
           <Input
@@ -184,6 +160,7 @@ export function JobModal({ open, job, onClose, onSave }) {
         </div>
       </div>
       <div className="modal-actions flex justify-end gap-3 mt-6">
+        {f.id && <BtnDanger onClick={() => onDelete(job)} className="mr-auto">Elimina</BtnDanger>}
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
         <BtnPrimary
           onClick={() => {

@@ -1,24 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { respond, respondOptions } from "../_shared/mail-http.ts";
 import { previousClose } from "../_shared/previous-close.js";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
 
 const cache = new Map<string, { expiresAt: number; value: unknown }>();
 const requestsByUser = new Map<string, number[]>();
 const maxRequestsPerMinute = 120;
 const cacheTtlMs = 60_000;
 const maxCacheEntries = 500;
-
-function respond(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
 
 function validSymbol(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9.^=_-]{1,32}$/.test(value);
@@ -87,7 +75,7 @@ async function yahoo(symbol: string, action: string, days: number) {
 }
 
 Deno.serve(async (request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (request.method === "OPTIONS") return respondOptions();
   if (request.method !== "POST") return respond({ error: "Metodo non supportato." }, 405);
 
   const authorization = request.headers.get("Authorization");

@@ -21,7 +21,7 @@
   --muted: #a8acb0;
   --accent: #ff6ba6;
   --accent-ink: #ff6ba6;
-  --accent-soft: rgba(255, 107, 166, .1);
+  --accent-soft: rgba(255, 107, 166, .07);
   --on-accent: #1e1e21;
   --up: #4fcf8f;
   --down: #ff7a5c;
@@ -94,18 +94,16 @@ body { background-color: var(--page); color: var(--ink); }
 .glass, .glass-strong { background: var(--card); }
 /* il filo sta sotto la riga: con l'angolo arrotondato si arriccerebbe alle estremità */
 .divide-y > :not(:last-child) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.card-hover { transition: border-color .2s; }
-.card-hover:hover { border-color: var(--edge); }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
 ::selection { background: var(--accent-soft); }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: var(--edge); border-radius: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-.recharts-wrapper *:focus { outline: none !important; }
+/* niente contorno al tocco, ma da tastiera si deve vedere dove si è */
+.recharts-wrapper *:focus:not(:focus-visible) { outline: none; }
 
 /* ---------- Movimenti ---------- */
-@keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sheetIn { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: translateY(0); } }
 @media (min-width: 640px) {
@@ -134,7 +132,7 @@ body { background-color: var(--page); color: var(--ink); }
   .modal-sheet-content :is(.grid, .flex) > * { min-width: 0; max-width: 100%; }
   .modal-sheet :is(input, select, textarea) { box-sizing: border-box; min-width: 0; max-width: 100%; }
   .modal-sheet :is(input[type="date"], input[type="datetime-local"]) { display: block; width: 100%; min-width: 0; max-width: 100%; }
-  .modal-sheet :is(input:not([type]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="color"]):not([type="range"]):not([type="submit"]):not([type="reset"]):not([type="button"]):not([type="image"]), select, textarea) {
+  .modal-sheet :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="color"]):not([type="range"]):not([type="submit"]):not([type="reset"]):not([type="button"]):not([type="image"]), select, textarea) {
     width: 100%;
     min-height: 44px;
     font-size: 16px;
@@ -171,7 +169,9 @@ body { background-color: var(--page); color: var(--ink); }
   border-color: var(--down) !important; color: var(--down) !important;
 }
 .modal-sheet :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--down) !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--down) 25%, transparent); }
-.modal-sheet .modal-actions { position: sticky; bottom: -1rem; z-index: 2; padding: .75rem 0 1rem; margin-bottom: -1rem; background: var(--card); }
+.modal-sheet .modal-actions { position: sticky; bottom: -1rem; z-index: 2; padding: .75rem 0 1rem; margin-bottom: -1rem; background: var(--card);
+  /* copre anche ciò che sporge di lato, come l'anello del colore scelto */
+  box-shadow: -6px 0 0 var(--card), 6px 0 0 var(--card); }
 .modal-sheet-content { padding-bottom: 1rem; }
 
 /* ---------- Impalcatura ---------- */
@@ -179,7 +179,6 @@ body { background-color: var(--page); color: var(--ink); }
 .main-pad { padding-bottom: calc(max(1rem, env(safe-area-inset-bottom, 0px)) + 4.5rem); }
 @media (min-width: 768px) {
   .main-pad { padding-bottom: calc(max(2rem, env(safe-area-inset-bottom, 0px)) + 4rem); }
-  .fab-bottom { bottom: 2rem !important; }
 }
 @media (max-width: 767px) {
   .mobile-nav-sort-item { position: relative; -webkit-user-select: none; user-select: none; cursor: grab; }
@@ -239,6 +238,6 @@ html, body { height: 100%; height: 100dvh; touch-action: manipulation; }
 
 /* importi nelle schede strette: si rimpiccioliscono invece di andare a capo */
 .fit-box { container-type: inline-size; }
-.fit-amount { display: block; white-space: nowrap; font-size: min(var(--fit-max, 1.125rem), 16cqi); }
+.fit-amount { display: block; white-space: nowrap; font-size: max(12px, min(var(--fit-max, 1.125rem), var(--fit-cqi, 16cqi))); }
 
 input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--accent); }

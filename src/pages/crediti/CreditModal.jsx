@@ -6,35 +6,13 @@ import Modal from "../../components/ui/Modal";
 import { Segmented } from "../../components/ui/Segmented";
 import { contactFullName } from "../../utils/contacts";
 import { eur, fmtDate, uid } from "../../utils/helpers";
-import { matchesQuery, repaymentAccounts } from "../../utils/finance";
-
-function calculateAmountSplit(total, people) {
-  const totalCents = Math.round((Number(total) || 0) * 100);
-  const amounts = people.map((person) => person.manualAmount ? Math.round((Number(person.importo) || 0) * 100) : 0);
-  const automaticIndexes = people.reduce((indexes, person, index) => {
-    if (!person.manualAmount) indexes.push(index);
-    return indexes;
-  }, []);
-  const manualTotal = amounts.reduce((sum, amount) => sum + amount, 0);
-  const remainingCents = totalCents - manualTotal;
-  if (automaticIndexes.length && remainingCents >= 0) {
-    const baseCents = Math.floor(remainingCents / automaticIndexes.length);
-    const extraCents = remainingCents % automaticIndexes.length;
-    automaticIndexes.forEach((index, order) => {
-      amounts[index] = baseCents + (order < extraCents ? 1 : 0);
-    });
-  }
-  return {
-    amounts: amounts.map((amount) => amount / 100),
-    automaticCount: automaticIndexes.length,
-    unallocatedCents: totalCents - amounts.reduce((sum, amount) => sum + amount, 0),
-    remainingCents,
-  };
-}
+import { calculateAmountSplit, matchesQuery, repaymentAccounts } from "../../utils/finance";
 
 export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSave, onDelete }) {
+  // aperto da "Dividi con qualcuno" su una spesa: parte già da quel totale
+  const [daSpesa] = useState(() => !entry?.id && expenses.find((transaction) => transaction.id === entry?.movimentoId));
   const [form, setForm] = useState(() => ({
-    descrizione: entry?.descrizione || "",
+    descrizione: entry?.descrizione || daSpesa?.note || "",
     scadenza: entry?.scadenza || "",
     note: entry?.note || "",
     movimentoId: entry?.movimentoId || "",
@@ -46,19 +24,31 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
     email: entry?.email || "",
     contattoId: entry?.contattoId || "",
   }]);
-  const [amountMode, setAmountMode] = useState("individual");
-  const [totalAmount, setTotalAmount] = useState("");
+  const [amountMode, setAmountMode] = useState(daSpesa ? "equal" : "individual");
+  const [totalAmount, setTotalAmount] = useState(daSpesa ? daSpesa.importo.toFixed(2) : "");
+  const [conMe, setConMe] = useState(true);
   const [cerca, setCerca] = useState("");
   if (!entry) return null;
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   const collegata = expenses.find((transaction) => transaction.id === form.movimentoId);
   // le spese arrivano dalla più recente
   const trovate = expenses.filter((t) => !cerca.trim() || matchesQuery(t, t.note || "", cerca)).slice(0, cerca.trim() ? 6 : 3);
-  const split = calculateAmountSplit(totalAmount, people);
+  // la mia quota sta in fondo: conta nella divisione, ma non diventa un credito
+  const quote = conMe ? [...people, { manualAmount: false }] : people;
+  const split = calculateAmountSplit(totalAmount, quote);
+  const collega = (t) => {
+    setForm((current) => ({ ...current, movimentoId: t.id, descrizione: current.descrizione || t.note || "" }));
+    setTotalAmount((current) => current || t.importo.toFixed(2));
+  };
+  // quello che la spesa aveva riempito se ne va con lei
+  const scollega = () => {
+    setForm((current) => ({ ...current, movimentoId: "", descrizione: collegata && current.descrizione === collegata.note ? "" : current.descrizione }));
+    if (collegata && Number(totalAmount) === collegata.importo) setTotalAmount("");
+  };
   const setAmountModeAndValues = (mode) => {
     if (mode === "equal") {
       const currentTotal = people.reduce((sum, person) => sum + Math.max(0, Math.round((Number(person.importo) || 0) * 100)), 0);
-      setTotalAmount(currentTotal ? (currentTotal / 100).toFixed(2) : "");
+      if (!totalAmount && currentTotal) setTotalAmount((currentTotal / 100).toFixed(2));
       setPeople((current) => current.map((person) => ({ ...person, manualAmount: false })));
     } else {
       setPeople((current) => current.map((person, index) => ({
@@ -102,7 +92,7 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
         ? sum + Math.round((Number(person.importo) || 0) * 100)
         : sum
     ), 0);
-    const otherAutomaticCount = people.filter((person, personIndex) => personIndex !== index && !person.manualAmount).length;
+    const otherAutomaticCount = quote.filter((person, personIndex) => personIndex !== index && !person.manualAmount).length;
     return Math.max(1, totalCents - otherManualCents - otherAutomaticCount) / 100;
   };
   const resetPersonAmount = (index) => setPeople((current) => current.map((person, personIndex) => (
@@ -134,7 +124,7 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
     onSave(credits);
   };
   return (
-    <Modal open onClose={onClose} title={entry.id ? "Modifica credito" : "Nuovi crediti"}>
+    <Modal open onClose={onClose} title={entry.id ? "Modifica credito" : "Nuovo credito"}>
       <form onSubmit={save} className="space-y-4">
         <div className="space-y-4">
           <div>
@@ -151,8 +141,13 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
             {!entry.id && amountMode === "equal" && (
               <div className="mt-4">
                 <Label>Importo totale €</Label>
-                <Input required data-modal-invalid={String(splitIsInvalid)} type="number" min={(people.length / 100).toFixed(2)} step="0.01" value={totalAmount} onChange={(event) => setTotalAmount(event.target.value)} />
-                <p className="text-xs text-muted mt-1">Le quote automatiche si dividono equamente il residuo; gli eventuali centesimi residui vengono distribuiti per mantenere il totale esatto.</p>
+                <Input required data-modal-invalid={String(splitIsInvalid)} type="number" min={(quote.length / 100).toFixed(2)} step="0.01" value={totalAmount} onChange={(event) => setTotalAmount(event.target.value)} />
+                <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink">
+                  <input type="checkbox" className="h-4 w-4 shrink-0 accent-(--accent)" checked={conMe} onChange={(event) => setConMe(event.target.checked)} />
+                  Dividi anche con me
+                  {conMe && !splitIsInvalid && <span className="ml-auto text-muted">La tua parte: <span className="tabular-nums">{eur(split.amounts.at(-1))}</span></span>}
+                </label>
+                <p className="text-xs text-muted">Se cambi una quota, le altre si dividono il resto in parti uguali.</p>
               </div>
             )}
             {people.map((person, index) => (
@@ -181,15 +176,8 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
                   {entry.id || amountMode === "individual" ? (
                     <div><Label>Importo €</Label><Input required type="number" min="0.01" step="0.01" value={person.importo} onChange={(event) => setPerson(index, "importo", event.target.value)} /></div>
                   ) : (
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <Label>Quota €</Label>
-                        {person.manualAmount && (
-                          <button type="button" onClick={() => resetPersonAmount(index)} className="mb-1 text-xs text-accent-ink hover:text-accent-ink">
-                            Reset
-                          </button>
-                        )}
-                      </div>
+                    <div className="relative">
+                      <Label>Quota €</Label>
                       <Input
                         required
                         type="number"
@@ -199,6 +187,11 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
                         value={person.manualAmount ? person.importo : split.amounts[index].toFixed(2)}
                         onChange={(event) => setPerson(index, "importo", event.target.value)}
                       />
+                      {person.manualAmount && (
+                        <button type="button" onClick={() => resetPersonAmount(index)} className="absolute right-0 top-0.5 text-xs text-accent-ink after:absolute after:-inset-x-3 after:-top-4 after:bottom-0 hover:underline">
+                          Ripristina
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -245,7 +238,7 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
           {form.movimentoId ? (
             <div className="flex items-center gap-2 rounded-xl border border-line bg-raised px-3">
               <p className="min-w-0 flex-1 truncate py-2 text-sm text-ink">{collegata ? `${collegata.note || "Spesa"}, ${fmtDate(collegata.data)}, ${eur(collegata.importo)}` : "Movimento non disponibile"}</p>
-              <button type="button" disabled={Number(entry?.riscosso) > 0} onClick={() => set("movimentoId", "")} className="min-h-11 px-2 text-sm text-muted hover:text-ink disabled:opacity-40">Togli</button>
+              <button type="button" disabled={Number(entry?.riscosso) > 0} onClick={scollega} className="min-h-11 px-2 text-sm text-muted hover:text-ink disabled:opacity-40">Togli</button>
             </div>
           ) : !(Number(entry?.riscosso) > 0) && (
             <>
@@ -253,7 +246,7 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
               <ul className="mt-1 divide-y divide-line">
                 {trovate.map((t) => (
                   <li key={t.id}>
-                    <button type="button" onClick={() => set("movimentoId", t.id)} className="flex min-h-11 w-full items-center justify-between gap-3 px-1 text-left hover:bg-field-muted">
+                    <button type="button" onClick={() => collega(t)} className="flex min-h-11 w-full items-center justify-between gap-3 px-1 text-left hover:bg-field-muted">
                       <span className="min-w-0 truncate text-sm text-ink">{t.note || "Spesa"}</span>
                       <span className="shrink-0 text-xs tabular-nums text-muted">{fmtDate(t.data)}, {eur(t.importo)}</span>
                     </button>
@@ -271,7 +264,7 @@ export function CreditModal({ entry, expenses, accounts, contacts, onClose, onSa
         <div className="modal-actions flex justify-end gap-2 pt-2">
           {entry.id && <BtnDanger type="button" onClick={onDelete} className="mr-auto"><Trash2 className="h-4 w-4" aria-hidden="true" />Elimina</BtnDanger>}
           <BtnGhost type="button" onClick={onClose}>Annulla</BtnGhost>
-          <BtnPrimary type="submit" aria-disabled={splitIsInvalid} className={splitIsInvalid ? "opacity-40 cursor-not-allowed" : ""}>{entry.id ? "Salva credito" : "Aggiungi crediti"}</BtnPrimary>
+          <BtnPrimary type="submit" aria-disabled={splitIsInvalid} className={splitIsInvalid ? "opacity-40 cursor-not-allowed" : ""}>{entry.id ? "Salva credito" : people.length === 1 ? "Aggiungi credito" : "Aggiungi crediti"}</BtnPrimary>
         </div>
       </form>
     </Modal>

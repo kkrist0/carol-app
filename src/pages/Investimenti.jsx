@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { applyQuotes, oldPricesDate, addTradeIn, staleQuotes } from "../utils/finance";
 import { eur, fmtDate, monthKey, labelMk, todayISO, parseNumber } from "../utils/helpers";
 import { PALETTE, SNAPSHOT_AUTO } from "../config/constants";
@@ -42,8 +42,6 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
   const [snapshotMonth, setSnapshotMonth] = useState(monthKey(new Date()));
   const [snapshotValue, setSnapshotValue] = useState("");
   const [snapshotNote, setSnapshotNote] = useState("");
-  const mercatoCaricaRef = useRef(null);
-  const needAutoCarica = useRef(true);
 
   // all'apertura solo le quotazioni vecchie, senza avvisi: chi vuole l'esito tocca il pulsante
   useEffect(() => {
@@ -140,6 +138,8 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
     } });
   };
 
+  const deleteAsset = (a) => setConfirmDlg({ title: "Eliminare lo strumento?", ok: "Elimina strumento", msg: `Eliminare "${a.nome}" e ${a.ops.length === 1 ? "la sua operazione" : `le sue ${a.ops.length} operazioni`}? I movimenti collegati andranno nel cestino.`, onOk: () => { update((d) => { trashLinkedTx(d, d.trades.filter((t) => t.assetId === a.id)); d.assets = d.assets.filter((x) => x.id !== a.id); d.trades = d.trades.filter((t) => t.assetId !== a.id); delete d.quotes[a.id]; return d; }); setAssetModal(null); notify("Strumento eliminato"); } });
+
   const saveManualSnapshot = () => {
     const valore = parseNumber(snapshotValue);
     if (!snapshotMonth || !(valore > 0)) {
@@ -199,7 +199,6 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
     notify(falliti.length ? `Quotazioni aggiornate: ${ok}, non riuscite: ${falliti.length}` : `${ok} quotazioni aggiornate`);
   };
 
-  const plTone = (pf?.pl || 0) >= 0 ? "text-up" : "text-down";
   const prezziDel = oldPricesDate(pf?.aperte || [], todayISO());
 
   return (
@@ -219,15 +218,6 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
         <MercatoPanel 
           assets={assets} 
           notify={notify} 
-          onCaricaReady={(fn) => { 
-            mercatoCaricaRef.current = fn; 
-            if (needAutoCarica.current && fn) { 
-              try { fn(); } catch {
-                //ignoriamo le exception
-              } 
-              needAutoCarica.current = false; 
-            } 
-          }} 
           onAggiungi={(e, q) => {
             const esistente = assets.find((a) => (a.isin && a.isin === e.isin) || a.ticker === e.t);
             if (esistente) { setTradeModal({ assetId: esistente.id, prezzo: q?.prezzo || "" }); return; }
@@ -240,7 +230,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
       ) : (
         <>
           {esitoAgg && (
-            <Card className="p-4 mb-4 border border-warn/40">
+            <Card className="p-4 sm:p-6 mb-4 border border-warn/40">
               <div className="flex items-start gap-3">
                 <Info className="h-5 w-5 shrink-0 text-warn" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
@@ -263,7 +253,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                   <button 
                     key={e.t} 
                     onClick={() => setAssetModal({ nome: e.nome, ticker: e.t, isin: e.isin, tipo: "ETF", mercato: e.borsa, valuta: e.val, area: AREE?.includes(e.area) ? e.area : "Globale", settore: SETTORI?.includes(e.settore) ? e.settore : "Diversificato" })}
-                    className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-line bg-raised px-4 py-2 text-sm text-ink transition-colors hover:bg-field-muted"
+                    className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-line bg-raised px-4 py-2 text-left text-sm text-ink transition-colors hover:bg-field-muted"
                   >
                     <span className="min-w-0">{e.nome}</span><span className="shrink-0 text-xs text-muted">{e.t}</span>
                   </button>
@@ -301,11 +291,11 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
               {/* KPI Cards */}
               <div className="mb-4">
                 <StatGroup
+                  className="grid-cols-1 sm:grid-cols-3"
                   items={[
-                    { label: "Profitto o perdita", value: eur(pf?.pl || 0), hint: pct(pf?.plPct || 0), tone: plTone },
                     { label: "Rendimento annuo", value: pf?.annuo != null ? pct(pf.annuo, 1) : "—", hint: "stima annualizzata", tone: (pf?.annuo ?? 0) >= 0 ? "text-up" : "text-down" },
                     { label: "Dividendi incassati", value: eur(pf?.dividendi || 0), hint: "totale storico" },
-                    { label: "Realizzato", value: eur(pf?.realizzato || 0), hint: "da vendite chiuse", tone: (pf?.realizzato || 0) >= 0 ? "text-up" : "text-down" },
+                    { label: "Realizzato", value: eur(pf?.realizzato || 0), hint: "da vendite chiuse", tone: pf?.realizzato > 0 ? "text-up" : pf?.realizzato < 0 ? "text-down" : undefined },
                   ]}
                 />
               </div>
@@ -366,7 +356,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                     <div className="h-40 w-full sm:w-1/2 lg:w-full shrink-0">
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart aria-label="Allocazione per strumento">
-                          <Pie data={pf?.perAsset || []} dataKey="value" innerRadius="55%" outerRadius="85%" paddingAngle={3} animationDuration={1000}>
+                          <Pie data={pf?.perAsset || []} dataKey="value" innerRadius="55%" outerRadius="85%" paddingAngle={3} animationBegin={0} animationDuration={600}>
                             {(pf?.perAsset || []).map((e, i) => <Cell key={i} style={{ fill: tinted(e.fill) }} stroke="transparent" />)}
                           </Pie>
                           <Tooltip content={<ChartTip />} />
@@ -425,7 +415,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                 {[["Area geografica", pf?.perArea || []], ["Settore", pf?.perSettore || []], ["Valuta", pf?.perValuta || []]].map(([titolo, dati]) => {
                   const tot = dati.reduce((s, d) => s + d.value, 0) || 1;
                   return (
-                    <Card key={titolo} className="p-4">
+                    <Card key={titolo} className="p-4 sm:p-6">
                       <h2 className="mb-2 text-sm font-semibold text-muted">{titolo}</h2>
                       <div className="space-y-2">
                         {dati.map((d) => (
@@ -449,7 +439,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
       )}
 
       {/* Modali */}
-      <AssetModal open={!!assetModal} asset={assetModal} onClose={() => setAssetModal(null)} onSave={saveAsset} />
+      <AssetModal open={!!assetModal} asset={assetModal} onClose={() => setAssetModal(null)} onSave={saveAsset} onDelete={deleteAsset} />
       <TradeModal open={!!tradeModal} trade={tradeModal} assets={assets} data={data} onClose={() => setTradeModal(null)} onSave={saveTrade} />
       
       <Modal open={snapshotModalOpen} onClose={() => setSnapshotModalOpen(false)} title={snapshotModalOpen ? `Valutazione di ${labelMk(snapshotMonth).toLowerCase()}` : "Valutazione fine mese"}>
@@ -495,7 +485,6 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
           onEdit={(a) => { setAssetModal(a); setDettaglio(null); }}
           onTrade={(assetId) => setTradeModal({ assetId })}
           onPrezzo={(v) => setPrezzo(dettaglio, { prezzo: v, ts: new Date().toISOString() })}
-          onDelete={(a) => setConfirmDlg({ title: "Eliminare lo strumento?", ok: "Elimina strumento", msg: `Eliminare "${a.nome}" e le sue ${a.ops.length} operazioni? I movimenti collegati andranno nel cestino.`, onOk: () => { update((d) => { trashLinkedTx(d, d.trades.filter((t) => t.assetId === a.id)); d.assets = d.assets.filter((x) => x.id !== a.id); d.trades = d.trades.filter((t) => t.assetId !== a.id); delete d.quotes[a.id]; return d; }); setDettaglio(null); notify("Strumento eliminato"); } })}
           onDelTrade={delTrade}
         />
       )}

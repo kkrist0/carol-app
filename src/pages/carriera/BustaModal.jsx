@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { eur, labelMk, parseMk, mkOf, todayISO, uid } from "../../utils/helpers";
 import { contrattoDelMese } from "../../hooks/useCarriera";
@@ -7,29 +7,19 @@ import { Input, Select, Label } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
 import { MESI } from "../../config/constants";
 
-export function BustaModal({ open, busta, jobs, anno, onClose, onSave, onDelete }) {
-  const [f, setF] = useState(null);
-  const [showExtra, setShowExtra] = useState(false);
-
-  useEffect(() => {
-  if (!open) {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setShowExtra(false);
-    return;
-  }
-  const timer = setTimeout(() => {
-    const b = busta || {};
+export function BustaModal({ busta, jobs, anno, onClose, onSave, onDelete }) {
+  const [f, setF] = useState(() => {
+    const b = busta;
     const mese = b.mese || mkOf(anno, new Date().getMonth());
     // busta nuova: contratto e RAL si compilano da soli
     const job = b.id ? null : contrattoDelMese(jobs, mese, todayISO());
-    setF({
+    return {
       id: b.id || uid(),
       jobId: b.jobId || job?.id || jobs[0]?.id || "",
       mese,
       ral: b.ral ?? (job?.ral || ""),
       tfr: b.tfr ?? "",
       lordo: b.lordo ?? "",
-      netto: b.netto ?? "",
       bonus: b.bonus ?? "",
       straordinari: b.straordinari ?? "",
       rimborsi: b.rimborsi ?? "",
@@ -37,28 +27,15 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, onDelete 
       quattordicesima: b.quattordicesima ?? "",
       trattenute: b.trattenute ?? "",
       note: b.note || "",
-      auto: false,
-    });
-    if (
-      b.bonus ||
-      b.straordinari ||
-      b.rimborsi ||
-      b.tredicesima ||
-      b.quattordicesima ||
-      b.note
-    ) {
-      setShowExtra(true);
-    }
-  }, 0);
-  return () => clearTimeout(timer);
-}, [open, busta, jobs, anno]);
+    };
+  });
+  const [showExtra, setShowExtra] = useState(() => Boolean(busta.bonus || busta.straordinari || busta.rimborsi || busta.tredicesima || busta.quattordicesima || busta.note));
 
-  if (!open || !f) return null;
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const num = (v) => Number(v) || 0;
   // cambiando contratto cambia anche la RAL
   const conContratto = (x, job) => (job && job.id !== x.jobId ? { ...x, jobId: job.id, ral: job.ral || "" } : x);
-  const setMese = (mese) => setF((x) => (busta?.id ? { ...x, mese } : conContratto({ ...x, mese }, contrattoDelMese(jobs, mese, todayISO()))));
+  const setMese = (mese) => setF((x) => (busta.id ? { ...x, mese } : conContratto({ ...x, mese }, contrattoDelMese(jobs, mese, todayISO()))));
 
   const nettoCalcolato = num(f.lordo) - num(f.trattenute);
   const totale =
@@ -89,10 +66,10 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, onDelete 
 
   return (
     <Modal
-      open={open}
+      open
       onClose={onClose}
       title={
-        busta?.id ? `Busta paga · ${labelMk(f.mese)}` : "Nuova busta paga"
+        busta.id ? `Busta paga · ${labelMk(f.mese)}` : "Nuova busta paga"
       }
       wide
     >
@@ -204,7 +181,7 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, onDelete 
       </div>
 
       <div className="modal-actions flex justify-end gap-3 mt-6">
-        {busta?.id && <BtnDanger onClick={() => onDelete(busta)}>Elimina busta</BtnDanger>}
+        {busta.id && <BtnDanger onClick={() => onDelete(busta)}>Elimina busta</BtnDanger>}
         <div className="flex-1" />
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
         <BtnPrimary
@@ -228,7 +205,7 @@ export function BustaModal({ open, busta, jobs, anno, onClose, onSave, onDelete 
             })
           }
         >
-          {busta?.id ? "Salva busta" : "Aggiungi busta"}
+          {busta.id ? "Salva busta" : "Aggiungi busta"}
         </BtnPrimary>
       </div>
     </Modal>

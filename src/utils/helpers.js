@@ -33,7 +33,7 @@ export const parseNumber = (text) => {
   return /^\d+(\.\d+)?$/.test(v) ? segno * Number(v) : null;
 };
 export const s = (v) => (v == null ? "" : String(v));
-export const splitGroups = (v) => (v == null ? [] : String(v).split(/[|,]/).map((g) => g.trim()).filter(Boolean));
+const splitGroups = (v) => (v == null ? [] : String(v).split(/[|,]/).map((g) => g.trim()).filter(Boolean));
 export const getCategoryGroups = (cat) => (cat ? splitGroups(cat.gruppo) : []);
 /** Gruppi di una categoria trascinata da `from` a `to`: cambia solo quello di partenza. */
 export const moveGroup = (groups, from, to) => [...new Set(groups.includes(from) ? groups.map((g) => (g === from ? to : g)) : [...groups, to])];
@@ -56,7 +56,6 @@ export function moveCategory(d, id, fromGroup, targetId, targetGroup) {
 }
 /** Nome da mostrare: un rimborso senza categoria non è un movimento dimenticato. */
 export const categoryName = (t, cat) => cat?.nome || (t.tipo === "entrata" && t.tags?.includes("credito") ? "Rimborso" : "Senza categoria");
-export const getCategoryGroupLabel = (cat) => { const groups = getCategoryGroups(cat); return groups.length > 1 ? groups.join(" / ") : groups[0] || "Wants"; };
 export const getTxGroup = (tx, catById) => (tx?.gruppo || (tx?.categoria ? getCategoryGroups(catById?.[tx.categoria])[0] : "") || "");
 export function ensureTravelCategory(data) {
   let category = data.categories.find((item) => item.nome.trim().toLowerCase() === "viaggi");
@@ -73,6 +72,18 @@ export function ensureTravelCategory(data) {
   }
   if (!Array.isArray(category.sottocategorie)) category.sottocategorie = [];
   return category;
+}
+/** La nota di una spesa di viaggio è "Viaggio: descrizione", o il solo nome del viaggio. */
+export const notaDiViaggio = (nome, descrizione) => (descrizione ? `${nome}: ${descrizione}` : nome);
+export const descrizioneDiViaggio = (nome, nota) => {
+  if (!nota || nota === nome) return "";
+  return nota.startsWith(`${nome}: `) ? nota.slice(nome.length + 2) : nota;
+};
+/** Il viaggio cambia nome: lo seguono solo le note che iniziano con quello vecchio. */
+export function rinominaNoteViaggio(transactions, { id, nome }, nuovo) {
+  for (const t of transactions) {
+    if (t.tripId === id && (t.note === nome || t.note?.startsWith(`${nome}: `))) t.note = notaDiViaggio(nuovo, descrizioneDiViaggio(nome, t.note));
+  }
 }
 /** Spese di viaggio dei vecchi backup: restano senza conto, perché allora non toccavano i saldi. */
 export function convertTripExpenses(data) {
@@ -197,3 +208,12 @@ export function dropCategory(data, categoryId) {
 export const wordStartRegex = (query) => new RegExp(`(^|[^\\p{L}\\p{N}])${query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "iu");
 /** Testo da inserire in una stringa HTML. */
 export const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** "1 movimento", "3 movimenti". */
+export const quanti = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`;
+
+/** La voce con il numero più alto di `{ chiave: numero }`, o null se nessuna stacca le altre: un pareggio non è un primato. */
+export function primoNetto(conteggi) {
+  const [primo, secondo] = Object.entries(conteggi).sort((a, b) => b[1] - a[1]);
+  return primo && primo[1] !== secondo?.[1] ? primo : null;
+}

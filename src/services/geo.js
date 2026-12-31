@@ -62,6 +62,9 @@ const haversine = (a, b) => {
   return Math.round(2 * R * Math.asin(Math.sqrt(h)));
 };
 
+/** Km in linea d'aria da casa (`settings.casa`) a un viaggio; null se manca uno dei due. */
+const kmDaCasa = (casa, { lat, lon }) => (casa && (lat || lon) ? haversine([casa.lat, casa.lon], [lat, lon]) : null);
+
 const countryLabel = (nm) => (COUNTRY_META[nm] ? COUNTRY_META[nm][0] : nm);
 // Windows non disegna le bandiere: mostrerebbe "us", "ca"
 const conBandiere = !/^Win/.test(globalThis.navigator?.platform || "");
@@ -204,15 +207,12 @@ const geocodingService = {
 
 export { 
   photoService, 
-  isFoto, 
   avanzamentoContinente, 
   raggruppaViaggi, 
   geocodingService, 
   geoToXY, 
-  haversine, 
+  kmDaCasa, 
   COUNTRY_PATHS, 
-  COUNTRY_META, 
-  CITIES,
   countryFlag,
   countryLabel,
   countryRegion,

@@ -87,6 +87,8 @@ export default function Modal({
   const onCloseRef = useRef(onClose);
   const activeFieldRef = useRef(null);
   const validationAttemptedRef = useRef(false);
+  // con più moduli nella stessa finestra si controlla solo quello che si sta inviando
+  const formRef = useRef(null);
   // un modulo toccato non si butta per sbaglio: la prima volta si avvisa
   const dirtyRef = useRef(false);
   const warnedRef = useRef(false);
@@ -117,9 +119,11 @@ export default function Modal({
     }
   }, []);
 
-  const findInvalidElements = (includeAllNativeInvalid = false) => {
+  const findInvalidElements = (form, includeAllNativeInvalid = false) => {
     const panel = panelRef.current;
     if (!panel) return [];
+    formRef.current = form;
+    const scope = form || panel;
 
     const invalidElements = new Map();
     const addInvalidElement = (element) => {
@@ -138,7 +142,7 @@ export default function Modal({
       invalidElements.set(target, { element, control, target, message });
     };
 
-    [...panel.querySelectorAll(CONTROL_SELECTOR)].forEach(
+    [...scope.querySelectorAll(CONTROL_SELECTOR)].forEach(
       (control) => {
         const hasValidationRule = control.required
           || ["min", "max", "step", "pattern"].some((attribute) => control.hasAttribute(attribute))
@@ -154,7 +158,7 @@ export default function Modal({
       },
     );
 
-    [...panel.querySelectorAll('[data-modal-invalid="true"]')].filter(
+    [...scope.querySelectorAll('[data-modal-invalid="true"]')].filter(
       (element) => element.getClientRects().length > 0,
     ).forEach(addInvalidElement);
 
@@ -209,7 +213,8 @@ export default function Modal({
         resetValidation();
         return;
       }
-      showValidationErrors(findInvalidElements());
+      const form = formRef.current;
+      showValidationErrors(form && !form.isConnected ? [] : findInvalidElements(form));
     });
   };
 
@@ -239,14 +244,15 @@ export default function Modal({
     if (!button) return;
     if (button.disabled) return;
 
-    const isPrimaryAction = button.hasAttribute("data-modal-submit")
+    // data-modal-check: controlla i campi come il tasto principale, ma Invio non lo preme
+    const isPrimaryAction = button.matches("[data-modal-submit], [data-modal-check]")
       || Boolean(button.form && button.type === "submit");
     if (!isPrimaryAction) {
       refreshValidationAfterInteraction();
       return;
     }
 
-    const invalidElements = findInvalidElements();
+    const invalidElements = findInvalidElements(button.form);
     if (!invalidElements.length) {
       resetValidation();
       return;
@@ -259,7 +265,7 @@ export default function Modal({
   };
 
   const handleSubmitCapture = (event) => {
-    const invalidElements = findInvalidElements();
+    const invalidElements = findInvalidElements(event.target);
     if (!invalidElements.length) {
       resetValidation();
       return;
@@ -273,7 +279,7 @@ export default function Modal({
 
   const handleInvalidCapture = (event) => {
     event.preventDefault();
-    const invalidElements = findInvalidElements(true);
+    const invalidElements = findInvalidElements(event.target.form, true);
     if (invalidElements.length) {
       showValidationErrors(invalidElements);
       return;

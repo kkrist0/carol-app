@@ -23,7 +23,6 @@ const simboloYahoo = (a) => catalogoDi(a)?.y || a.ticker;
 const ASSET_TYPES = ["ETF", "Azione", "Obbligazione", "Fondo", "Crypto", "Altro"];
 const AREE = ["Globale", "USA", "Europa", "Emergenti", "Asia", "Italia", "Altro"];
 const SETTORI = ["Diversificato", "Tecnologia", "Finanza", "Salute", "Energia", "Industriale", "Consumi", "Immobiliare", "Altro"];
-const PALETTE = ["#8B9DF9", "#5EEAD4", "#FBBF24", "#F472B6", "#A78BFA", "#38BDF8", "#86EFAC", "#FB7185", "#FDBA74", "#67E8F9"];
 const pct = (v, d = 2) => `${v >= 0 ? "+" : ""}${percento(v ?? 0, d)}`;
 
 class MarketError extends Error {
@@ -57,15 +56,8 @@ const fetchConTimeout = async (url, ms = 9000, opts = {}) => {
     throw new MarketError("rete", "Servizio quotazioni non raggiungibile.", { suggerimento: "Riprova più tardi o inserisci il prezzo a mano." });
   } finally { clearTimeout(t); }
 };
-/** Interfaccia comune a tutti i provider. */
-class MarketDataProvider {
-  get id() { return "abstract"; } get nome() { return "—"; }
-  supporta() { return false; }
-  async quote() { throw new MarketError("rete", "non implementato"); }
-  async history() { return null; }
-};
 /** Crypto: nessuna chiave, CORS aperto — funziona sempre. */
-class CoinGeckoProvider extends MarketDataProvider {
+class CoinGeckoProvider {
   get id() { return "coingecko"; } get nome() { return "CoinGecko"; }
   supporta(a) { return a.tipo === "Crypto" || !!catalogoDi(a)?.cg; }
   async quote(a) {
@@ -85,7 +77,7 @@ class CoinGeckoProvider extends MarketDataProvider {
   }
 };
 /** In produzione Yahoo viene interrogato dal servizio condiviso. */
-class YahooProvider extends MarketDataProvider {
+class YahooProvider {
   get id() { return "yahoo"; } get nome() { return "Yahoo Finance"; }
   supporta(a) { return supabaseConfigured && a.tipo !== "Crypto"; }
   async quote(a) {
@@ -197,4 +189,4 @@ class MarketDataService {
 };
 
 export const marketData = new MarketDataService();
-export { ETF_CATALOG, ASSET_TYPES, AREE, SETTORI, PALETTE, pct };
+export { ETF_CATALOG, ASSET_TYPES, AREE, SETTORI, pct };

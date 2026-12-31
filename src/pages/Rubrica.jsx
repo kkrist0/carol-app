@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Mail, Phone, Plus, Trash2 } from "lucide-react";
-import { BtnDanger, BtnGhost, BtnPrimary } from "../components/ui/Buttons";
+import { BtnDanger, BtnGhost, BtnModifica, BtnPrimary } from "../components/ui/Buttons";
 import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Input, Label } from "../components/ui/Forms";
@@ -73,11 +73,11 @@ export function Rubrica({ data, update, notify, setConfirmDlg }) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {contacts.map((contact) => (
             <Card key={contact.id} className="p-4 sm:p-6">
-              <div className="flex items-start gap-3">
+              <div className="flex flex-wrap items-start gap-3">
                 <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-field-muted font-display text-ink">
                   {contactFullName(contact).slice(0, 1).toUpperCase()}
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-28">
                   <p className="truncate text-body font-semibold text-ink">{contactFullName(contact)}</p>
                   {contact.email && (
                     <p className="mt-1 flex min-w-0 items-center gap-2 truncate text-xs text-muted">
@@ -92,16 +92,15 @@ export function Rubrica({ data, update, notify, setConfirmDlg }) {
                     </p>
                   )}
                 </div>
-              </div>
-              <div className="mt-4 flex justify-end gap-2">
-                <BtnGhost onClick={() => setEditing(contact)} aria-label={`Modifica ${contactFullName(contact)}`}>Modifica</BtnGhost>
+                <BtnModifica nome={contactFullName(contact)} onClick={() => setEditing(contact)} className="-mr-3 -mt-0.5" />
               </div>
             </Card>
           ))}
         </div>
       ) : (
-        <Card className="p-6">
-          <p className="text-center text-sm text-muted">La Rubrica è vuota. Aggiungi un contatto per selezionarlo rapidamente nei crediti.</p>
+        <Card className="p-6 text-center">
+          <p className="mb-4 text-sm text-muted">La Rubrica è vuota. Aggiungi un contatto per selezionarlo rapidamente nei crediti.</p>
+          <BtnGhost onClick={() => setEditing({})}>Aggiungi il primo contatto</BtnGhost>
         </Card>
       )}
 

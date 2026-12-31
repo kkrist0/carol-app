@@ -1,17 +1,18 @@
 import { useState, useEffect } from "react";
 import { eur, fmtDate, axisDate } from "../../utils/helpers";
-import { ArrowDownLeft, ArrowUpRight, Coins, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Coins, Plus, Trash2 } from "lucide-react";
 import { AXIS } from "../../components/charts/chartTheme";
-import { BtnPrimary, BtnGhost } from "../../components/ui/Buttons";
+import { BtnPrimary, BtnGhost, BtnModifica } from "../../components/ui/Buttons";
 import { Input } from "../../components/ui/Forms";
 import { Chip, EmptyState } from "../../components/ui/Typography";
 import { ResponsiveContainer, XAxis, YAxis, Tooltip, Area, AreaChart } from "recharts";
 import { marketData, pct } from "../../services/markets";
 import Modal from "../../components/ui/Modal";
 import { Spinner } from "../../components/ui/Spinner";
+import { Dettagli } from "../../components/ui/Dettagli";
 import { ChartTip } from "../../components/charts/ChartTip";
 
-export function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete, onDelTrade }) {
+export function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelTrade }) {
   const [prezzoManuale, setPrezzoManuale] = useState("");
   const [serie, setSerie] = useState(null);
   const [caricando, setCaricando] = useState(false);
@@ -40,17 +41,13 @@ export function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete,
   // Rimossa la variabile inutilizzata 'acquisti'
   const su = pos.pl >= 0;
   const linea = su ? "var(--up)" : "var(--down)";
-  const roundButton = "grid h-11 w-11 place-items-center rounded-full border border-line text-ink hover:bg-field-muted";
 
   return (
     <Modal open wide giaSalvato title={pos.nome} onClose={onClose} sheetClassName="h-full sm:h-[88svh]" contentClassName="flex flex-col">
       <div className="flex-1">
         <div className="mb-4 flex items-start justify-between gap-3">
           <p className="min-w-0 text-xs text-muted">{[pos.tipo, pos.mercato || pos.valuta, pos.ticker, pos.isin, pos.broker].filter(Boolean).join(", ")}</p>
-          <div className="flex shrink-0 gap-2">
-            <button type="button" onClick={() => onEdit(pos)} aria-label="Modifica strumento" className={roundButton}><Pencil className="h-4 w-4" aria-hidden="true" /></button>
-            <button type="button" onClick={() => onDelete(pos)} aria-label="Elimina strumento" className={`${roundButton} hover:text-down`}><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
-          </div>
+          <BtnModifica nome={pos.nome} onClick={() => onEdit(pos)} className="-my-3 -mr-3" />
         </div>
 
         <div className="flex flex-wrap items-end gap-4 mb-4">
@@ -79,17 +76,17 @@ export function AssetDetail({ pos, onClose, onEdit, onTrade, onPrezzo, onDelete,
               </AreaChart>
             </ResponsiveContainer>
           ) : (
-            <div className="h-full grid place-items-center text-center px-4">
-              <div>
-                <p className="text-xs text-muted">Storico non disponibile: puoi aggiornare il prezzo a mano.</p>
-                <div className="flex gap-2 mt-2 justify-center">
-                  <Input type="number" step="0.0001" placeholder="prezzo attuale" value={prezzoManuale} onChange={(e) => setPrezzoManuale(e.target.value)} className="w-36!" />
-                  <BtnGhost onClick={() => { const v = Number(prezzoManuale); if (v > 0) { onPrezzo(v); setPrezzoManuale(""); } }}>Aggiorna</BtnGhost>
-                </div>
-              </div>
-            </div>
+            <p className="grid h-full place-items-center px-4 text-center text-xs text-muted">Andamento non disponibile per questo strumento.</p>
           )}
         </div>
+
+        <Dettagli label="Scrivi il prezzo a mano" open={!pos.prezzo} className="mb-4">
+          <div className="flex gap-2">
+            <Input type="number" inputMode="decimal" min="0.0001" step="0.0001" aria-label="Prezzo attuale €" placeholder="Prezzo attuale €" value={prezzoManuale} onChange={(e) => setPrezzoManuale(e.target.value)} className="max-w-52" />
+            <BtnGhost onClick={() => { const v = Number(prezzoManuale); if (v > 0) { onPrezzo(v); setPrezzoManuale(""); } }}>Aggiorna</BtnGhost>
+          </div>
+          <p className="mt-1 text-xs text-muted">Vale finché non arriva una quotazione più recente.</p>
+        </Dettagli>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 mb-4">
           {[

@@ -1,6 +1,6 @@
 export const Dot = ({ color }) => <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />;
 
-/** Riga di elenco: simbolo, titolo e dettagli, importo a destra. */
+/** Riga di elenco: simbolo, titolo e dettagli, importo a destra. I testi arrivano al filo del divisore, l'evidenza sporge di 6px. */
 export function ListRow({ lead, title, meta, trailing, onClick, pressed, className = "", style }) {
   const Tag = onClick ? "button" : "div";
   return (
@@ -9,7 +9,7 @@ export function ListRow({ lead, title, meta, trailing, onClick, pressed, classNa
       onClick={onClick}
       aria-pressed={pressed}
       style={style}
-      className={`flex w-full items-center gap-3 rounded-xl px-1 py-3 text-left ${onClick ? "cursor-pointer transition-colors hover:bg-field-muted active:bg-field-muted" : ""} ${className}`}
+      className={`flex w-full items-center gap-3 rounded-xl py-3 text-left ${onClick ? "cursor-pointer transition-colors hover:bg-field-muted hover:shadow-[-6px_0_var(--field-muted),6px_0_var(--field-muted)] active:bg-field-muted" : ""} ${className}`}
     >
       {lead}
       {/* l'importo sta sulla riga del titolo, così i dettagli hanno tutta la larghezza */}

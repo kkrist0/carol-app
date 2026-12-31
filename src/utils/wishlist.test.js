@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { daOpenLibrary, daTmdb, dividiWishlist, perTipo, statoDi, testoAcquisti } from "./wishlist.js";
+import { daOpenLibrary, daTmdb, dividiWishlist, perTipo, seguiSpesa, statoDi, testoAcquisti } from "./wishlist.js";
 
 const giorno = (n) => {
   const d = new Date();
@@ -96,4 +96,14 @@ test("Open Library: vale l'edizione italiana, altrimenti l'opera; i doppioni si 
     ["Ics", "", "", foto(13)],
   ]);
   assert.equal(out[0].link, "https://openlibrary.org/works/1");
+});
+
+test("un acquisto registrato segue la sua spesa: cestino, ripristino e cambio di data", () => {
+  const d = { wishlist: [{ id: "w", tipo: "acquisto", txId: "x", fattoIl: "2026-01-01" }, { id: "altro", tipo: "acquisto", fattoIl: "2026-01-01" }] };
+  seguiSpesa(d, { id: "x", data: "2026-01-01", deletedAt: "2026-02-01T10:00:00Z" });
+  assert.deepEqual(d.wishlist.map((w) => w.fattoIl), [null, "2026-01-01"]);
+  seguiSpesa(d, { id: "x", data: "2026-01-03" });
+  assert.equal(d.wishlist[0].fattoIl, "2026-01-03");
+  seguiSpesa(d, { id: "sconosciuto", data: "2026-01-03" });
+  assert.equal(perTipo({ ...d.wishlist[0], tipo: "altro" }).txId, undefined, "cambiando tipo il legame cade");
 });

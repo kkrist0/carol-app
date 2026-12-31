@@ -33,11 +33,11 @@ const CAMPI = {
   saldoIniziale: "saldo iniziale", iban: "IBAN", salvato: "messo da parte", target: "traguardo", riscosso: "ricevuto", movimentoId: "spesa collegata",
   contattoId: "contatto", contoRimborso: "conto del rimborso", prossimaData: "prossima scadenza", rateRimanenti: "rate rimanenti",
   citta: "città", quantita: "quantità", ral: "RAL", colore: "colore",
-  fattoIl: "archiviato il", priorita: "priorità",
+  fattoIl: "archiviato il", txId: "spesa registrata", priorita: "priorità",
   archiviato: "archiviato", creditoId: "credito",
 };
 
-const IMPOSTAZIONI = { theme: "tema", currency: "valuta", travelMode: "modalità viaggio", patrimonioToggles: "voci del patrimonio", navOrder: "ordine del menu" };
+const IMPOSTAZIONI = { theme: "tema", currency: "valuta", travelMode: "modalità viaggio", patrimonioToggles: "voci del patrimonio", navOrder: "ordine del menu", casa: "casa" };
 
 /** Nomi leggibili degli id citati dai record. */
 function namesOf(data) {

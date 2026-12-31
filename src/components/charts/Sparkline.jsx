@@ -1,5 +1,4 @@
-// eslint-disable-next-line no-unused-vars
-export default function Sparkline({ punti, colore = "#8B9DF9", w = 90, h = 28 }) {
+export default function Sparkline({ punti, w = 90, h = 28 }) {
   if (!punti?.length || punti.length < 2) return <div style={{ width: w, height: h }} className="rounded bg-line" />;
   const val = punti.map((p) => p.prezzo);
   const min = Math.min(...val), max = Math.max(...val), span = max - min || 1;

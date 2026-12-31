@@ -73,7 +73,7 @@ export function Impostazioni({
         {user ? (
           <AccountSettings user={user} onSignOut={onSignOut} signOutError={signOutError} connectionError={mailConnectionError} settingsRevision={mailSettingsRevision} />
         ) : (
-          <Card className="p-4 text-sm text-muted sm:p-5">Modalità locale: i dati restano in questo browser.</Card>
+          <Card className="p-4 text-sm text-muted sm:p-6">Modalità locale: i dati restano in questo browser.</Card>
         )}
       </SettingsSection>
       </div>
@@ -263,10 +263,11 @@ export function Impostazioni({
       <SettingsSection
         id="settings-sources"
         title="Fonti"
-        description="Da dove arrivano locandine e copertine della Wishlist."
+        description="Da dove arrivano luoghi, locandine e copertine."
       >
         <Card className="space-y-4 p-4 sm:p-6">
           <CreditoTmdb />
+          <p className="text-xs text-muted">Ricerca dei luoghi: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="text-accent-ink hover:underline">OpenStreetMap</a> contributors.</p>
           <p className="text-xs text-muted">Libri e copertine: <a href="https://openlibrary.org" target="_blank" rel="noreferrer" className="text-accent-ink hover:underline">Open Library</a>.</p>
         </Card>
       </SettingsSection>

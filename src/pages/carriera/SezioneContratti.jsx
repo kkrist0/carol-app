@@ -2,10 +2,10 @@ import { Plus } from "lucide-react";
 import { eur, fmtDate, todayISO } from "../../utils/helpers";
 import { contrattoInCorso } from "../../hooks/useCarriera";
 import { Card } from "../../components/ui/Card";
-import { BtnPrimary } from "../../components/ui/Buttons";
+import { BtnModifica, BtnPrimary } from "../../components/ui/Buttons";
 import { Chip, EmptyState } from "../../components/ui/Typography";
 
-export function SezioneContratti({ st, setJobEdit, setConfirmDlg, update, notify }) {
+export function SezioneContratti({ st, setJobEdit }) {
   const inCorsoId = contrattoInCorso(st.jobs, todayISO())?.id;
   return (
     <div>
@@ -17,7 +17,7 @@ export function SezioneContratti({ st, setJobEdit, setConfirmDlg, update, notify
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {st.jobs.map((j) => (
-          <Card key={j.id} className="p-4">
+          <Card key={j.id} className="p-4 sm:p-6">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <h2 className="truncate text-body font-semibold text-ink">{j.azienda}</h2>
@@ -45,32 +45,7 @@ export function SezioneContratti({ st, setJobEdit, setConfirmDlg, update, notify
                 </p>
               </div>
             </div>
-            <div className="flex gap-2 mt-4">
-              <button
-                onClick={() => setJobEdit(j)}
-                className="min-h-11 pr-2 text-sm text-muted hover:text-ink"
-              >
-                Modifica
-              </button>
-              <button
-                onClick={() =>
-                  setConfirmDlg({
-                    title: "Eliminare il contratto?",
-                    msg: `Il contratto con ${j.azienda} viene eliminato. Le buste paga restano.`,
-                    onOk: () => {
-                      update((d) => {
-                        d.jobs = d.jobs.filter((x) => x.id !== j.id);
-                        return d;
-                      });
-                      notify("Contratto eliminato");
-                    },
-                  })
-                }
-                className="min-h-11 px-2 text-sm text-muted hover:text-down"
-              >
-                Elimina
-              </button>
-            </div>
+            <BtnModifica nome={`il contratto con ${j.azienda}`} onClick={() => setJobEdit(j)} className="-ml-3 mt-2" />
           </Card>
         ))}
         {!st.jobs.length && (

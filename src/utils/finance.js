@@ -82,7 +82,14 @@ export function groupByYear(txs, catById) {
 export function positionOf(trades) {
   const ops = [...trades].sort((x, y) => x.data.localeCompare(y.data));
   let qta = 0, costo = 0, realizzato = 0, dividendi = 0, commissioni = 0;
-  for (const t of ops) {
+  for (let i = 0; i < ops.length; i++) {
+    // venduto più di quanto c'era: l'acquisto dello stesso giorno è stato inserito dopo, ma viene prima
+    while (ops[i].tipo === "vendita" && ops[i].quantita > qta + 1e-9) {
+      const dopo = ops.findIndex((o, k) => k > i && o.data === ops[i].data && o.tipo === "acquisto");
+      if (dopo < 0) break;
+      ops.splice(i, 0, ops.splice(dopo, 1)[0]);
+    }
+    const t = ops[i];
     commissioni += t.commissioni || 0;
     if (t.tipo === "acquisto") {
       costo += t.quantita * t.prezzo + (t.commissioni || 0);
@@ -97,6 +104,12 @@ export function positionOf(trades) {
     }
   }
   return { ops, qta, costo, medio: qta ? costo / qta : 0, realizzato, dividendi, commissioni };
+}
+
+/** Quote che si possono vendere in una data: quelle possedute quel giorno e non vendute dopo. */
+export function quoteVendibili(trades, data) {
+  const giorni = [data, ...trades.map((t) => t.data).filter((d) => d > data)];
+  return Math.max(0, Math.min(...giorni.map((g) => positionOf(trades.filter((t) => t.data <= g)).qta)));
 }
 
 /** Scadenza successiva. `day` è il giorno scelto in origine: dopo un mese corto si torna lì. */
@@ -200,6 +213,18 @@ export function trashTrip(data, tripId, now = new Date().toISOString()) {
   }
 }
 
+/** L'opposto di trashTrip: `prima` sono i dati di prima dell'eliminazione. Rimette il viaggio e le spese com'erano. */
+export function restoreTrip(data, tripId, prima) {
+  data.trips.push(structuredClone(prima.trips.find((trip) => trip.id === tripId)));
+  const spese = new Map(prima.transactions.filter((t) => t.tripId === tripId).map((t) => [t.id, t]));
+  for (const t of data.transactions) {
+    const vecchia = spese.get(t.id);
+    if (!vecchia) continue;
+    t.tripId = tripId;
+    if (!vecchia.deletedAt) delete t.deletedAt;
+  }
+}
+
 /** Spesa su cui si può scalare un rimborso: nel cestino resta valida solo se azzerata dai rimborsi stessi. */
 export const usableExpense = (t) => t?.tipo === "spesa" && (!t.deletedAt || !t.importo);
 
@@ -213,13 +238,6 @@ export function applyQuotes(d, nuove, oggi) {
     d.quotes[id] = { ...d.quotes[id], ...quote, storico: [...storico, { data: oggi, prezzo: quote.prezzo }].slice(-400) };
   }
   return d;
-}
-
-/** Capitale ancora investito: il costo delle quote rimaste, non quanto incassato dalle vendite. */
-export function investedCost(trades) {
-  // niente Object.groupBy: manca su Node 20 e sugli iPhone non aggiornati
-  return [...new Set(trades.map((t) => t.assetId))]
-    .reduce((sum, id) => sum + positionOf(trades.filter((t) => t.assetId === id)).costo, 0);
 }
 
 /** MTD: si misura dalla chiusura del mese prima; nei primi giorni il grafico mostra comunque una settimana. */
@@ -450,4 +468,49 @@ export function portfolioTimeline(trades, priceByMonth, snapshotByMonth, meseOgg
     });
   }
   return timeline;
+}
+
+/** Divide una spesa: chi ha un importo scritto a mano lo tiene, il resto va in parti uguali e i centesimi avanzati ai primi. */
+export function calculateAmountSplit(total, people) {
+  const totalCents = Math.round((Number(total) || 0) * 100);
+  const amounts = people.map((person) => person.manualAmount ? Math.round((Number(person.importo) || 0) * 100) : 0);
+  const automaticIndexes = people.reduce((indexes, person, index) => {
+    if (!person.manualAmount) indexes.push(index);
+    return indexes;
+  }, []);
+  const manualTotal = amounts.reduce((sum, amount) => sum + amount, 0);
+  const remainingCents = totalCents - manualTotal;
+  if (automaticIndexes.length && remainingCents >= 0) {
+    const baseCents = Math.floor(remainingCents / automaticIndexes.length);
+    const extraCents = remainingCents % automaticIndexes.length;
+    automaticIndexes.forEach((index, order) => {
+      amounts[index] = baseCents + (order < extraCents ? 1 : 0);
+    });
+  }
+  return {
+    amounts: amounts.map((amount) => amount / 100),
+    automaticCount: automaticIndexes.length,
+    unallocatedCents: totalCents - amounts.reduce((sum, amount) => sum + amount, 0),
+    remainingCents,
+  };
+}
+
+/** Patrimonio in liquidi giorno per giorno negli ultimi `days` giorni, al massimo una quarantina di punti. */
+export function wealthSeries(accounts, txs, days, endIso, today = todayISO()) {
+  const known = balancesAt(accounts, [], endIso);
+  const events = txs
+    .map((t) => ({ d: countsFrom(t), delta: netDelta(t, known) }))
+    .filter((event) => event.d <= today)
+    .sort((a, b) => a.d.localeCompare(b.d));
+  let run = accounts.reduce((s, a) => s + a.saldoIniziale, 0);
+  let next = 0;
+  const out = [];
+  for (let i = days; i >= 0; i--) {
+    const d = new Date(`${endIso}T12:00:00`);
+    d.setDate(d.getDate() - i);
+    const iso = todayISO(d);
+    while (next < events.length && events[next].d <= iso) run += events[next++].delta;
+    out.push({ iso, valore: Math.round(run) });
+  }
+  return out.filter((_, i) => days <= 40 || i % Math.ceil(days / 40) === 0 || i === out.length - 1);
 }

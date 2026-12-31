@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo } from "react";
+import { UsersRound } from "lucide-react";
 import { getCategoryGroups, todayISO } from "../../utils/helpers";
 import { Input, Label, Select } from "../ui/Forms";
 import { Segmented } from "../ui/Segmented";
@@ -90,6 +91,12 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
   const isTr = form.tipo === "trasferimento";
   // un rimborso non ha categoria: non è una dimenticanza
   const rimborso = form.tipo === "entrata" && (!!form.creditoId || form.tags.split(",").some((s) => s.trim() === "credito"));
+  const elencoTag = form.tags.split(",").map((s) => s.trim()).filter(Boolean);
+  const categorie = data.categories
+    .filter((c) => getCategoryGroups(c).includes("Entrate") === (form.tipo === "entrata"))
+    .sort((a, b) => a.ordine - b.ordine);
+  // rimborsi e investimenti hanno un credito o un'operazione dietro
+  const semplice = isEdit && !rimborso && !tx.creditoId && tx.metodo !== "Investimento";
   const selCat = data.categories.find((c) => c.id === form.categoria);
   const sottocategorie = selCat?.sottocategorie || [];
   const catGroups = getCategoryGroups(selCat);
@@ -109,14 +116,14 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
     id && !data.accounts.some((a) => a.id === id) ? <option value={id}>Conto eliminato</option> : null
   );
 
-  const submit = () => {
+  const submit = (poi) => {
     const importo = Number(form.importo);
     if (!(importo > 0)) return;
     // il legame con un credito vale solo finché il movimento resta dello stesso tipo
     const creditoId = form.tipo === tx?.tipo ? form.creditoId : undefined;
     if (isTr) {
       if (!form.conto || !form.contoDest || form.conto === form.contoDest) return;
-      onSave({ id: form.id, creditoId, tipo: "trasferimento", importo, data: form.data, conto: form.conto, contoDest: form.contoDest, categoria: null, sottocategoria: "", metodo: "Trasferimento", note: form.note, tags: [], contaDal: keptContaDal(form) });
+      onSave({ id: form.id, creditoId, tipo: "trasferimento", importo, data: form.data, conto: form.conto, contoDest: form.contoDest, categoria: null, sottocategoria: "", metodo: "Trasferimento", note: form.note, tags: [], contaDal: keptContaDal(form) }, poi);
     } else {
       if (!form.categoria && !rimborso) return;
       const gruppo = form.gruppo || (spendGroups[0] || (form.tipo === "entrata" ? "Entrate" : "Wants"));
@@ -132,8 +139,8 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
         gruppo,
         compagnia: form.compagnia?.trim() || undefined,
         contaDal: keptContaDal(form),
-        tags: form.tags.split(",").map((s) => s.trim()).filter(Boolean),
-      });
+        tags: elencoTag,
+      }, poi);
     }
   };
 
@@ -279,6 +286,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
                 <Select 
                   required={!rimborso}
                   data-modal-invalid={String(!isTr && !rimborso && !form.categoria)}
+                  data-modal-message={categorie.length ? undefined : `Non hai categorie di ${form.tipo}: creane una nella pagina Categorie.`}
                   value={form.categoria} 
                   onChange={(e) => {
                     const id = e.target.value;
@@ -289,13 +297,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
                 >
                   <option value="">{rimborso ? "Nessuna (rimborso)" : "Seleziona…"}</option>
                   {form.categoria && !selCat && <option value={form.categoria}>Categoria eliminata</option>}
-                  {data.categories
-                    .filter((c) => form.tipo === "entrata" ? getCategoryGroups(c).includes("Entrate") : !getCategoryGroups(c).includes("Entrate"))
-                    .sort((a, b) => a.ordine - b.ordine)
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>{c.nome}</option>
-                    ))
-                  }
+                  {categorie.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
                 </Select>
               </div>
               {/* sempre al suo posto: spenta se la categoria non ne ha */}
@@ -323,6 +325,11 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
               <Label>Tag</Label>
               <Input placeholder="es. vacanza..." value={form.tags} onChange={(e) => set("tags", e.target.value)} />
             </div>
+            {semplice && form.tipo === "spesa" && !data.credits.some((c) => c.movimentoId === tx.id) && (
+              <BtnGhost type="button" data-modal-check className="w-full" onClick={() => submit("dividi")}>
+                <UsersRound className="h-4 w-4" aria-hidden="true" />Dividi con qualcuno
+              </BtnGhost>
+            )}
           </>
         )}
       </div>
@@ -340,11 +347,10 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
               Elimina
             </BtnDanger>
           )}
-          {/* rimborsi e investimenti hanno un credito o un'operazione dietro: la copia resterebbe scollegata */}
-          {isEdit && !rimborso && !tx.creditoId && tx.metodo !== "Investimento" && (
+          {semplice && (
             <BtnGhost
               type="button"
-              onClick={() => onDuplicate({ ...tx, conto: aperto(tx.conto), contoDest: aperto(tx.contoDest), id: undefined, data: todayISO(), contaDal: undefined, ricevuta: undefined, deletedAt: undefined, tags: (tx.tags || []).filter((t) => !t.startsWith("Da prendere ")) })}
+              onClick={() => onDuplicate({ ...form, conto: aperto(form.conto), contoDest: aperto(form.contoDest), id: undefined, data: todayISO(), contaDal: undefined, ricevuta: undefined, tags: elencoTag.filter((t) => !t.startsWith("Da prendere ")) })}
             >
               Duplica
             </BtnGhost>
@@ -352,7 +358,7 @@ function TxForm({ open, tx, onClose, onSave, data, onDelete, onDuplicate }) {
         </div>
         <div className="flex flex-row items-center gap-2 sm:gap-3 shrink-0">
           <BtnGhost onClick={onClose}>Annulla</BtnGhost>
-          <BtnPrimary onClick={submit}>{isEdit ? "Salva movimento" : isTr ? "Trasferisci" : form.tipo === "entrata" ? "Aggiungi entrata" : "Aggiungi spesa"}</BtnPrimary>
+          <BtnPrimary onClick={() => submit()}>{isEdit ? "Salva movimento" : isTr ? "Trasferisci" : form.tipo === "entrata" ? "Aggiungi entrata" : "Aggiungi spesa"}</BtnPrimary>
         </div>
       </div>
     </Modal>

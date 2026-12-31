@@ -63,13 +63,13 @@ const VISTA_MONDO = { lat: 30, lng: 10, altitude: 2.1 };
 
 const evidenziato = (d, id) => d.tipo !== "wish" && d.trips.some((t) => t.id === id);
 
-export function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, height = 470, onFallback }) {
+export function Globe3D({ trips, wishlist = [], onSelectTrip, onSelectWish, selectedTripId, height = 470, onFallback }) {
   const holder = useRef(null);
   const globeRef = useRef(null);
   const [status, setStatus] = useState("loading"); // loading | ready | error
   const [filtro, setFiltro] = useState([]);
-  const cbRef = useRef({ onSelectTrip });
-  useEffect(() => { cbRef.current.onSelectTrip = onSelectTrip; }, [onSelectTrip]);
+  const cbRef = useRef({});
+  useEffect(() => { cbRef.current = { onSelectTrip, onSelectWish }; }, [onSelectTrip, onSelectWish]);
 
   const visibili = useMemo(() => (filtro.length ? trips.filter((t) => filtro.includes(countryRegion(t.paese))) : trips).filter((t) => t.lat || t.lon), [trips, filtro]);
 
@@ -85,7 +85,7 @@ export function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, he
     oro: c.trips.every((t) => completi.has(countryRegion(t.paese))),
   })), [visibili, completi]);
 
-  const wishMarker = useMemo(() => wishlist.filter((w) => (w.lat || w.lon) && (!filtro.length || filtro.includes(countryRegion(w.paese)))).map((w) => ({ id: "w" + w.id, lat: w.lat, lng: w.lon, tipo: "wish", nome: w.nome })), [wishlist, filtro]);
+  const wishMarker = useMemo(() => wishlist.filter((w) => (w.lat || w.lon) && (!filtro.length || filtro.includes(countryRegion(w.paese)))).map((w) => ({ id: "w" + w.id, voce: w.id, lat: w.lat, lng: w.lon, tipo: "wish", nome: w.nome })), [wishlist, filtro]);
   const allMarkers = useMemo(() => [...marker, ...wishMarker], [marker, wishMarker]);
 
   /* ---- inizializzazione del globo (una sola volta) ---- */
@@ -182,11 +182,11 @@ export function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, he
         const nome = d.tipo === "wish" ? d.nome : many ? `${d.trips.length} viaggi` : d.trips[0].citta || countryLabel(d.trips[0].paese);
         const el = document.createElement("div");
         el.style.cssText = "position:relative;width:0;height:0;pointer-events:auto;";
-        el.innerHTML = `<button type="button" class="gm gm-${d.tipo}${many ? " gm-many" : ""}${isSel ? " gm-sel" : ""}${d.oro ? " gm-oro" : ""}" aria-label="${escapeHtml(nome)}"><span class="gm-dot">${many ? d.trips.length : ""}</span><span class="gm-label">${escapeHtml(nome)}</span></button>`;
+        el.innerHTML = `<button type="button" class="gm gm-${d.tipo}${many ? " gm-many" : ""}${isSel ? " gm-sel" : ""}${d.oro ? " gm-oro" : ""}" aria-label="${escapeHtml(d.tipo === "wish" ? `${nome}, nella Wishlist` : nome)}"><span class="gm-dot">${many ? d.trips.length : ""}</span><span class="gm-label">${escapeHtml(nome)}</span></button>`;
         bottoni.current.set(d, el.firstElementChild);
         el.firstElementChild.addEventListener("click", (ev) => {
           ev.stopPropagation();
-          if (d.tipo === "wish") return;
+          if (d.tipo === "wish") { cbRef.current.onSelectWish?.(d.voce); return; }
           const t = d.trips[0];
           globeRef.current?.pointOfView({ lat: t.lat, lng: t.lon, altitude: many ? 1.1 : 1.6 }, 1200);
           cbRef.current.onSelectTrip?.(t);

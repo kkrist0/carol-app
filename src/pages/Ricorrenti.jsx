@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Check, Pause, Play, Plus, Trash2 } from "lucide-react";
-import { BtnDanger, BtnGhost, BtnPrimary } from "../components/ui/Buttons";
+import { BtnDanger, BtnGhost, BtnModifica, BtnPrimary } from "../components/ui/Buttons";
 import { Card } from "../components/ui/Card";
 import { Input, Label, Select } from "../components/ui/Forms";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -140,7 +140,7 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg, onEditTx }) {
           const completed = item.rateRimanenti === 0;
           const hasRates = Number.isInteger(item.rateRimanenti) && item.rateRimanenti > 0;
           return (
-            <Card key={item.id} className="flex flex-col p-4">
+            <Card key={item.id} className="flex flex-col p-4 sm:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="truncate text-body font-semibold text-ink">{item.nome}</h2>
@@ -161,12 +161,12 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg, onEditTx }) {
                   </p>
                 )}
               </div>
-              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+              <div className="mt-4 flex flex-wrap items-center gap-1 border-t border-line pt-3">
                 {item.attivo && (
                   <Segna onClick={() => recordPayment(item)}><Check className="h-4 w-4" aria-hidden="true" />Segna pagato</Segna>
                 )}
-                <BtnGhost onClick={() => setEditing(item)}>Modifica</BtnGhost>
-                <div className="ml-auto flex items-center">
+                <BtnModifica nome={item.nome} onClick={() => setEditing(item)} />
+                <div className="-mr-3 ml-auto flex items-center">
                   {!completed && (
                     <button type="button" onClick={() => toggleActive(item)} aria-label={item.attivo ? `Metti in pausa ${item.nome}` : `Riattiva ${item.nome}`} title={item.attivo ? "Metti in pausa" : "Riattiva"} className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-field-muted hover:text-ink">
                       {item.attivo ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
@@ -180,7 +180,8 @@ export function Ricorrenti({ data, update, notify, setConfirmDlg, onEditTx }) {
         {!items.length && (
           <Card className="p-6 text-center sm:col-span-2 xl:col-span-3">
             <p className="text-body text-ink">Nessun pagamento ricorrente</p>
-            <p className="mt-1 text-sm text-muted">Aggiungi abbonamenti, bollette o altre spese periodiche.</p>
+            <p className="mb-4 mt-1 text-sm text-muted">Aggiungi abbonamenti, bollette o altre spese periodiche.</p>
+            <BtnGhost onClick={() => setEditing({})}>Aggiungi il primo pagamento</BtnGhost>
           </Card>
         )}
       </div>

@@ -7,7 +7,7 @@ import { Card } from "../components/ui/Card";
 import { Dot } from "../components/ui/ListRow";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartTip } from "../components/charts/ChartTip";
-import { CountEur, EmptyState } from "../components/ui/Typography";
+import { EmptyState } from "../components/ui/Typography";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Segmented } from "../components/ui/Segmented";
 import { StatGroup } from "../components/ui/StatGroup";
@@ -18,7 +18,7 @@ import { FiltriMovimenti } from "./movimenti/FiltriMovimenti";
 import { StoricoPerAnno } from "./movimenti/StoricoPerAnno";
 import { SelezioneMovimenti } from "./movimenti/SelezioneMovimenti";
 
-export function Movimenti({ txs, catById, accById, data, setTxModal, update, notify, iniziale, onInizialeUsato }) {
+export function Movimenti({ txs, catById, accById, data, setTxModal, update, notify, onDelete, iniziale, onInizialeUsato }) {
   const [nowMk] = useState(() => monthKey(new Date()));
   const [vuoto] = useState(() => {
     const year = new Date().getFullYear();
@@ -73,7 +73,7 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, update, not
     if (fConto && t.conto !== fConto && t.contoDest !== fConto) return false;
     if (fTipo && t.tipo !== fTipo) return false;
     if (dq) {
-      const testo = `${t.note || ""} ${t.compagnia || ""} ${catById[t.categoria]?.nome || ""} ${t.sottocategoria || ""} ${accById[t.conto]?.nome || ""} ${(t.tags || []).join(" ")}`;
+      const testo = `${t.note || ""} ${t.compagnia || ""} ${catById[t.categoria]?.nome || ""} ${t.sottocategoria || ""} ${accById[t.conto]?.nome || ""} ${t.metodo || ""} ${(t.tags || []).join(" ")}`;
       if (!matchesQuery(t, testo, dq)) return false;
     }
     return true;
@@ -124,10 +124,10 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, update, not
         <StatGroup
           className="grid-cols-2 lg:grid-cols-4"
           items={[
-            { label: "Entrate", value: <CountEur value={tot.entrate} />, tone: "text-up" },
-            { label: "Spese", value: <CountEur value={tot.spese} />, tone: "text-down" },
-            { label: "Investito", value: <CountEur value={tot.investito} /> },
-            { label: "Differenza", value: <CountEur value={tot.saldo} />, tone: tot.saldo >= 0 ? "text-ink" : "text-down" },
+            { label: "Entrate", importo: tot.entrate, tone: "text-up" },
+            { label: "Spese", importo: tot.spese, tone: "text-down" },
+            { label: "Investito", importo: tot.investito },
+            { label: "Risparmio", importo: tot.saldo, tone: tot.saldo >= 0 ? "text-ink" : "text-down" },
           ]}
         />
       </div>
@@ -179,7 +179,7 @@ export function Movimenti({ txs, catById, accById, data, setTxModal, update, not
         </div>
       </div>
       <StoricoPerAnno {...{ view, filtered, nowMk, limit, catById, accById }} searching={dq !== ""} onMore={() => setLimit((l) => l + 100)} onEdit={scelti ? scegli : setTxModal} selected={scelti} />
-      {scelti && <SelezioneMovimenti {...{ scelti, setScelti, filtered, data, update, notify }} />}
+      {scelti && <SelezioneMovimenti {...{ scelti, setScelti, filtered, data, update, notify, onDelete }} />}
       {filtered.length === 0 && (
         <Card className="p-4 text-center">
           <EmptyState text={hasFilters ? "Nessun movimento con questi filtri." : "Nessun movimento."} />

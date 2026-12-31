@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownRight, ChevronDown, ChevronsUpDown, CircleCheck, Mail, Plus } from "lucide-react";
-import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
+import { BtnGhost, BtnModifica, BtnPrimary } from "../components/ui/Buttons";
 import { Card } from "../components/ui/Card";
 import { Chip } from "../components/ui/Typography";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -9,16 +9,17 @@ import { Spinner } from "../components/ui/Spinner";
 import { beginGoogleMailConnection } from "../services/googleMailAuth";
 import { mailService } from "../services/mail";
 import { creditPersonKey } from "../utils/contacts";
-import { eur, fmtDate, uid } from "../utils/helpers";
+import { eur, fmtDate, todayISO, uid } from "../utils/helpers";
 import { activeAccounts, collectCredit, creditsExceed, refreshCreditTag, removeCredit, reopenCredit, repaymentAccount, repaymentAccounts, undoCollections, usableExpense } from "../utils/finance";
 import { CreditModal } from "./crediti/CreditModal";
 import { CollectionModal, BulkCollectionModal } from "./crediti/CollectionModal";
 
 // crediti mostrati per persona prima di "Mostra tutti"
 const CREDITI_IN_VISTA = 3;
-export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtReminderBatch, openSettings }) {
+export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtReminderBatch, openSettings, spesaDaDividere, onSpesaAperta }) {
   const contacts = data.contacts || [];
-  const [editing, setEditing] = useState(null);
+  const [editing, setEditing] = useState(() => (spesaDaDividere ? { movimentoId: spesaDaDividere } : null));
+  useEffect(() => { onSpesaAperta(); }, [onSpesaAperta]);
   const [collecting, setCollecting] = useState(null);
   const [bulkCollecting, setBulkCollecting] = useState(null);
   const [sendingReminderKey, setSendingReminderKey] = useState(null);
@@ -86,6 +87,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
   }, [credits]);
   const outstanding = credits.reduce((sum, credit) => sum + Math.max(0, credit.importo - credit.riscosso), 0);
   const collected = credits.reduce((sum, credit) => sum + credit.riscosso, 0);
+  const [entroSettimana] = useState(() => todayISO(new Date(Date.now() + 7 * 86400000)));
   const puoRicevere = repaymentAccounts(data.accounts || []).length > 0;
   const nomeConto = (id) => data.accounts.find((account) => account.id === id)?.nome || "Conto eliminato";
   const contoSpesa = (credit) => data.transactions.find((transaction) => transaction.id === credit.movimentoId)?.conto;
@@ -268,12 +270,14 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
     const remaining = Math.max(0, credit.importo - credit.riscosso);
     const excessReceived = Math.max(0, credit.riscosso - credit.importo);
     const paid = remaining === 0;
+    // rosa solo dove c'è da fare: scaduti e in scadenza entro una settimana
+    const Registra = !paid && credit.scadenza && credit.scadenza <= entroSettimana ? BtnPrimary : BtnGhost;
     const spesaUsabile = data.transactions.some((transaction) => transaction.id === credit.movimentoId && usableExpense(transaction));
     const reminderHistory = Array.isArray(credit.remindersSent)
       ? [...credit.remindersSent].sort((a, b) => String(b.sentAt || "").localeCompare(String(a.sentAt || "")))
       : [];
     return (
-      <Box key={credit.id} className={riga ? "mt-4 border-t border-line pt-3" : "p-4"}>
+      <Box key={credit.id} className={riga ? "mt-4 border-t border-line pt-3" : "p-4 sm:p-6"}>
         {riga ? (
           <>
             <div className="flex items-baseline justify-between gap-3">
@@ -328,9 +332,9 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
         )}
         <div className="flex flex-wrap gap-2 mt-4">
           {(!paid || credit.movimentoId) && (!credit.movimentoId || spesaUsabile) && (
-            <BtnPrimary onClick={() => setCollecting(credit)}>
+            <Registra onClick={() => setCollecting(credit)}>
               <ArrowDownRight className="h-4 w-4" aria-hidden="true" />Registra rimborso
-            </BtnPrimary>
+            </Registra>
           )}
           {!paid && credit.movimentoId && !spesaUsabile && (
             <span className="text-xs text-down px-2 py-2">Movimento non disponibile</span>
@@ -339,7 +343,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
           {credit.movimentoId && credit.riscosso > 0 && spesaUsabile && (
             <BtnGhost onClick={() => riapri(credit)}>{paid ? "Riapri" : "Annulla rimborsi"}</BtnGhost>
           )}
-          <BtnGhost onClick={() => setEditing(credit)}>Modifica</BtnGhost>
+          <BtnModifica nome={`il credito di ${credit.persona}`} onClick={() => setEditing(credit)} />
         </div>
       </Box>
     );
@@ -350,7 +354,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
       <PageHeader title="Crediti" primary={<BtnPrimary onClick={() => setEditing({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuovo credito</BtnPrimary>} />
       {(gmailReconnectNeeded || gmailStatus === "expired") && (
         <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn/40 bg-warn/10 p-3 text-xs text-warn">
-          <span>Il token Gmail è scaduto. Ricollega Google per continuare a inviare i promemoria.</span>
+          <span>Il collegamento a Gmail è scaduto: ricollega Google per continuare a inviare i promemoria.</span>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={reconnectGoogle} disabled={reconnectingGoogle} className="rounded-full border border-warn/40 px-3 py-2 font-medium hover:bg-warn/10 disabled:opacity-50">
               {reconnectingGoogle ? "Ricollegamento…" : "Ricollega account Google"}
@@ -377,7 +381,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
             {personSummaries.map((person) => {
               const altezza = person.credits.length > CREDITI_IN_VISTA && expandedPeople[person.key];
               return (
-              <Card key={person.key} className="p-4">
+              <Card key={person.key} className="p-4 sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-[9rem] flex-1 items-center gap-2">
                     {initial(person.name)}
@@ -456,7 +460,7 @@ export function Crediti({ data, update, notify, setConfirmDlg, user, sendDebtRem
             })}
           </div>
         ) : (
-          <Card className="p-4 text-sm text-muted">Non ci sono crediti aperti.</Card>
+          <Card className="p-4 sm:p-6 text-sm text-muted">Non ci sono crediti aperti.</Card>
         )}
       </section>
       <section aria-label="Crediti archiviati">

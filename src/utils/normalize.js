@@ -1,6 +1,6 @@
-import { CATEGORY_GROUPS } from "../config/constants.js";
+import { CATEGORY_GROUPS, DATA_VERSION, freshData } from "../config/constants.js";
 import { cents } from "./finance.js";
-import { getCategoryGroups } from "./helpers.js";
+import { convertTripExpenses, getCategoryGroups } from "./helpers.js";
 
 /**
  * Completa le collezioni mancanti, toglie i campi ritirati e ripara i riferimenti.
@@ -90,4 +90,21 @@ export function normalize(d) {
     d.transactions.sort((a, b) => String(b.data || "").localeCompare(String(a.data || "")));
   }
   return d;
+}
+
+const eOggetto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** Dati letti da un backup, anche vecchio: completa i campi e converte le spese di viaggio. Se il file è rovinato lancia un errore. */
+export function daBackup(raw) {
+  const vuoti = freshData();
+  const pieni = Object.fromEntries(Object.entries(raw).filter(([, v]) => v != null));
+  const valido = Array.isArray(pieni.transactions)
+    && pieni.transactions.every((t) => typeof t?.data === "string")
+    && Object.entries(vuoti).every(([k, vuoto]) => {
+      if (!(k in pieni)) return true;
+      if (Array.isArray(vuoto)) return Array.isArray(pieni[k]) && pieni[k].every(eOggetto);
+      return !eOggetto(vuoto) || eOggetto(pieni[k]);
+    });
+  if (!valido) throw new Error("backup non valido");
+  return normalize(convertTripExpenses({ ...vuoti, ...pieni, version: DATA_VERSION }));
 }

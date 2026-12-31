@@ -5,9 +5,10 @@ import { parseNumber, uid } from "../../utils/helpers";
 import { cents } from "../../utils/finance";
 import { BtnPrimary } from "../ui/Buttons";
 import { Input, Label, Select } from "../ui/Forms";
+import { Dot } from "../ui/ListRow";
 
-// il primo movimento è una spesa: gli altri gruppi si aggiungono poi in Categorie
-const GRUPPI_SPESA = ["Needs", "Wants"];
+const CATEGORIE_PRONTE = [["Stipendio", "Entrate"], ["Spesa", "Needs"], ["Casa", "Needs"], ["Trasporti", "Needs"], ["Svago", "Wants"]]
+  .map(([nome, gruppo], i) => ({ nome, gruppo, colore: COLOR_SET[i * 3] }));
 
 const Passo = ({ numero, fatto, titolo, children }) => (
   <li className="flex gap-3">
@@ -24,7 +25,8 @@ const Passo = ({ numero, fatto, titolo, children }) => (
 /** Senza un conto e una categoria non si registra nulla: si creano qui, senza cambiare pagina. */
 export function PrimiPassi({ data, update }) {
   const [f, setF] = useState({ nome: "", tipo: ACCOUNT_TYPES[0], saldo: "" });
-  const [c, setC] = useState({ nome: "", gruppo: GRUPPI_SPESA[0] });
+  const [tolte, setTolte] = useState([]);
+  const scelte = CATEGORIE_PRONTE.filter((c) => !tolte.includes(c.nome));
   const conto = data.accounts.length > 0;
   const categorie = data.categories.length > 0;
 
@@ -43,11 +45,10 @@ export function PrimiPassi({ data, update }) {
       return d;
     });
   };
-  const creaCategoria = (e) => {
+  const creaCategorie = (e) => {
     e.preventDefault();
-    if (!c.nome.trim()) return;
     update((d) => {
-      d.categories.push({ id: uid(), nome: c.nome.trim(), gruppo: c.gruppo, colore: COLOR_SET[0], sottocategorie: [], ordine: 0 });
+      d.categories.push(...scelte.map((c, ordine) => ({ id: uid(), ...c, sottocategorie: [], ordine })));
       return d;
     });
   };
@@ -62,13 +63,31 @@ export function PrimiPassi({ data, update }) {
           <BtnPrimary type="submit" className="sm:col-span-3 sm:justify-self-start">Crea il conto</BtnPrimary>
         </form>
       </Passo>
-      <Passo numero={2} fatto={categorie} titolo="La tua prima categoria">
-        <form onSubmit={creaCategoria} className="grid gap-4 sm:grid-cols-2">
-          <div><Label>Nome della categoria</Label><Input required placeholder="Es. Spesa" value={c.nome} onChange={(e) => setC({ ...c, nome: e.target.value })} /></div>
-          <div><Label>Gruppo</Label><Select value={c.gruppo} onChange={(e) => setC({ ...c, gruppo: e.target.value })}>{GRUPPI_SPESA.map((g) => <option key={g}>{g}</option>)}</Select></div>
-          <BtnPrimary type="submit" className="sm:col-span-2 sm:justify-self-start">Crea la categoria</BtnPrimary>
-          <p className="text-sm text-muted sm:col-span-2">Nella pagina Categorie potrai poi crearne altre: per le spese, per gli investimenti e per le entrate.</p>
+      <Passo numero={2} fatto={categorie} titolo="Le tue prime categorie">
+        {/* un modulo suo: nella finestra si controllano solo i campi di quello inviato, non il conto qui sopra */}
+        <form onSubmit={creaCategorie}>
+          <ul className="grid sm:grid-cols-2 sm:gap-x-6">
+            {CATEGORIE_PRONTE.map((c) => (
+              <li key={c.nome}>
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 shrink-0 accent-(--accent)"
+                    checked={!tolte.includes(c.nome)}
+                    onChange={(e) => setTolte(e.target.checked ? tolte.filter((n) => n !== c.nome) : [...tolte, c.nome])}
+                  />
+                  <Dot color={c.colore} />
+                  {c.nome}
+                  <span className="ml-auto text-xs text-muted">{c.gruppo}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <BtnPrimary type="submit" className="mt-4" disabled={!scelte.length}>
+            {scelte.length === 1 ? "Crea 1 categoria" : `Crea ${scelte.length} categorie`}
+          </BtnPrimary>
         </form>
+        <p className="mt-3 text-sm text-muted">Nella pagina Categorie puoi cambiarle e aggiungerne altre.</p>
       </Passo>
     </ol>
   );

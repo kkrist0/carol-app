@@ -1,11 +1,12 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, lazy, Suspense } from "react";
 
-import { todayISO, monthKey, endOfMonthIso, firstYear, uid, applyTheme, setGlobalCurrency, ensureTravelCategory } from "./utils/helpers";
+import { todayISO, monthKey, endOfMonthIso, firstYear, uid, applyTheme, setGlobalCurrency, ensureTravelCategory, notaDiViaggio } from "./utils/helpers";
 
 import { DEFAULT_EXCHANGE_RATES, VIEW_MONTH_KEY } from "./config/constants";
 
 // --- SERVIZI ---
-import { balancesAt, countsFrom, keptContaDal, netDelta, netWorthAt, purgeableIds, mtdWindow, isExpense, isInvestment, followCredit } from "./utils/finance";
+import { balancesAt, keptContaDal, netWorthAt, purgeableIds, mtdWindow, isExpense, isInvestment, followCredit, wealthSeries } from "./utils/finance";
+import { seguiSpesa } from "./utils/wishlist";
 import { repository, SyncError } from "./services/repository";
 import { authErrorMessage } from "./utils/authErrors";
 
@@ -282,6 +283,8 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
   const [filtroMovimenti, setFiltroMovimenti] = useState(null); // filtri con cui aprire Movimenti da un numero
   const scordaFiltro = useCallback(() => setFiltroMovimenti(null), []);
   const openMovimenti = useCallback((filtri) => { setFiltroMovimenti(filtri); setPage("movimenti"); }, [setPage]);
+  const [daAprire, setDaAprire] = useState(null); // id con cui aprire subito Crediti (spesa da dividere) o Wishlist (voce)
+  const scordaApertura = useCallback(() => setDaAprire(null), []);
   const [catEditor, setCatEditor] = useState(null); // null | {cat?}
   const [confirmDlg, setConfirmDlg] = useState(null); // {msg, onOk}
   const [menuOpen, setMenuOpen] = useState(false);
@@ -344,7 +347,7 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
   /** `error` cambia l'icona; `undo` aggiunge "Annulla" e `action` un secondo tasto: lasciano il tempo di toccarli. */
   const notify = useCallback((message, { error = false, undo, action } = {}) => {
     setToast({ id: uid(), message, error, undo, action });
-    toastMs.current = undo || action ? 7000 : error ? 4500 : 2600;
+    toastMs.current = undo || action ? 12000 : error ? 4500 : 2600;
     resumeToast();
   }, [resumeToast]);
 
@@ -459,53 +462,6 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
   const anchorIso = isCurrentMonth ? todayISO() : endOfMonthIso(selMonth);
   const patrimonioShown = isCurrentMonth ? patrimonio : patAt(anchorIso);
 
-  const wealthSeries = useCallback(
-    (days, endIso) => {
-      const start0 = (data?.accounts || []).reduce(
-        (s, a) => s + a.saldoIniziale,
-        0
-      );
-      const known = balancesAt(data?.accounts || [], [], endIso);
-      const today = todayISO();
-      const events = txs
-        .map((t) => ({ d: countsFrom(t), delta: netDelta(t, known) }))
-        .filter((event) => event.d <= today)
-        .sort((a, b) => a.d.localeCompare(b.d));
-      const end = new Date(endIso + "T12:00:00");
-      const out = [];
-      const firstDate = new Date(end);
-      firstDate.setDate(firstDate.getDate() - days);
-      const firstIso = `${firstDate.getFullYear()}-${String(
-        firstDate.getMonth() + 1
-      ).padStart(2, "0")}-${String(firstDate.getDate()).padStart(2, "0")}`;
-      let run = start0,
-        ei = 0;
-      while (ei < events.length && events[ei].d < firstIso)
-        run += events[ei++].delta;
-      for (let i = days; i >= 0; i--) {
-        const d = new Date(end);
-        d.setDate(d.getDate() - i);
-        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
-          2,
-          "0"
-        )}-${String(d.getDate()).padStart(2, "0")}`;
-        while (ei < events.length && events[ei].d <= iso)
-          run += events[ei++].delta;
-        out.push({
-          iso,
-          valore: Math.round(run),
-        });
-      }
-      return out.filter(
-        (_, i) =>
-          days <= 40 ||
-          i % Math.ceil(days / 40) === 0 ||
-          i === out.length - 1
-      );
-    },
-    [txs, data]
-  );
-
   const [chartRange, setChartRange] = useState(isCurrentMonth ? "MTD" : 30);
 
   const actualDays = useMemo(() => {
@@ -523,8 +479,8 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
   }, [chartRange, txs, anchorIso]);
 
   const series = useMemo(
-    () => wealthSeries(actualDays, anchorIso),
-    [wealthSeries, actualDays, anchorIso]
+    () => wealthSeries(data?.accounts || [], txs, actualDays, anchorIso),
+    [data?.accounts, txs, actualDays, anchorIso]
   );
 
   /* ---------- Modalità Viaggio Rapida ---------- */
@@ -550,7 +506,7 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
         sottocategoria: e.sottocategoria,
         conto: e.conto,
         metodo: e.metodo,
-        note: e.descrizione ? `${trip.nome}: ${e.descrizione}` : trip.nome,
+        note: notaDiViaggio(trip.nome, e.descrizione),
         ricevuta: e.ricevuta,
         tags: ["viaggio"],
         tripId: trip.id,
@@ -564,11 +520,9 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
   };
 
   /* ---------- Azioni ---------- */
-  const saveTx = (tx) => {
+  const saveTx = (tx, poi) => {
     const wishId = tx.tipo === "spesa" ? txModal?.wishId : null; // aperto da "Registra spesa" della Wishlist
     update((d) => {
-      const wish = wishId && d.wishlist.find((w) => w.id === wishId);
-      if (wish) wish.fattoIl = tx.data;
       if (tx.id) {
         const i = d.transactions.findIndex((t) => t.id === tx.id);
         if (i >= 0) followCredit(d, d.transactions[i], tx);
@@ -578,6 +532,9 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
         tx.id = uid();
         d.transactions.unshift(tx);
       }
+      const wish = wishId && d.wishlist.find((w) => w.id === wishId);
+      if (wish) wish.txId = tx.id;
+      seguiSpesa(d, tx);
       d.transactions.sort((a, b) => b.data.localeCompare(a.data));
       return d;
     });
@@ -589,34 +546,36 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
         ? "Entrata salvata"
         : "Spesa salvata"
     );
+    if (poi === "dividi") {
+      setDaAprire(tx.id);
+      setPage("crediti");
+    }
   };
 
   // reversibile: invece di chiedere prima, si lascia il tempo di annullare
+  const spostaNelCestino = (ids, dentro) => update((d) => {
+    const scelti = new Set(ids);
+    for (const t of d.transactions) {
+      if (!scelti.has(t.id) || Boolean(t.deletedAt) === dentro) continue;
+      const prima = { ...t };
+      if (dentro) t.deletedAt = new Date().toISOString();
+      else delete t.deletedAt;
+      followCredit(d, prima, t);
+      seguiSpesa(d, t);
+    }
+    return d;
+  });
   const softDelete = (id, onSuccess) => {
-    update((d) => {
-      const t = d.transactions.find((x) => x.id === id);
-      if (t && !t.deletedAt) {
-        const prima = { ...t };
-        t.deletedAt = new Date().toISOString();
-        followCredit(d, prima, t);
-      }
-      return d;
-    });
-    notify("Movimento spostato nel cestino", { undo: () => restoreTx(id) });
+    const ids = [id].flat();
+    spostaNelCestino(ids, true);
+    notify(ids.length === 1 ? "Movimento spostato nel cestino" : `${ids.length} movimenti spostati nel cestino`, { undo: () => restoreTx(ids) });
     if (onSuccess) onSuccess();
   };
 
   const restoreTx = (id) => {
-    update((d) => {
-      const t = d.transactions.find((x) => x.id === id);
-      if (t?.deletedAt) {
-        const prima = { ...t };
-        delete t.deletedAt;
-        followCredit(d, prima, t);
-      }
-      return d;
-    });
-    notify("Movimento ripristinato");
+    const ids = [id].flat();
+    spostaNelCestino(ids, false);
+    notify(ids.length === 1 ? "Movimento ripristinato" : `${ids.length} movimenti ripristinati`);
   };
 
   const hardDelete = (id) => {
@@ -816,6 +775,7 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
             {page === "movimenti" && (
               <Movimenti
                 {...{ txs, catById, accById, data, setTxModal, update, notify }}
+                onDelete={softDelete}
                 iniziale={filtroMovimenti}
                 onInizialeUsato={scordaFiltro}
               />
@@ -827,6 +787,8 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
               <Crediti
                 {...{ data, update, notify, setConfirmDlg, user, sendDebtReminderBatch }}
                 openSettings={() => setPage("impostazioni")}
+                spesaDaDividere={daAprire}
+                onSpesaAperta={scordaApertura}
               />
             )}
             {page === "rubrica" && (
@@ -857,6 +819,7 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
             {page === "viaggi" && (
               <ViaggiPage
                 {...{ data, update, notify, setConfirmDlg, catById }}
+                onApriVoce={(id) => { setDaAprire(id); setPage("wishlist"); }}
               />
             )}
             {page === "investimenti" && (
@@ -866,7 +829,7 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
             )}
             {page === "carriera" && (
               <CarrieraPage
-                {...{ data, update, notify, setConfirmDlg }}
+                {...{ data, update, notify, setConfirmDlg, setTxModal }}
               />
             )}
             {page === "report" && (
@@ -878,7 +841,7 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
               <Obiettivi {...{ data, balances, update, notify, setConfirmDlg }} />
             )}
             {page === "wishlist" && (
-              <WishlistPage {...{ data, update, notify, setTxModal, setPage }} />
+              <WishlistPage {...{ data, update, notify, setTxModal, setPage }} voceDaAprire={daAprire} onVoceAperta={scordaApertura} />
             )}
             {page === "impostazioni" && (
               <Impostazioni

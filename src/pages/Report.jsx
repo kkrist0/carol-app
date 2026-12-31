@@ -16,6 +16,8 @@ import { ChartTip } from "../components/charts/ChartTip";
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { EmptyState } from "../components/ui/Typography";
 
+const GIORNI = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
+
 export function Report({ txs, catById, monthStats, data, setTxModal, openMovimenti }) {
   const [showTr, setShowTr] = useState(false);
   const nowMk = monthKey(new Date());
@@ -30,7 +32,7 @@ export function Report({ txs, catById, monthStats, data, setTxModal, openMovimen
     }
   });
   const [mode, setMode] = useState(saved.mode || "mese");
-  const [pMk, setPMk] = useState(saved.pMk || nowMk);
+  const [pMk, setPMk] = useState(saved.pMk <= nowMk ? saved.pMk : nowMk);
   const [pYear, setPYear] = useState(saved.pYear || curYear);
   const [pFrom, setPFrom] = useState(saved.pFrom || mkOf(curYear, 0));
   const [pTo, setPTo] = useState(saved.pTo || nowMk);
@@ -103,7 +105,8 @@ export function Report({ txs, catById, monthStats, data, setTxModal, openMovimen
     const arr = Array.from({ length: daysIn }, (_, i) => ({ d: i + 1, v: 0 }));
     txs.filter((t) => isExpense(t, catById) && monthKey(t.data) === pMk).forEach((t) => { arr[new Date(t.data + "T12:00:00").getDate() - 1].v += t.importo; });
     const max = Math.max(0, ...arr.map((x) => x.v));
-    return { arr, max };
+    const vuoti = (new Date(y, m, 1).getDay() + 6) % 7; // caselle prima del primo lunedì utile
+    return { arr, max, vuoti };
   }, [txs, catById, mode, pMk]);
 
   /* confronto stesso mese anno precedente (modalità mese) */
@@ -111,10 +114,19 @@ export function Report({ txs, catById, monthStats, data, setTxModal, openMovimen
     if (mode !== "mese") return null;
     const { y, m } = parseMk(pMk);
     const prevMk = mkOf(y - 1, m);
-    const a = monthStats(pMk), b = monthStats(prevMk);
+    // un mese a metà si confronta con gli stessi giorni, non con un mese intero
+    const parziale = pMk === nowMk;
+    const oggi = todayISO().slice(8);
+    const somma = (mk) => txs.reduce((s, t) => {
+      if (monthKey(t.data) !== mk || (parziale && t.data.slice(8) > oggi)) return s;
+      if (t.tipo === "entrata") s.entrate += t.importo;
+      else if (isExpense(t, catById)) s.uscite += t.importo;
+      return s;
+    }, { entrate: 0, uscite: 0 });
+    const a = somma(pMk), b = somma(prevMk);
     if (b.entrate === 0 && b.uscite === 0) return null;
-    return { prevMk, dSpese: a.uscite - b.uscite, pctSpese: b.uscite > 0 ? ((a.uscite - b.uscite) / b.uscite) * 100 : null, dEntrate: a.entrate - b.entrate };
-  }, [mode, pMk, monthStats]);
+    return { prevMk, parziale, dSpese: a.uscite - b.uscite, pctSpese: b.uscite > 0 ? ((a.uscite - b.uscite) / b.uscite) * 100 : null, dEntrate: a.entrate - b.entrate };
+  }, [mode, pMk, nowMk, txs, catById]);
 
   /* ---- sezione annuale, solo nella scheda Anno ---- */
   const annual = useMemo(() => {
@@ -178,7 +190,7 @@ export function Report({ txs, catById, monthStats, data, setTxModal, openMovimen
         title="Report"
         tabs={<Segmented label="Periodo" value={mode} onChange={setMode} options={[{ value: "mese", label: "Mese" }, { value: "anno", label: "Anno" }, { value: "intervallo", label: "Intervallo" }]} />}
         secondary={
-          mode === "mese" ? <MonthNavigator value={pMk} onChange={setPMk} minYear={minYear} />
+          mode === "mese" ? <MonthNavigator value={pMk} onChange={setPMk} max={nowMk} minYear={minYear} />
           : mode === "anno" ? (
             <PeriodStepper
               label={pYear}
@@ -204,7 +216,7 @@ export function Report({ txs, catById, monthStats, data, setTxModal, openMovimen
             { label: "Entrate", value: eur(pStats.entrate), tone: "text-up" },
             { label: "Spese", value: eur(pStats.uscite), tone: "text-down" },
             { label: "Investito", value: eur(pStats.inv) },
-            { label: "Risparmio", value: eur(pStats.risparmio), tone: pStats.risparmio >= 0 ? "text-up" : "text-down", hint: "entrate − spese − investito" },
+            { label: "Risparmio", value: eur(pStats.risparmio), tone: pStats.risparmio >= 0 ? undefined : "text-down", hint: "entrate − spese − investito" },
             mode === "mese" ? { label: "Spesa media al giorno", value: eur(dailyAverage(pStats.uscite, pMk, todayISO())) }
             : mode === "anno" ? { label: "Spesa media al mese", value: eur(annual.media) }
             : { label: "Liquidità a fine periodo", value: eur(patAt(periodEndIso)) },
@@ -213,9 +225,9 @@ export function Report({ txs, catById, monthStats, data, setTxModal, openMovimen
       </div>
 
       {yoy && (
-        <Card className="mb-4 p-4">
+        <Card className="mb-4 p-4 sm:p-6">
           <p className="text-body text-ink">
-            Rispetto a <b>{labelMk(yoy.prevMk).toLowerCase()}</b>: spese {yoy.dSpese >= 0 ? "aumentate" : "diminuite"} di <b className={yoy.dSpese >= 0 ? "text-down" : "text-up"}>{eur(Math.abs(yoy.dSpese))}</b>
+            Rispetto {yoy.parziale ? "agli stessi giorni di" : "a"} <b>{labelMk(yoy.prevMk).toLowerCase()}</b>: spese {yoy.dSpese >= 0 ? "aumentate" : "diminuite"} di <b className={yoy.dSpese >= 0 ? "text-down" : "text-up"}>{eur(Math.abs(yoy.dSpese))}</b>
             {yoy.pctSpese != null && <span className="text-muted"> ({yoy.dSpese >= 0 ? "+" : "−"}{pct(Math.abs(yoy.pctSpese), 0)})</span>}, entrate {yoy.dEntrate >= 0 ? "in crescita" : "in calo"} di <b className={yoy.dEntrate >= 0 ? "text-up" : "text-down"}>{eur(Math.abs(yoy.dEntrate))}</b>.
           </p>
         </Card>
@@ -242,15 +254,26 @@ export function Report({ txs, catById, monthStats, data, setTxModal, openMovimen
               </BarChart>
             </ResponsiveContainer>
           </div>
+          <div className="mt-2 flex flex-wrap gap-4 text-xs text-muted">
+            <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-up" />Entrate</span>
+            <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-down" />Spese</span>
+            {showTr && <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-muted" />Trasferimenti</span>}
+          </div>
           <p className="text-xs text-muted mt-2">I trasferimenti tra conti sono spostamenti interni: non contano mai come entrate, spese, budget o risparmio.</p>
         </Card>
         <Card className="p-4 sm:p-6">
-          <h2 className="mb-4 font-display text-lg text-ink">Spese per categoria</h2>
+          <h2 className="mb-4 flex min-h-10 items-center font-display text-lg text-ink">Spese per categoria</h2>
+          {donut.length === 0 ? (
+            <div className="flex flex-col items-center justify-center sm:min-h-56">
+              <EmptyState text="Nessuna spesa nel periodo." />
+              <BtnGhost onClick={() => setTxModal({})}>Nuovo movimento</BtnGhost>
+            </div>
+          ) : (
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <div className="h-40 sm:h-56 w-full sm:w-1/2 shrink-0">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart aria-label="Spese per categoria">
-                  <Pie data={donut} dataKey="value" innerRadius="52%" outerRadius="82%" paddingAngle={3} animationDuration={1000}>
+                  <Pie data={donut} dataKey="value" innerRadius="52%" outerRadius="82%" paddingAngle={3} animationBegin={0} animationDuration={600}>
                     {donut.map((e, i) => <Cell key={i} fill={tinted(e.fill)} stroke="transparent" />)}
                   </Pie>
                   <Tooltip content={<ChartTip />} />
@@ -268,27 +291,23 @@ export function Report({ txs, catById, monthStats, data, setTxModal, openMovimen
                   </Riga>
                 );
               })}
-              {donut.length === 0 && (
-                <div className="text-center sm:text-left">
-                  <EmptyState text="Nessuna spesa nel periodo." />
-                  <BtnGhost onClick={() => setTxModal({})}>Nuovo movimento</BtnGhost>
-                </div>
-              )}
             </div>
           </div>
+          )}
         </Card>
       </div>
       {heat && (
         <Card className="p-4 sm:p-6 mb-4">
           <h2 className="mb-4 font-display text-lg text-ink">Spese giorno per giorno</h2>
-          <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(36px, 1fr))" }}>
+          <div className="grid grid-cols-7 gap-1 sm:gap-2">
+            {GIORNI.map((g) => <span key={g} aria-hidden="true" className="text-center text-xs text-muted">{g}</span>)}
             {heat.arr.map((x) => (
-              <button type="button" key={x.d} onClick={() => setGiorno(x.d)} aria-pressed={giorno === x.d} aria-label={`${x.d} ${labelMk(pMk)}: ${eur(x.v)}`} title={`Giorno ${x.d}: ${eur(x.v)}`} className={`grid aspect-square place-items-center rounded-xl text-xs text-ink ${giorno === x.d ? "ring-2 ring-accent" : ""}`} style={{ background: x.v === 0 ? "var(--line)" : `color-mix(in srgb, var(--down) ${Math.round(18 + 37 * (x.v / heat.max))}%, transparent)` }}>{x.d}</button>
+              <button type="button" key={x.d} onClick={() => setGiorno(x.d)} aria-pressed={giorno === x.d} title={`Giorno ${x.d}: ${eur(x.v)}`} className={`flex h-11 items-center justify-center rounded-xl text-xs text-ink lg:justify-between lg:px-3 ${giorno === x.d ? "ring-2 ring-accent" : ""}`} style={{ gridColumnStart: x.d === 1 ? heat.vuoti + 1 : undefined, background: x.v === 0 ? "var(--line)" : `color-mix(in srgb, var(--down) ${Math.round(18 + 37 * (x.v / heat.max))}%, transparent)` }}>{x.d}<span className="sr-only"> {labelMk(pMk)}: {eur(x.v)}</span>{x.v > 0 && <span aria-hidden="true" className="hidden tabular-nums lg:inline">{eur(x.v)}</span>}</button>
             ))}
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted">
             <p aria-live="polite" className="tabular-nums">
-              {giorno && giorno <= heat.arr.length ? <>Giorno {giorno}: <b className="text-ink">{eur(heat.arr[giorno - 1].v)}</b>{heat.arr[giorno - 1].v > 0 && <button type="button" onClick={() => openMovimenti({ ...periodo, q: `${String(giorno).padStart(2, "0")}/${pMk.slice(5, 7)}/${pMk.slice(0, 4)}` })} className="-my-1 ml-2 min-h-11 font-semibold text-accent-ink hover:underline">Vedi i movimenti</button>}</> : "Tocca un giorno per vedere quanto hai speso."}
+              {giorno && giorno <= heat.arr.length ? <>Giorno {giorno}: <b className="text-ink">{eur(heat.arr[giorno - 1].v)}</b>{heat.arr[giorno - 1].v > 0 && <button type="button" onClick={() => openMovimenti({ ...periodo, q: `${String(giorno).padStart(2, "0")}/${pMk.slice(5, 7)}/${pMk.slice(0, 4)}` })} className="-my-1 ml-2 min-h-11 font-semibold text-accent-ink hover:underline">Vedi i movimenti</button>}</> : "Scegli un giorno per vedere quanto hai speso."}
             </p>
             {heat.max > 0 && (
               <p className="flex items-center gap-2 text-xs">
@@ -306,12 +325,12 @@ export function Report({ txs, catById, monthStats, data, setTxModal, openMovimen
           items={[
             { label: "Mese più costoso", value: annual.maxSpesa ? eur(annual.maxSpesa.Spese) : "—", hint: annual.maxSpesa?.mese },
             { label: "Miglior risparmio", value: annual.maxRisp ? eur(annual.maxRisp.Risparmio) : "—", hint: annual.maxRisp?.mese },
-            { label: "Categoria più costosa", value: annual.topSum ? eur(annual.topSum[1]) : "—", hint: annual.topSum && catById[annual.topSum[0]]?.nome || "Senza categoria" },
-            { label: "Categoria più usata", value: annual.topCount ? `${annual.topCount[1]} volte` : "—", hint: annual.topCount && catById[annual.topCount[0]]?.nome || "Senza categoria" },
+            { label: "Categoria più costosa", value: annual.topSum ? eur(annual.topSum[1]) : "—", hint: annual.topSum && (catById[annual.topSum[0]]?.nome || "Senza categoria") },
+            { label: "Categoria più usata", value: annual.topCount ? `${annual.topCount[1]} volte` : "—", hint: annual.topCount && (catById[annual.topCount[0]]?.nome || "Senza categoria") },
           ]}
         />
       </div>
-      <Card className="mb-4 p-4">
+      <Card className="mb-4 p-4 sm:p-6">
         <div className="flex items-center gap-3">
           {crescita >= 0 ? <TrendingUp className="h-5 w-5 shrink-0 text-up" aria-hidden="true" /> : <TrendingDown className="h-5 w-5 shrink-0 text-down" aria-hidden="true" />}
           <p className="text-body text-ink">

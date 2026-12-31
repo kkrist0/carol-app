@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { eur } from "../../utils/helpers";
 import { RefreshCw } from "lucide-react";
 import { Card } from "../../components/ui/Card";
@@ -9,7 +9,7 @@ import { Chip } from "../../components/ui/Typography";
 import { ETF_CATALOG, marketData, pct } from "../../services/markets";
 import Sparkline from "../../components/charts/Sparkline";
 
-export function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
+export function MercatoPanel({ assets, onAggiungi, notify }) {
   const [dati, setDati] = useState({});       // ticker → { prezzo, variazione, fonte, storico }
   const [caricando, setCaricando] = useState(false);
   const [errore, setErrore] = useState(null);
@@ -22,9 +22,8 @@ export function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
   );
 
   const lista = useMemo(() => {
-    const catalog = typeof ETF_CATALOG !== "undefined" ? ETF_CATALOG : [];
     const q = filtro.trim().toUpperCase();
-    return catalog.filter(
+    return ETF_CATALOG.filter(
       (e) =>
         !q ||
         e.t.includes(q) ||
@@ -34,9 +33,9 @@ export function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
     );
   }, [filtro]);
 
-  const stop = useRef(false);
+  const stop = useRef(false); // true = interrotto, "uscita" = pannello chiuso
 
-  const carica = useCallback(async () => {
+  const carica = async (avvisa) => {
     setCaricando(true); 
     setErrore(null); 
     stop.current = false;
@@ -65,6 +64,7 @@ export function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
       await new Promise((r) => setTimeout(r, 110));
     }
 
+    if (stop.current === "uscita") return;
     setCaricando(false); 
     setProgresso(null);
 
@@ -72,28 +72,30 @@ export function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
       setErrore(primoErrore?.suggerimento || primoErrore?.message || "Nessuna fonte ha risposto.");
     } else {
       setErrore(falliti ? `${falliti} strumenti non hanno un prezzo: ${primoErrore?.suggerimento || "fonte non disponibile"}` : null);
-      notify?.(`${ok} quotazioni caricate${falliti ? ` · ${falliti} senza prezzo` : ""}`);
+      if (avvisa) notify(`${ok} quotazioni caricate${falliti ? ` · ${falliti} senza prezzo` : ""}`);
     }
-  }, [lista, notify]);
+  };
 
-  useEffect(() => { 
-    if (onCaricaReady) onCaricaReady(carica); 
-  }, [onCaricaReady, carica]);
+  // all'apertura si carica da solo, uscendo si ferma: i prezzi appena letti restano in memoria nel servizio
+  useEffect(() => {
+    const timer = setTimeout(() => carica(false), 0);
+    return () => { clearTimeout(timer); stop.current = "uscita"; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div>
-      <Card className="p-4 mb-4">
+      <Card className="p-4 sm:p-6 mb-4">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="font-display text-lg text-ink">Mercato</h2>
-            <p className="text-xs text-muted mt-1">I principali ETF europei con prezzo e andamento a 90 giorni. Aggiungine uno al portafoglio per registrare i tuoi acquisti.</p>
+            <p className="text-xs text-muted mt-1">ETF quotati in Europa e criptovalute, con prezzo e andamento a 90 giorni. Aggiungine uno al portafoglio per registrare i tuoi acquisti.</p>
           </div>
           <div className="flex gap-2 shrink-0">
             <Input placeholder="Filtra…" value={filtro} onChange={(e) => setFiltro(e.target.value)} className="w-32!" />
             {caricando ? (
               <BtnGhost onClick={() => { stop.current = true; }}>Interrompi</BtnGhost>
             ) : (
-              <BtnPrimary onClick={carica}><RefreshCw className="h-4 w-4" aria-hidden="true" />Quotazioni ({lista.length})</BtnPrimary>
+              <BtnPrimary onClick={() => carica(true)}><RefreshCw className="h-4 w-4" aria-hidden="true" />Quotazioni ({lista.length})</BtnPrimary>
             )}
           </div>
         </div>
@@ -120,7 +122,7 @@ export function MercatoPanel({ assets, onAggiungi, notify, onCaricaReady }) {
           const su = (q?.variazione ?? 0) >= 0;
           const gia = posseduti.has((e.isin || e.t).toUpperCase());
           return (
-            <Card key={e.t + e.borsa} className="w-full min-w-0 p-4">
+            <Card key={e.t + e.borsa} className="w-full min-w-0 p-4 sm:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { BACKUP_PREFIX, DATA_VERSION, freshData } from "../config/constants";
+import { BACKUP_PREFIX } from "../config/constants";
 import { storage } from "../services/storage";
-import { convertTripExpenses, todayISO, toCsv } from "../utils/helpers";
-import { normalize } from "../utils/normalize";
+import { todayISO, toCsv } from "../utils/helpers";
+import { daBackup } from "../utils/normalize";
 import { categoriaCsv, CSV_COLUMNS } from "../utils/importCsv";
 
 export function download(name, content, type) {
@@ -59,10 +59,6 @@ export function useBackups({ data, setData, page, txs, catById, accById, notify,
     }
   };
 
-  /* ---------- Backup vecchi: completa i campi e converte le spese di viaggio ---------- */
-  const fromBackup = (raw) =>
-    normalize(convertTripExpenses({ ...freshData(), ...raw, version: DATA_VERSION }));
-
   const restoreBackup = (slot) =>
     setConfirmDlg({
       title: "Ripristinare il backup?",
@@ -71,7 +67,7 @@ export function useBackups({ data, setData, page, txs, catById, accById, notify,
       onOk: async () => {
         try {
           const r = await storage?.get(BACKUP_PREFIX + slot);
-          const restored = fromBackup(JSON.parse(r.value).data);
+          const restored = daBackup(JSON.parse(r.value).data);
           // prima si legge e poi si salva: la copia nuova può finire proprio in quel posto
           if (!(await manualBackup())) return;
           setData(restored);
@@ -117,15 +113,14 @@ export function useBackups({ data, setData, page, txs, catById, accById, notify,
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(reader.result);
-        if (!Array.isArray(parsed.transactions)) throw new Error();
+        const importati = daBackup(JSON.parse(reader.result));
         setConfirmDlg({
           title: "Importare i dati?",
           ok: "Importa",
-          msg: `${parsed.transactions.length} movimenti sostituiranno i dati attuali. Prima viene creato un backup.`,
+          msg: `${importati.transactions.length} movimenti sostituiranno i dati attuali. Prima viene creato un backup.`,
           onOk: async () => {
             if (!(await manualBackup())) return;
-            setData(fromBackup(parsed));
+            setData(importati);
             notify("Dati importati");
           },
         });

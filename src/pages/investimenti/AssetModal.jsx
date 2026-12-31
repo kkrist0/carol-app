@@ -1,12 +1,12 @@
 import { useState, useEffect } from "react";
 import { uid } from "../../utils/helpers";
-import { BtnPrimary, BtnGhost } from "../../components/ui/Buttons";
+import { BtnPrimary, BtnGhost, BtnDanger } from "../../components/ui/Buttons";
 import { Input, Select, Label } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
 import { ASSET_TYPES, AREE, marketData, SETTORI } from "../../services/markets";
 import { Dettagli } from "../../components/ui/Dettagli";
 
-export function AssetModal({ open, asset, onClose, onSave }) {
+export function AssetModal({ open, asset, onClose, onSave, onDelete }) {
   const [f, setF] = useState(null);
   const [ricerca, setRicerca] = useState("");
 
@@ -103,6 +103,7 @@ export function AssetModal({ open, asset, onClose, onSave }) {
         </Dettagli>
       </div>
       <div className="modal-actions flex justify-end gap-3 mt-6">
+        {f.id && <BtnDanger onClick={() => onDelete(asset)} className="mr-auto">Elimina</BtnDanger>}
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
         <BtnPrimary onClick={() => { if (!f.nome.trim()) return; onSave({ ...f, id: f.id || uid(), nome: f.nome.trim() }); }}>{f.id ? "Salva strumento" : "Aggiungi strumento"}</BtnPrimary>
       </div>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { confrontoAnnuo, contrattiRecenti, contrattoInCorso, contrattoDelMese } from "./useCarriera.js";
+import { confrontoAnnuo, contrattiRecenti, contrattoInCorso, contrattoDelMese, mesiDaGenerare } from "./useCarriera.js";
 
 test("la crescita confronta solo i mesi presenti in entrambi gli anni", () => {
   const busta = (mese, lordo) => ({ mese, lordo });
@@ -37,4 +37,13 @@ test("la busta paga prende il contratto del suo mese, altrimenti quello in corso
   assert.equal(contrattoDelMese(jobs, "2026-12", "2026-12-28").id, "terzo");
   assert.equal(contrattoDelMese(jobs, "2020-01", "2026-12-28").id, "terzo", "nessun contratto in quel mese");
   assert.equal(contrattoDelMese([], "2026-12", "2026-12-28"), null);
+});
+
+test("genera solo i mesi in cui il contratto è attivo, fino a quello in corso", () => {
+  const oggi = "2026-12-28";
+  assert.deepEqual(mesiDaGenerare(terzo, 2026, "2026-11-30"), ["2026-09", "2026-10", "2026-11"], "dall'assunzione a oggi");
+  assert.deepEqual(mesiDaGenerare(primo, 2025, oggi).at(-1), "2025-10", "fino al mese di fine");
+  assert.equal(mesiDaGenerare({ assunzione: "", fine: "" }, 2025, oggi).length, 12);
+  assert.deepEqual(mesiDaGenerare(terzo, 2027, oggi), [], "anno futuro");
+  assert.deepEqual(mesiDaGenerare(terzo, 2025, oggi), [], "prima dell'assunzione");
 });

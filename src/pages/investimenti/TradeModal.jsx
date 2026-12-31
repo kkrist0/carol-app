@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { eur, todayISO, uid } from "../../utils/helpers";
-import { activeAccounts, positionOf } from "../../utils/finance";
+import { activeAccounts, quoteVendibili } from "../../utils/finance";
 import { Segmented } from "../../components/ui/Segmented";
 import { BtnPrimary, BtnGhost } from "../../components/ui/Buttons";
 import { Input, Select, Label } from "../../components/ui/Forms";
@@ -26,8 +26,8 @@ function TradeForm({ open, trade, assets, data, onClose, onSave }) {
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   
   const isBuy = f.tipo === "acquisto";
-  const possedute = positionOf((data?.trades || []).filter((t) => t.assetId === f.assetId)).qta;
-  const troppe = f.tipo === "vendita" && Number(f.quantita) > possedute + 1e-9;
+  const vendibili = quoteVendibili((data?.trades || []).filter((t) => t.assetId === f.assetId), f.data);
+  const troppe = f.tipo === "vendita" && Number(f.quantita) > vendibili + 1e-9;
   const totale = isBuy
     ? (Number(f.quantita) || 0) * (Number(f.prezzo) || 0) + (Number(f.commissioni) || 0)
     : (Number(f.quantita) || 0) * (Number(f.prezzo) || 0) - (Number(f.commissioni) || 0);
@@ -41,7 +41,7 @@ function TradeForm({ open, trade, assets, data, onClose, onSave }) {
         <Segmented block label="Tipo di operazione" value={f.tipo} onChange={(tipo) => set("tipo", tipo)} options={[{ value: "acquisto", label: "Acquisto" }, { value: "vendita", label: "Vendita" }, { value: "dividendo", label: "Dividendo" }]} />
         <div><Label>Strumento</Label><Select required value={f.assetId} onChange={(e) => set("assetId", e.target.value)}><option value="">Seleziona uno strumento...</option>{assetsList.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</Select></div>
         <div className="grid grid-cols-2 gap-4">
-          <div><Label>{f.tipo === "dividendo" ? "Quote possedute" : "Quantità"}</Label><Input required type="number" min="0.0001" step="0.0001" data-modal-invalid={String(troppe)} data-modal-message={`Ne possiedi ${+possedute.toFixed(4)}: non puoi venderne di più.`} value={f.quantita} onChange={(e) => set("quantita", e.target.value)} placeholder="10" /></div>
+          <div><Label>{f.tipo === "dividendo" ? "Quote possedute" : "Quantità"}</Label><Input required type="number" min="0.0001" step="0.0001" data-modal-invalid={String(troppe)} data-modal-message={`A quella data puoi venderne al massimo ${+vendibili.toFixed(4)}.`} value={f.quantita} onChange={(e) => set("quantita", e.target.value)} placeholder="10" /></div>
           <div><Label>{f.tipo === "dividendo" ? "Dividendo per quota €" : "Prezzo unitario €"}</Label><Input required type="number" min="0" step="0.0001" value={f.prezzo} onChange={(e) => set("prezzo", e.target.value)} placeholder="98,50" /></div>
         </div>
         <div className="grid grid-cols-2 gap-4">

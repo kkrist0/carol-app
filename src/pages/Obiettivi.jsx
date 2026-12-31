@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Card } from "../components/ui/Card";
-import { BtnDanger, BtnGhost, BtnPrimary } from "../components/ui/Buttons";
+import { BtnDanger, BtnGhost, BtnModifica, BtnPrimary } from "../components/ui/Buttons";
 import { eur, uid } from "../utils/helpers";
 import { activeAccounts, cents } from "../utils/finance";
 import { Input, Label, Select } from "../components/ui/Forms";
@@ -95,10 +95,10 @@ function Obiettivo({ g, conto, saldo, onMuovi, onEdit, notify }) {
     setImporto("");
   };
   return (
-    <Card className="p-4">
+    <Card className="p-4 sm:p-6">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3">
         <h2 className="min-w-0 text-body font-semibold text-ink">{g.nome}</h2>
-        <button type="button" onClick={onEdit} aria-label={`Modifica ${g.nome}`} className="-mr-2 min-h-11 px-2 text-sm text-muted hover:text-ink">Modifica</button>
+        <BtnModifica nome={g.nome} onClick={onEdit} className="-mr-3" />
       </div>
       <Meter className="h-2" label={`${g.nome}: ${pct}%`} max={g.target} segments={[{ key: "salvato", value: salvato, color: g.colore }]} />
       <p className="mt-2 text-sm tabular-nums text-muted">{eur(salvato)} di {eur(g.target)} ({pct}%)</p>

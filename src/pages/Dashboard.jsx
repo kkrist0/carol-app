@@ -113,8 +113,9 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
       const movementDate = creditMovementDates.get(credit.movimentoId);
       return movementDate && movementDate <= date ? sum + remaining : sum;
     }
-    return date === today ? sum + remaining : sum;
-  }, 0), [data.credits, creditMovementDates, today]);
+    // senza spesa collegata non si sa da quando c'è: vale per tutto il grafico, così non finge un salto di oggi
+    return isCurrentMonth ? sum + remaining : sum;
+  }, 0), [data.credits, creditMovementDates, isCurrentMonth]);
 
   const interpolateMonthly = useCallback((iso, getValueFn) => {
     const mk = monthKey(iso);
@@ -209,11 +210,13 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
     { label: "TUTTO", value: "all", title: "Tutto lo storico" },
   ];
   const openPage = "-my-1 min-h-11 min-w-11 text-sm font-semibold text-accent-ink hover:underline";
+  // crediti e scadenze sono sempre quelli di adesso, anche guardando un mese passato
+  const aOggi = !isCurrentMonth && <span className="text-muted">, a oggi</span>;
   const dalGiorno = chiusuraMtd || seriePatrimonio[0]?.iso;
 
   const delMese = (filtri) => openMovimenti({ pmode: "mese", pMk: selMonth, ...filtri });
   const numero = (value, tipo, nome) => (
-    <button type="button" onClick={() => delMese({ fTipo: tipo })} aria-label={`${nome} del mese: apri i movimenti`} className="max-w-full text-left hover:underline"><CountEur value={value} /></button>
+    <button type="button" onClick={() => delMese({ fTipo: tipo })} aria-label={`${eur(value)}, ${nome.toLowerCase()} del mese: apri i movimenti`} className="max-w-full text-left hover:underline"><CountEur value={value} /></button>
   );
 
   if (primoAvvio) {
@@ -260,9 +263,10 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
 
             <CountEur value={patrimonioVisualizzato} cls="mt-2 block break-words font-display text-[2.375rem] sm:text-5xl leading-none text-ink tabular-nums" />
 
-            <p className={`mt-2 flex items-center gap-2 text-sm font-semibold tabular-nums ${deltaPatrimonio >= 0 ? "text-up" : "text-down"}`}>
-              {deltaPatrimonio >= 0 ? <TrendingUp className="h-4 w-4" aria-hidden="true" /> : <TrendingDown className="h-4 w-4" aria-hidden="true" />}
-              {deltaPatrimonio >= 0 ? "+" : "−"}{eur(Math.abs(deltaPatrimonio))}
+            <p className={`mt-2 flex items-center gap-2 text-sm font-semibold tabular-nums ${!deltaPatrimonio ? "text-muted" : deltaPatrimonio > 0 ? "text-up" : "text-down"}`}>
+              {deltaPatrimonio > 0 && <TrendingUp className="h-4 w-4" aria-hidden="true" />}
+              {deltaPatrimonio < 0 && <TrendingDown className="h-4 w-4" aria-hidden="true" />}
+              {deltaPatrimonio ? `${deltaPatrimonio > 0 ? "+" : "−"}${eur(Math.abs(deltaPatrimonio))}` : "Nessuna variazione"}
               <span className="font-normal text-muted">{dalGiorno ? `dal ${new Date(`${dalGiorno}T00:00`).toLocaleDateString("it-IT", { day: "numeric", month: "short", ...(dalGiorno.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) })}` : ""}</span>
             </p>
 
@@ -276,7 +280,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
               segments={activeComponents.map((item) => ({ key: item.key, value: item.val, color: item.color }))}
             />
 
-            <div className="mt-4 grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-1 gap-x-3">
+            <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(8.75rem,1fr))] md:grid-cols-1 gap-x-3">
               {patrimonioComponents.map((item) => {
                 const active = patrimonioToggles[item.key];
                 const pct = active && activeTotal > 0 ? Math.round((Math.max(0, item.val) / activeTotal) * 100) : null;
@@ -314,6 +318,11 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
               // solo su tutto lo storico l'asse parte da zero; altrove lo adatta ai dati, con tacche tonde
               const daZero = chartRange === "all";
 
+              // se quasi non si muove l'asse si allarga, altrimenti le tacche mostrano i centesimi
+              const valori = seriePatrimonio.map((p) => p.valore);
+              const [min, max] = [Math.min(...valori), Math.max(...valori)];
+              const margine = max - min < Math.abs(max) * 0.01 ? Math.abs(max) * 0.05 : 0;
+
               const primo = seriePatrimonio[0]?.iso;
               const dataAsse = axisDate(primo, seriePatrimonio.at(-1)?.iso);
 
@@ -323,7 +332,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
                     <AreaChart aria-label="Andamento del patrimonio" data={seriePatrimonio} margin={{ top: 6, right: 8, left: 7, bottom: 0 }}>
                       <CartesianGrid vertical={false} stroke={GRID} />
                       <XAxis dataKey="iso" {...AXIS} minTickGap={40} tickFormatter={dataAsse} />
-                      <YAxis {...AXIS_Y} width="auto" domain={[daZero ? 0 : "auto", "auto"]} />
+                      <YAxis {...AXIS_Y} width="auto" domain={[daZero ? 0 : margine ? min - margine : "auto", margine ? max + margine : "auto"]} />
                       <Tooltip content={<ChartTip titolo={fmtDate} />} />
                       {chiusuraMtd && primo < chiusuraMtd && (
                         <ReferenceLine x={chiusuraMtd} stroke="var(--muted)" strokeDasharray="4 4" label={{ value: "inizio mese", position: "insideTopRight", fill: "var(--muted)", fontSize: 12 }} />
@@ -342,10 +351,10 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
       <div className="mb-4">
         <StatGroup
           items={[
-            { label: "Entrate del mese", value: numero(cur.entrate, "entrata", "Entrate"), tone: "text-up" },
-            { label: "Spese del mese", value: numero(cur.uscite, "spesa", "Spese"), tone: "text-down" },
-            { label: "Risparmio", value: <CountEur value={cur.risparmio} />, tone: cur.risparmio >= 0 ? "text-ink" : "text-down" },
-            { label: "Investito nel mese", value: <CountEur value={cur.inv} /> },
+            { label: "Entrate del mese", importo: cur.entrate, value: numero(cur.entrate, "entrata", "Entrate"), tone: "text-up" },
+            { label: "Spese del mese", importo: cur.uscite, value: numero(cur.uscite, "spesa", "Spese"), tone: "text-down" },
+            { label: "Risparmio", importo: cur.risparmio, tone: cur.risparmio >= 0 ? "text-ink" : "text-down" },
+            { label: "Investito nel mese", importo: cur.inv },
           ]}
         />
       </div>
@@ -353,7 +362,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
       <div className="mb-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="p-4 sm:p-6 min-w-0">
           <div className="mb-1 flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg text-ink">Crediti da ricevere</h2>
+            <h2 className="font-display text-lg text-ink">Crediti da ricevere{aOggi}</h2>
             <button type="button" onClick={() => setPage("crediti")} className={openPage}>Apri</button>
           </div>
           <Dato value={eur(creditsDue)}>{persone > 0 && `da ${persone} ${persone === 1 ? "persona" : "persone"}`}</Dato>
@@ -374,7 +383,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
 
         <Card className="p-4 sm:p-6 min-w-0">
           <div className="mb-1 flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg text-ink">Pagamenti in scadenza</h2>
+            <h2 className="font-display text-lg text-ink">Pagamenti in scadenza{aOggi}</h2>
             <button type="button" onClick={() => setPage("ricorrenti")} className={openPage}>Apri</button>
           </div>
           <Dato value={eur(inScadenza.reduce((sum, payment) => sum + payment.importo * payment.volte, 0))}>da pagare entro 30 giorni</Dato>
@@ -433,7 +442,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
               const name = `${category?.nome || categoryId}${subcategory ? ` › ${subcategory}` : ""}`;
 
               return (
-                <div key={key} className="rounded-xl px-1 py-3">
+                <div key={key} className="rounded-xl py-3">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3">
                     <span className="flex min-w-0 items-center gap-2 text-body text-ink">
                       <Dot color={color} />
@@ -444,7 +453,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
                     </span>
                   </div>
                   <Meter label={`Budget ${name}`} max={limite} segments={[{ key: "speso", value: speso, color }]} />
-                  <button type="button" onClick={() => delMese({ fCat: categoryId, fTipo: "spesa", q: subcategory || "" })} aria-label={`Movimenti di ${name}`} className={`-mb-3 min-h-8 text-left text-xs hover:underline ${over ? "text-down" : "text-muted"}`}>
+                  <button type="button" onClick={() => delMese({ fCat: categoryId, fTipo: "spesa", fSub: subcategory })} aria-label={`Speso ${eur(speso)} su ${eur(limite)}: movimenti di ${name}`} className={`-mb-3 min-h-8 text-left text-xs hover:underline ${over ? "text-down" : "text-muted"}`}>
                     Speso {eur(speso)} su {eur(limite)}
                   </button>
                 </div>

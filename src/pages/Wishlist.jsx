@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
-import { Plus, Share2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ExternalLink, Plus, Share2 } from "lucide-react";
 import { countryFlag, countryLabel } from "../services/geo";
 import { eur, fmtDate, todayISO } from "../utils/helpers";
 import { TIPI, dividiWishlist, perTipo, testoAcquisti } from "../utils/wishlist";
-import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
+import { BtnGhost, BtnModifica, BtnPrimary } from "../components/ui/Buttons";
 import { ChoiceStepper } from "../components/ui/ChoiceStepper";
 import { Card } from "../components/ui/Card";
 import { Dettagli } from "../components/ui/Dettagli";
@@ -22,9 +22,10 @@ const sottotitolo = (w) => {
   return TIPI[w.tipo].uno;
 };
 
-export function WishlistPage({ data, update, notify, setTxModal, setPage }) {
+export function WishlistPage({ data, update, notify, setTxModal, setPage, voceDaAprire, onVoceAperta }) {
   const [filtro, setFiltro] = useState("tutto");
-  const [edit, setEdit] = useState(null); // null | voce, senza id se nuova
+  const [edit, setEdit] = useState(() => data.wishlist.find((w) => w.id === voceDaAprire) || null); // null | voce, senza id se nuova
+  useEffect(() => { onVoceAperta(); }, [onVoceAperta]);
   const [prenota, setPrenota] = useState(null); // null | { id, trip }
   const { aperti, fatti, sospesi, prenotati, totale } = useMemo(
     () => dividiWishlist(data.wishlist.filter((w) => filtro === "tutto" || w.tipo === filtro), data.trips),
@@ -35,7 +36,7 @@ export function WishlistPage({ data, update, notify, setTxModal, setPage }) {
   // si torna com'era: anche il legame con il viaggio
   const cambia = (w, campi, messaggio) => {
     imposta(w.id, campi);
-    notify(messaggio, { undo: () => imposta(w.id, { fattoIl: w.fattoIl ?? null, tripId: w.tripId ?? null }) });
+    notify(messaggio, { undo: () => imposta(w.id, { fattoIl: w.fattoIl ?? null, tripId: w.tripId ?? null, txId: w.txId ?? null }) });
   };
 
   const salva = (w) => {
@@ -134,10 +135,10 @@ export function WishlistPage({ data, update, notify, setTxModal, setPage }) {
           onClose={() => setEdit(null)}
           onSave={salva}
           onDelete={() => elimina(edit.id)}
-          onRiapri={() => { setEdit(null); cambia(edit, { fattoIl: null, tripId: null }, `"${edit.nome}" di nuovo in sospeso`); }}
+          onRiapri={() => { setEdit(null); cambia(edit, { fattoIl: null, tripId: null, txId: null }, `"${edit.nome}" di nuovo in sospeso`); }}
         />
       )}
-      <TripModal open={!!prenota} trip={prenota?.trip} onClose={() => setPrenota(null)} onSave={salvaViaggio} />
+      <TripModal open={!!prenota} trip={prenota?.trip} onClose={() => setPrenota(null)} onSave={salvaViaggio} casa={data.settings?.casa} />
     </div>
   );
 }
@@ -148,7 +149,7 @@ function Voce({ w, stato, trip, onEdit, onArchivia, onSpesa, onPrenota, onViaggi
   const verticale = w.tipo === "video" || w.tipo === "libro";
   const { link, foto } = perTipo(w); // le voci vecchie possono avere campi che il tipo non prevede più
   return (
-    <Card className="flex gap-4 p-4">
+    <Card className="flex gap-4 p-4 sm:p-6">
       {foto && (
         <img src={foto} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")}
           className={`w-16 shrink-0 self-start rounded-lg object-cover ${verticale ? "aspect-[2/3]" : "aspect-square"}`} />
@@ -156,20 +157,22 @@ function Voce({ w, stato, trip, onEdit, onArchivia, onSpesa, onPrenota, onViaggi
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start justify-between gap-2">
           <h2 className="line-clamp-2 min-w-0 break-words text-body font-semibold text-ink">{w.nome}</h2>
+          <BtnModifica nome={w.nome} onClick={() => onEdit(w)} className="-my-2.5 -mr-3" />
+        </div>
+        <div className="mt-1 flex min-h-6 items-center gap-2">
+          <p className="min-w-0 truncate text-sm text-muted">{sottotitolo(w)}</p>
           {trip ? <Chip tone="up">{stato === "corso" ? "In viaggio" : "Prenotato"}</Chip> : PRIORITA[w.priorita] && <Chip>{PRIORITA[w.priorita]}</Chip>}
         </div>
-        <p className="mt-1 truncate text-sm text-muted">{sottotitolo(w)}</p>
         {trip && <p className="text-sm text-muted">Dal {fmtDate(trip.partenza)} al {fmtDate(trip.ritorno)}</p>}
         {!trip && w.costo > 0 && <p className="text-sm text-muted tabular-nums">Stima: {eur(w.costo)}</p>}
         {w.note && <p className="mt-1 line-clamp-2 text-sm text-muted">{w.note}</p>}
+        {link && <a href={link} target="_blank" rel="noreferrer" aria-label={`Apri il link di ${w.nome}`} className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-semibold text-accent-ink hover:underline">Apri il link<ExternalLink className="h-4 w-4" aria-hidden="true" /></a>}
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
           {trip ? <BtnGhost onClick={onViaggi}>Apri Viaggi</BtnGhost> : <>
             {w.tipo === "acquisto" && <BtnGhost onClick={() => onSpesa(w)}>Registra spesa</BtnGhost>}
-            {w.tipo === "luogo" && <BtnGhost onClick={() => onPrenota(w)}>Prenota</BtnGhost>}
+            {w.tipo === "luogo" && <BtnGhost onClick={() => onPrenota(w)}>Crea il viaggio</BtnGhost>}
             <BtnGhost onClick={() => onArchivia(w)}>Archivia</BtnGhost>
           </>}
-          <button type="button" onClick={() => onEdit(w)} aria-label={`Modifica ${w.nome}`} className="min-h-11 px-2 text-sm text-muted hover:text-ink">Modifica</button>
-          {link && <a href={link} target="_blank" rel="noreferrer" className="flex min-h-11 items-center px-2 text-sm text-accent-ink">Apri il link</a>}
         </div>
       </div>
     </Card>

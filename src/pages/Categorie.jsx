@@ -1,6 +1,6 @@
 import { useState, useRef, useMemo, useEffect } from "react";
 import { GripVertical, Plus, Trash2, X } from "lucide-react";
-import { budgetKey, dropCategory, eur, getCategoryGroups, moveCategory, renameSubcategory, uid } from "../utils/helpers";
+import { budgetKey, dropCategory, eur, getCategoryGroups, moveCategory, quanti, renameSubcategory, uid } from "../utils/helpers";
 import { CATEGORY_GROUPS } from "../config/constants";
 import { Card } from "../components/ui/Card";
 import { BtnPrimary, BtnGhost, BtnDanger } from "../components/ui/Buttons";
@@ -93,7 +93,28 @@ export function CategoriePage({
     const { id, group } = drag.current;
     const arrivo = e.type === "pointerup" && sotto({ x: e.clientX, y: e.clientY });
     molla();
-    if (arrivo && arrivo.id !== id) update((d) => moveCategory(d, id, group, arrivo.id, arrivo.group));
+    if (arrivo && arrivo.id !== id) sposta(id, group, arrivo.id, arrivo.group);
+  };
+  const sposta = (id, daGruppo, meta, aGruppo) => {
+    const prima = new Map(data.categories.map((c) => [c.id, { ordine: c.ordine, gruppo: c.gruppo }]));
+    update((d) => moveCategory(d, id, daGruppo, meta, aGruppo));
+    const nome = data.categories.find((c) => c.id === id).nome;
+    // lasciata nello spazio vuoto del gruppo va in fondo
+    const posto = meta ? byGroup[aGruppo].findIndex((c) => c.id === meta) + 1 : byGroup[aGruppo].length;
+    notify(daGruppo === aGruppo ? `${nome} spostata al posto ${posto}` : `${nome} spostata in ${aGruppo}`, {
+      undo: () => update((d) => { d.categories.forEach((c) => Object.assign(c, prima.get(c.id))); return d; }),
+    });
+  };
+  // da tastiera: frecce su e giù dalla maniglia, dentro il gruppo; per cambiare gruppo c'è "Gruppi"
+  const conFrecce = (e, id, group) => {
+    const passo = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (!passo) return;
+    e.preventDefault();
+    const vicina = byGroup[group][byGroup[group].findIndex((c) => c.id === id) + passo];
+    if (!vicina) return;
+    const maniglia = e.currentTarget;
+    sposta(id, group, vicina.id, group);
+    requestAnimationFrame(() => maniglia.focus()); // spostando la riga il browser toglie il fuoco
   };
 
   const saveGroups = (cat, groups) => {
@@ -130,7 +151,7 @@ export function CategoriePage({
     });
     setSubFor(null);
     const movimenti = data.transactions.filter((t) => ids.has(t.id) && !t.deletedAt).length;
-    notify(movimenti ? `Sottocategoria eliminata: ${movimenti} movimenti restano in ${cat.nome}` : "Sottocategoria eliminata", {
+    notify(movimenti ? `Sottocategoria eliminata: ${quanti(movimenti, "movimento resta", "movimenti restano")} in ${cat.nome}` : "Sottocategoria eliminata", {
       undo: () => update((d) => {
         const found = d.categories.find((x) => x.id === cat.id);
         if (found && !found.sottocategorie.includes(sub)) found.sottocategorie.splice(posto, 0, sub);
@@ -145,7 +166,7 @@ export function CategoriePage({
     <div className="mx-auto w-full max-w-[2400px]">
       <PageHeader title="Categorie" primary={<BtnPrimary onClick={() => setCatEditor({})}><Plus className="h-4 w-4" aria-hidden="true" />Nuova categoria</BtnPrimary>} />
       <p className="mb-4 text-sm text-muted">
-        Tocca una categoria o una sottocategoria per modificarla. Con «Gruppi» sposti la categoria o la metti in più gruppi.
+        Scegli una categoria o una sottocategoria per modificarla. Con «Gruppi» sposti la categoria o la metti in più gruppi.
         {" "}Trascinala dai puntini per spostarla o riordinarla.
       </p>
 
@@ -154,7 +175,7 @@ export function CategoriePage({
       {CATEGORY_GROUPS.map((g) => (
         // si può lasciare su tutto il riquadro, non solo sulle righe
         <div key={g} data-group={g} className="[&>*]:h-full">
-        <Card className="p-4">
+        <Card className="p-4 sm:p-6">
           <h2 className="mb-2 font-display text-lg text-ink">{g}</h2>
           <div className="space-y-1">
             {(byGroup[g] || []).map((c) => (
@@ -167,11 +188,11 @@ export function CategoriePage({
                     : "border-transparent hover:bg-field-muted"
                 }`}
               >
-                <div className="flex items-center gap-3">
-                <span aria-hidden="true" onPointerDown={(e) => prendi(e, c.id, g)} onPointerMove={muovi} onPointerUp={lascia} onPointerCancel={lascia} onContextMenu={(e) => e.preventDefault()} className="-mx-2 grid h-11 w-8 shrink-0 cursor-grab touch-none select-none active:cursor-grabbing place-items-center text-muted">
-                  <GripVertical className="h-4 w-4" />
-                </span>
-                <button type="button" onClick={() => setCatEditor({ cat: c })} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left">
+                <div className="flex flex-wrap items-center gap-x-3">
+                <button type="button" aria-label={`Sposta ${c.nome} con le frecce su e giù`} onKeyDown={(e) => conFrecce(e, c.id, g)} onPointerDown={(e) => prendi(e, c.id, g)} onPointerMove={muovi} onPointerUp={lascia} onPointerCancel={lascia} onContextMenu={(e) => e.preventDefault()} className="-mx-2 grid h-11 w-8 shrink-0 cursor-grab touch-none select-none active:cursor-grabbing place-items-center text-muted">
+                  <GripVertical className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button type="button" onClick={() => setCatEditor({ cat: c })} className="flex min-h-11 min-w-0 flex-1 basis-20 items-center gap-3 rounded-xl text-left">
                 <Dot color={c.colore} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-body text-ink">{c.nome}</span>
@@ -187,8 +208,9 @@ export function CategoriePage({
                   </span>
                 </span>
                 </button>
+                <div className="ml-auto flex items-center gap-3">
                 {usage[c.id] > 0 && (
-                  <button type="button" onClick={() => openMovimenti({ fCat: c.id })} aria-label={`${usage[c.id]} movimenti di ${c.nome}: aprili`} className="min-h-11 shrink-0 rounded-full px-2 text-xs tabular-nums text-muted hover:text-ink hover:underline">
+                  <button type="button" onClick={() => openMovimenti({ fCat: c.id })} aria-label={`${usage[c.id]} mov. di ${c.nome}: apri`} className="min-h-11 shrink-0 rounded-full px-2 text-xs tabular-nums text-muted hover:text-ink hover:underline">
                     {usage[c.id]} mov.
                   </button>
                 )}
@@ -200,6 +222,7 @@ export function CategoriePage({
                 >
                   Gruppi
                 </button>
+                </div>
                 </div>
                 {/* rientrate fino al nome della categoria */}
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-3 py-1 pl-10 sm:pl-11">
@@ -329,10 +352,13 @@ function CatForm({
   });
 
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const nuovaSub = subInput.trim();
+  const doppia = f.sottocategorie.includes(nuovaSub);
+  // quella scritta ma non ancora aggiunta vale lo stesso
+  const conNuova = nuovaSub && !doppia ? [...f.sottocategorie, nuovaSub] : f.sottocategorie;
   const addSub = () => {
-    const s = subInput.trim();
-    if (!s || f.sottocategorie.includes(s)) return;
-    set("sottocategorie", [...f.sottocategorie, s]);
+    if (doppia) return;
+    set("sottocategorie", conNuova);
     setSubInput("");
   };
 
@@ -343,12 +369,12 @@ function CatForm({
       const gruppi = (f.gruppi || []).filter(Boolean);
       if (isEdit) {
         const c = d.categories.find((x) => x.id === id);
-        const tolte = c.sottocategorie.filter((s) => !f.sottocategorie.includes(s));
+        const tolte = c.sottocategorie.filter((s) => !conNuova.includes(s));
         Object.assign(c, {
           nome: f.nome.trim(),
           gruppo: gruppi.join("|"),
           colore: f.colore,
-          sottocategorie: f.sottocategorie,
+          sottocategorie: conNuova,
         });
         // i movimenti e i budget non devono restare sul nome tolto
         tolte.forEach((s) => renameSubcategory(d, id, s));
@@ -359,7 +385,7 @@ function CatForm({
           nome: f.nome.trim(),
           gruppo: gruppi.join("|"),
           colore: f.colore,
-          sottocategorie: f.sottocategorie,
+          sottocategorie: conNuova,
           ordine:
             Math.max(-1, ...d.categories.map((c) => c.ordine)) + 1,
         });
@@ -380,7 +406,7 @@ function CatForm({
       title: "Eliminare la categoria?",
       ok: "Elimina categoria",
       msg: n
-        ? `"${cat.nome}" è usata in ${n} movimenti: resteranno nello storico come "Senza categoria". Eliminare la categoria?`
+        ? `"${cat.nome}" è usata in ${quanti(n, "movimento, che resterà", "movimenti, che resteranno")} nello storico come "Senza categoria". Eliminare la categoria?`
         : `Eliminare la categoria "${cat.nome}"?`,
       onOk: () => {
         update((d) => {
@@ -459,11 +485,16 @@ function CatForm({
           />
           <BtnGhost onClick={addSub}>Aggiungi</BtnGhost>
         </div>
+        {doppia && <p role="status" className="mt-1 text-xs text-warn">Questa sottocategoria c'è già.</p>}
       </div>
       <div className="mt-4">
         <Label>Budget mensile € (opzionale)</Label>
         <Input
           type="number"
+          inputMode="decimal"
+          min="0.01"
+          step="0.01"
+          data-modal-message="Il budget deve essere maggiore di zero. Per toglierlo lascia vuoto."
           placeholder="es. 150"
           value={f.budget}
           onChange={(e) => set("budget", e.target.value)}

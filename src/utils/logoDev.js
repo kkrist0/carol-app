@@ -1,4 +1,4 @@
-export function getSharedLogoDevKey() {
+function getSharedLogoDevKey() {
   return (import.meta.env.VITE_LOGODEV_TOKEN || "").trim();
 }
 

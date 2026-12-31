@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { diffAppStates, mergeAppStates } from "../services/stateSync.js";
-import { normalize } from "./normalize.js";
+import { daBackup, normalize } from "./normalize.js";
 
 const state = (extra) => ({ transactions: [], trips: [], assets: [], contacts: [], ...extra });
 
@@ -72,4 +72,14 @@ test("i desideri di prima dei tipi sono luoghi, senza toccare l'originale", () =
   const out = normalize(state({ wishlist }));
   assert.deepEqual(out.wishlist.map((w) => w.tipo), ["luogo", "libro"]);
   assert.equal(wishlist[0].tipo, undefined);
+});
+
+test("un backup rovinato viene rifiutato, uno vecchio si completa", () => {
+  const tx = { id: "x", data: "2026-01-01" };
+  for (const rotto of [null, {}, { transactions: {} }, { transactions: [null] }, { transactions: [{ id: "x" }] }, { transactions: [tx], accounts: {} }, { transactions: [tx], trips: [null] }, { transactions: [tx], budgets: [] }]) {
+    assert.throws(() => daBackup(rotto), JSON.stringify(rotto));
+  }
+  const vecchio = daBackup({ transactions: [tx], accounts: null, trips: [{ id: "t", nome: "Elba" }], tripExpenses: [{ id: "s", tripId: "t", importo: 5, data: "2026-02-01" }] });
+  assert.deepEqual(vecchio.accounts, []);
+  assert.deepEqual(vecchio.transactions.map((t) => t.id), ["s", "x"]);
 });

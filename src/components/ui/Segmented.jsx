@@ -1,6 +1,6 @@
 /** Scelta tra poche viste o periodi. options: [{ value, label, title }]; `title` spiega una sigla. */
 export const Segmented = ({ options, value, onChange, label, block, className = "" }) => (
-  <div role="group" aria-label={label} className={`flex gap-1 max-[359px]:gap-0 rounded-full bg-card p-1 ring-1 ring-inset ring-line ${block ? "w-full" : "w-fit max-w-full"} ${className}`}>
+  <div role="group" aria-label={label} className={`flex flex-wrap gap-1 max-[359px]:gap-0 rounded-full bg-card p-1 ring-1 ring-inset ring-line ${block ? "w-full" : "w-fit max-w-full"} ${className}`}>
     {options.map((option) => (
       <button
         key={option.value}

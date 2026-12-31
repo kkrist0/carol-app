@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { MESI, TFR_CONTRIBUTO, TFR_DIVISORE, TFR_RIVAL_BASE } from "../config/constants.js";
 import { labelMkShort, mkOf } from "../utils/helpers.js";
 
-export const tfrMensile = (lordoAnnuo) => (lordoAnnuo / TFR_DIVISORE - lordoAnnuo * TFR_CONTRIBUTO) / 12;
+const tfrMensile = (lordoAnnuo) => (lordoAnnuo / TFR_DIVISORE - lordoAnnuo * TFR_CONTRIBUTO) / 12;
 export const nettoTotale = (p) => (p.lordo || 0) + (p.bonus || 0) + (p.straordinari || 0) + (p.rimborsi || 0) + (p.tredicesima || 0) + (p.quattordicesima || 0) - (p.trattenute || 0);
 export const quotaTfrAnnua = (ral) => ral / TFR_DIVISORE - ral * TFR_CONTRIBUTO;
 
@@ -29,6 +29,11 @@ export const contrattoInCorso = (jobs, oggi) => attivoTra(jobs, oggi, oggi);
 /** Il contratto da proporre per la busta paga di un mese (YYYY-MM). */
 export const contrattoDelMese = (jobs, mk, oggi) =>
   attivoTra(jobs, `${mk}-01`, `${mk}-31`) || contrattoInCorso(jobs, oggi) || contrattiRecenti(jobs)[0] || null;
+
+/** I mesi dell'anno in cui il contratto è attivo, fino a quello in corso (`oggi` è YYYY-MM-DD). */
+export const mesiDaGenerare = (job, anno, oggi) => MESI.map((_, m) => mkOf(anno, m)).filter((mk) => (
+  mk <= oggi.slice(0, 7) && mk >= (job?.assunzione || "").slice(0, 7) && (!job?.fine || mk <= job.fine.slice(0, 7))
+));
 
 export function useCarrieraStats(data, anno) {
   return useMemo(() => {

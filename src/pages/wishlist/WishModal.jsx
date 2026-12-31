@@ -8,8 +8,8 @@ import { BtnDanger, BtnGhost, BtnPrimary } from "../../components/ui/Buttons";
 import { Input, Label, Select } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
 import { Spinner } from "../../components/ui/Spinner";
+import { CampoLuogo } from "../../components/shared/CampoLuogo";
 import { CreditoTmdb } from "../../components/shared/CreditoTmdb";
-import { usePlaceSearch } from "../viaggi/luoghi";
 
 const VUOTA = { tipo: "acquisto", nome: "", priorita: "media", costo: "", note: "", link: "", foto: "", formato: "film", autore: "", anno: "", paese: "", citta: "", lat: null, lon: null };
 const TITOLO_NUOVO = { acquisto: "Nuovo acquisto", luogo: "Nuovo viaggio da fare", video: "Nuovo film o serie TV", libro: "Nuovo libro", altro: "Nuova voce" };
@@ -44,20 +44,12 @@ export function WishModal({ wish, archiviata, onClose, onSave, onDelete, onRiapr
     costo: wish.costo || "",
   }));
   const [titoloQ, setTitoloQ] = useState("");
-  const [cittaQ, setCittaQ] = useState(wish.citta || "");
-  const [cittaAperta, setCittaAperta] = useState(false);
   const { voci, errore, cerca, vuoto } = useTitoli(f.tipo, titoloQ);
-  const { res: luoghi, loading: cercaLuogo, offline } = usePlaceSearch(f.tipo === "luogo" && cittaAperta ? cittaQ : "");
   const set = (campi) => setF((x) => ({ ...x, ...campi }));
 
   const scegliTitolo = ({ nome, foto, link, anno, formato, autore }) => {
     set({ nome, foto, link, anno, ...(formato ? { formato } : { autore }) });
     setTitoloQ("");
-  };
-  const scegliLuogo = (p) => {
-    set({ citta: p.nome, paese: p.paese, lat: p.lat, lon: p.lon });
-    setCittaQ(p.nome);
-    setCittaAperta(false);
   };
   const salva = (e) => {
     e.preventDefault();
@@ -116,28 +108,8 @@ export function WishModal({ wish, archiviata, onClose, onSave, onDelete, onRiapr
 
         {f.tipo === "luogo" && (
           <div>
-            <Label>Destinazione</Label>
-            <div className="relative">
-              <Input required autoComplete="off" data-modal-invalid={String(!f.paese)} data-modal-message="Seleziona una destinazione dall'elenco dei risultati."
-                value={cittaQ} onChange={(e) => { setCittaQ(e.target.value); setCittaAperta(true); set({ citta: "", paese: "", lat: null, lon: null }); }} placeholder="Cerca un luogo…" />
-              {cercaLuogo && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted"><Spinner /></span>}
-            </div>
-            {cittaAperta && luoghi.length > 0 && (
-              <ul aria-label="Luoghi trovati" className="mt-1 max-h-64 divide-y divide-line overflow-y-auto rounded-xl border border-edge bg-raised">
-                {luoghi.map((p, i) => (
-                  <li key={`${p.nome}${p.lat}${i}`}>
-                    <button type="button" onClick={() => scegliLuogo(p)} className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-field-muted">
-                      <span aria-hidden="true">{countryFlag(p.paese)}</span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-ink">{p.nome}</span>
-                        <span className="block truncate text-xs text-muted">{p.etichetta || countryLabel(p.paese)}</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {cittaAperta && offline && <p className="mt-1 text-xs text-warn">Ricerca online non raggiungibile: mostro solo le località in archivio.</p>}
+            <CampoLuogo label="Destinazione" valore={f.citta} required data-modal-invalid={String(!f.paese)} data-modal-message="Seleziona una destinazione dall'elenco dei risultati."
+              onScrivi={() => set({ citta: "", paese: "", lat: null, lon: null })} onScegli={(p) => set({ citta: p.nome, paese: p.paese, lat: p.lat, lon: p.lon })} />
             {f.paese && <p className="mt-1 text-xs text-muted">{countryFlag(f.paese)} {countryLabel(f.paese)}</p>}
           </div>
         )}

@@ -259,9 +259,9 @@ export function useSyncedData({ notify }) {
         setSyncState("ok");
         setSyncError(null);
         if (!differs) await repository.saveSyncBase(remote);
+        notify("Dati aggiornati dall’account");
       }
       setPendingPush(false);
-      notify("Dati aggiornati dall’account");
     } catch (e) {
       setSyncState("error");
       setSyncError({
@@ -398,10 +398,7 @@ export function useSyncedData({ notify }) {
   const update = useCallback((fn) =>
     setData((d) => {
       if (!d) return d;
-      const copy = typeof structuredClone === "function" 
-        ? structuredClone(d) 
-        : JSON.parse(JSON.stringify(d));
-      return fn(copy);
+      return fn(structuredClone(d));
     }), []);
 
   return {

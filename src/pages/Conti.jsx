@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, Plus, Trash2 } from "lucide-react";
-import { BtnDanger, BtnGhost, BtnPrimary } from "../components/ui/Buttons";
+import { BtnDanger, BtnGhost, BtnModifica, BtnPrimary } from "../components/ui/Buttons";
 import { Card } from "../components/ui/Card";
 import { CountEur, EmptyState } from "../components/ui/Typography";
-import { eur, uid } from "../utils/helpers";
+import { eur, quanti, uid } from "../utils/helpers";
 import { ACCOUNT_TYPES } from "../config/constants";
 import { Input, Label, Select } from "../components/ui/Forms";
 import Modal from "../components/ui/Modal";
@@ -27,7 +27,7 @@ export function Conti({ data, balances, update, onTransfer, notify, setConfirmDl
     title: "Eliminare il conto?",
     ok: "Elimina conto",
     msg: [
-      usage[a.id] ? `"${a.nome}" è collegato a ${usage[a.id]} movimenti: resteranno nello storico.` : `Il conto "${a.nome}" non si potrà recuperare.`,
+      usage[a.id] ? `"${a.nome}" è collegato a ${quanti(usage[a.id], "movimento, che resterà", "movimenti, che resteranno")} nello storico.` : `Il conto "${a.nome}" non si potrà recuperare.`,
       Math.abs(balances[a.id] || 0) >= 0.005 && `Il patrimonio ${balances[a.id] > 0 ? "scende" : "sale"} di ${eur(Math.abs(balances[a.id]))}.`,
     ].filter(Boolean).join(" "),
     onOk: () => { update((d) => { d.accounts = d.accounts.filter((x) => x.id !== a.id); return d; }); setAccModal(null); notify("Conto eliminato"); },
@@ -58,19 +58,19 @@ export function Conti({ data, balances, update, onTransfer, notify, setConfirmDl
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {attivi.map((a) => (
           <Card key={a.id} hover className="relative">
-            <button type="button" onClick={() => openMovimenti({ fConto: a.id })} title="Vedi i movimenti del conto" className="block h-full w-full rounded-2xl p-4 text-left">
-              <span className="flex items-center gap-2 pr-16">
+            <button type="button" onClick={() => openMovimenti({ fConto: a.id })} title="Vedi i movimenti del conto" className="flex h-full w-full flex-col rounded-2xl p-4 text-left sm:p-6">
+              <span className="flex max-w-full items-center gap-2 pr-24">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ background: a.colore + "26" }}><AccountIcon type={a.tipo} color={a.colore} className="h-5 w-5" /></span>
                 <span className="min-w-0">
-                  <span className="block truncate text-body font-semibold leading-tight text-ink">{a.nome}</span>
-                  <span className="block text-xs text-muted">{a.tipo}{usage[a.id] ? `, ${usage[a.id]} movimenti` : ""}</span>
+                  <span className="line-clamp-2 break-words text-body font-semibold leading-tight text-ink">{a.nome}</span>
+                  <span className="block text-xs text-muted">{a.tipo}{usage[a.id] ? `, ${quanti(usage[a.id], "movimento", "movimenti")}` : ""}</span>
                 </span>
               </span>
               <CountEur value={balances[a.id] || 0} cls={`mt-4 block font-display text-[1.75rem] tabular-nums ${balances[a.id] < 0 ? "text-down" : "text-ink"}`} />
               <span className="block text-xs text-muted">Saldo iniziale {eur(a.saldoIniziale)}</span>
-              {a.iban && <span className="mt-1 block truncate text-xs text-muted">IBAN {a.iban}</span>}
+              {a.iban && <span className="mt-1 block max-w-full truncate text-xs text-muted">IBAN {a.iban}</span>}
             </button>
-            <button type="button" onClick={() => setAccModal(a)} aria-label={`Modifica ${a.nome}`} className="absolute right-2 top-3 min-h-11 rounded-full px-3 text-sm text-muted hover:bg-field-muted hover:text-ink">Modifica</button>
+            <BtnModifica nome={a.nome} onClick={() => setAccModal(a)} className="absolute right-2 top-3.5 sm:right-3 sm:top-5.5" />
           </Card>
         ))}
         {data.accounts.length === 0 && <EmptyState text='Nessun conto: creane uno con "Nuovo conto".' />}
@@ -84,7 +84,7 @@ export function Conti({ data, balances, update, onTransfer, notify, setConfirmDl
                 onClick={() => setAccModal(a)}
                 lead={<AccountIcon type={a.tipo} color={a.colore} className="h-5 w-5" />}
                 title={a.nome}
-                meta={<span>{a.tipo}{usage[a.id] ? `, ${usage[a.id]} movimenti` : ""}</span>}
+                meta={<span>{a.tipo}{usage[a.id] ? `, ${quanti(usage[a.id], "movimento", "movimenti")}` : ""}</span>}
                 trailing={<span className="shrink-0 text-sm tabular-nums text-muted">{eur(balances[a.id] || 0)}</span>}
               />
             ))}
@@ -102,7 +102,7 @@ export function Conti({ data, balances, update, onTransfer, notify, setConfirmDl
   );
 };
 
-export function AccountModal({ open, acc, onClose, onDelete, update, notify, saldo, onArchive, onMovimenti, onTransfer }) {
+function AccountModal({ open, acc, onClose, onDelete, update, notify, saldo, onArchive, onMovimenti, onTransfer }) {
   const isEdit = !!acc?.id;
   const [f, setF] = useState(null);
 

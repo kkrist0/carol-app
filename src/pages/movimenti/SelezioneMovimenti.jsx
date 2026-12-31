@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { BtnGhost, BtnPrimary } from "../../components/ui/Buttons";
 import { Label, Select } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
 import { recategorize } from "../../utils/finance";
-import { getCategoryGroups } from "../../utils/helpers";
+import { getCategoryGroups, quanti } from "../../utils/helpers";
 
-const quanti = (n) => `${n} ${n === 1 ? "movimento" : "movimenti"}`;
+const movimenti = (n) => quanti(n, "movimento", "movimenti");
 
-/** Barra di selezione: cambia la categoria a più movimenti insieme (dopo un import, per esempio). */
-export function SelezioneMovimenti({ scelti, setScelti, filtered, data, update, notify }) {
+/** Barra di selezione: cambia la categoria o elimina più movimenti insieme (dopo un import, per esempio). */
+export function SelezioneMovimenti({ scelti, setScelti, filtered, data, update, notify, onDelete }) {
   const [open, setOpen] = useState(false);
   const [categoria, setCategoria] = useState("");
 
@@ -32,7 +32,7 @@ export function SelezioneMovimenti({ scelti, setScelti, filtered, data, update, 
       return d;
     });
     setScelti(null);
-    notify(`${quanti(cambiano)} in ${cat.nome}`, {
+    notify(`${movimenti(cambiano)} in ${cat.nome}`, {
       undo: () => update((d) => {
         const vecchi = new Map(prima.map((t) => [t.id, t]));
         d.transactions = d.transactions.map((t) => vecchi.get(t.id) || t);
@@ -49,13 +49,16 @@ export function SelezioneMovimenti({ scelti, setScelti, filtered, data, update, 
         <button type="button" onClick={() => setScelti(null)} aria-label="Fine selezione" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:text-ink">
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
-        <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums" role="status">{presi.length} scelti</span>
+        <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums" role="status">{quanti(presi.length, "scelto", "scelti")}</span>
         {presi.length < visibili.length && (
           <button type="button" onClick={() => setScelti(new Set(visibili.map((t) => t.id)))} className="min-h-11 shrink-0 whitespace-nowrap rounded-full px-2 font-semibold text-accent-ink">
-            Tutti<span className="max-[359px]:hidden">&nbsp;({visibili.length})</span>
+            Tutti<span className="max-[429px]:hidden">&nbsp;({visibili.length})</span>
           </button>
         )}
         <BtnPrimary onClick={() => { setCategoria(""); setOpen(true); }} disabled={!presi.length} className="shrink-0">Categoria</BtnPrimary>
+        <button type="button" onClick={() => onDelete(presi.map((t) => t.id), () => setScelti(null))} disabled={!presi.length} aria-label="Elimina i movimenti scelti" title="Elimina" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down disabled:opacity-50">
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
 
       <Modal open={open} onClose={() => setOpen(false)} title="Cambia categoria">
@@ -66,12 +69,12 @@ export function SelezioneMovimenti({ scelti, setScelti, filtered, data, update, 
         </Select>
         <p className="mt-2 text-sm text-muted">
           {cat && cambiano < presi.length
-            ? `Cambiano ${quanti(cambiano)} su ${presi.length}: gli altri sono ${getCategoryGroups(cat).includes("Entrate") ? "spese" : "entrate"}.`
+            ? `${cambiano === 1 ? "Cambia" : "Cambiano"} ${movimenti(cambiano)} su ${presi.length}: gli altri sono ${getCategoryGroups(cat).includes("Entrate") ? "spese" : "entrate"}.`
             : "La sottocategoria viene tolta. Puoi annullare subito dopo."}
         </p>
         <div className="modal-actions mt-6 flex justify-end gap-2">
           <BtnGhost onClick={() => setOpen(false)}>Annulla</BtnGhost>
-          <BtnPrimary onClick={() => { applica(); setOpen(false); }} disabled={!cat}>Cambia {cat ? quanti(cambiano) : ""}</BtnPrimary>
+          <BtnPrimary onClick={() => { applica(); setOpen(false); }} disabled={!cat}>Cambia {cat ? movimenti(cambiano) : ""}</BtnPrimary>
         </div>
       </Modal>
     </>

@@ -19,6 +19,8 @@ const DUE_RIGHE = "max-[399px]:!grid max-[399px]:grid-cols-2 max-[399px]:!rounde
 export function FiltriMovimenti({ q, setQ, filtri, set, azzera, data, minYear, count }) {
   const [open, setOpen] = useState(false);
   const { pmode, pMk, pYear, pFrom, pTo, fTipo, fCat, fSub, fConto } = filtri;
+  // quella già scelta resta nell'elenco anche se nel frattempo è stata tolta dalla categoria
+  const sottocategorie = [...new Set([...(data.categories.find((c) => c.id === fCat)?.sottocategorie || []), fSub])].filter(Boolean);
   const [da, a] = pFrom > pTo ? [pTo, pFrom] : [pFrom, pTo];
 
   const attivi = [
@@ -96,6 +98,13 @@ export function FiltriMovimenti({ q, setQ, filtri, set, azzera, data, minYear, c
             <Select aria-label="Categoria" value={fCat} onChange={(e) => set({ fCat: e.target.value, fSub: "" })}>
               <option value="">Tutte le categorie</option>
               {[...data.categories].sort((x, y) => x.ordine - y.ordine).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+            </Select>
+          </div>
+          <div>
+            <Label>Sottocategoria</Label>
+            <Select aria-label="Sottocategoria" disabled={!sottocategorie.length} value={fSub} onChange={(e) => set({ fSub: e.target.value })}>
+              <option value="">Tutte le sottocategorie</option>
+              {sottocategorie.map((s) => <option key={s} value={s}>{s}</option>)}
             </Select>
           </div>
           <div>

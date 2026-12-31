@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyQuotes, budgetStatus, dailyAverage, dueLabel, isInvestment, recategorize, matchesQuery, totals, upcomingPayments, suggestTx, oldPricesDate, staleQuotes, balancesAt, cents, collectCredit, creditsExceed, portfolioTimeline, addTradeIn, followCredit, undoCollections, reopenCredit, removeCredit, repaymentAccount, repaymentAccounts, countsFrom, groupByYear, investedCost, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, purgeableIds, trashTrip, usableExpense, withoutPurged } from "./finance.js";
+import { calculateAmountSplit, wealthSeries, applyQuotes, budgetStatus, dailyAverage, dueLabel, isInvestment, recategorize, matchesQuery, totals, upcomingPayments, suggestTx, oldPricesDate, staleQuotes, balancesAt, cents, collectCredit, creditsExceed, portfolioTimeline, addTradeIn, followCredit, undoCollections, reopenCredit, removeCredit, repaymentAccount, repaymentAccounts, countsFrom, groupByYear, keptContaDal, mtdWindow, netWorthAt, nextOccurrence, positionOf, quoteVendibili, purgeableIds, restoreTrip, trashTrip, usableExpense, withoutPurged } from "./finance.js";
 import { axisDate, dropCategory, escapeHtml, moveCategory, toCsv } from "./helpers.js";
 import { previousClose } from "../../supabase/functions/_shared/previous-close.js";
 
@@ -13,6 +13,18 @@ test("keeps the average cost after a partial sale", () => {
   assert.equal(position.qta, 1);
   assert.equal(position.medio, 101);
   assert.equal(position.realizzato, 48);
+});
+
+test("sells only the shares held on that day and not sold later", () => {
+  const compra = { tipo: "acquisto", data: "2026-01-10", quantita: 10, prezzo: 100 };
+  const vendi = { tipo: "vendita", data: "2026-03-10", quantita: 8, prezzo: 110 };
+  const ricompra = { ...compra, data: "2026-05-10" };
+  const ops = [compra, vendi, ricompra];
+  assert.equal(quoteVendibili(ops, "2026-01-09"), 0);
+  assert.equal(quoteVendibili(ops, "2026-01-10"), 2);
+  assert.equal(quoteVendibili(ops, "2026-03-10"), 2);
+  assert.equal(quoteVendibili(ops, "2026-05-10"), 12);
+  assert.equal(quoteVendibili([], "2026-05-10"), 0);
 });
 
 test("closes a credit repaid in two parts", () => {
@@ -85,16 +97,6 @@ test("moves the expenses of a deleted trip to the trash", () => {
 
   assert.deepEqual(data.trips, [{ id: "t2" }]);
   assert.deepEqual(data.transactions, [{ id: "a", deletedAt: "now" }, { id: "b", deletedAt: "old" }, { id: "c", tripId: "t2" }]);
-});
-
-test("keeps as invested only the cost of what is still held", () => {
-  const trades = [
-    { assetId: "a", tipo: "acquisto", data: "2026-01-01", quantita: 10, prezzo: 100 },
-    { assetId: "b", tipo: "acquisto", data: "2026-01-01", quantita: 1, prezzo: 50 },
-    { assetId: "a", tipo: "vendita", data: "2026-02-01", quantita: 10, prezzo: 200 },
-  ];
-
-  assert.equal(investedCost(trades), 50);
 });
 
 test("removes a category with the budgets of its subcategories", () => {
@@ -546,3 +548,53 @@ test("un credito eliminato non lascia nel cestino trasferimenti che conterebbero
   assert.ok(trasferimento(cestinata).deletedAt);
 });
 
+test("vendita e acquisto dello stesso giorno: l'ordine di inserimento non cambia il guadagno", () => {
+  const compra = { tipo: "acquisto", data: "2026-01-05", quantita: 10, prezzo: 100 };
+  const vendi = { tipo: "vendita", data: "2026-01-05", quantita: 4, prezzo: 110 };
+  for (const ops of [[compra, vendi], [vendi, compra]]) {
+    const p = positionOf(ops);
+    assert.deepEqual([p.qta, p.medio, p.realizzato], [6, 100, 40]);
+  }
+  // vendere tutto e ricomprare lo stesso giorno è un ordine valido: non si tocca
+  const prima = { ...compra, data: "2026-01-01" };
+  const tutto = { ...vendi, quantita: 10 };
+  assert.equal(positionOf([prima, tutto, { ...compra, prezzo: 120 }]).realizzato, 100);
+});
+
+test("dividere una spesa non perde centesimi e rispetta gli importi scritti a mano", () => {
+  const auto = { manualAmount: false };
+  assert.deepEqual(calculateAmountSplit(10, [auto, auto, auto]).amounts, [3.34, 3.33, 3.33]);
+  const misto = calculateAmountSplit("10", [{ manualAmount: true, importo: "4.5" }, auto, auto]);
+  assert.deepEqual(misto.amounts, [4.5, 2.75, 2.75]);
+  assert.equal(misto.unallocatedCents, 0);
+  const troppo = calculateAmountSplit(10, [{ manualAmount: true, importo: 12 }, auto]);
+  assert.deepEqual([troppo.amounts, troppo.remainingCents], [[12, 0], -200]);
+});
+
+test("l'andamento parte dai saldi iniziali e segue i movimenti giorno per giorno", () => {
+  const conti = [{ id: "a", saldoIniziale: 100 }, { id: "b", saldoIniziale: 50 }];
+  const txs = [
+    { tipo: "entrata", data: "2026-01-01", conto: "a", importo: 10 },
+    { tipo: "spesa", data: "2026-03-02", conto: "a", importo: 30 },
+    { tipo: "trasferimento", data: "2026-03-02", conto: "a", contoDest: "b", importo: 20 },
+    { tipo: "spesa", data: "2026-03-03", conto: "b", importo: 5 }, // dopo oggi: non ancora
+  ];
+  assert.deepEqual(wealthSeries(conti, txs, 2, "2026-03-03", "2026-03-02"), [
+    { iso: "2026-03-01", valore: 160 }, { iso: "2026-03-02", valore: 130 }, { iso: "2026-03-03", valore: 130 },
+  ]);
+  const anno = wealthSeries(conti, txs, 365, "2026-03-03", "2026-03-03");
+  assert.ok(anno.length <= 42);
+  assert.deepEqual(anno.at(-1), { iso: "2026-03-03", valore: 125 });
+});
+
+test("annullare l'eliminazione di un viaggio rimette le sue spese, non quelle già nel cestino", () => {
+  const prima = {
+    trips: [{ id: "v", nome: "Grecia" }, { id: "w" }],
+    transactions: [{ id: "a", tripId: "v" }, { id: "b", tripId: "v", deletedAt: "2026-01-01" }, { id: "c", tripId: "w" }, { id: "d", deletedAt: "2026-01-02" }],
+  };
+  const dati = structuredClone(prima);
+  trashTrip(dati, "v");
+  restoreTrip(dati, "v", prima);
+  assert.deepEqual(dati.transactions, prima.transactions);
+  assert.deepEqual(dati.trips.map((t) => t.id).sort(), ["v", "w"]);
+});

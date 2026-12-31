@@ -1,7 +1,7 @@
 /* global process */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { convertTripExpenses, ensureTravelCategory, monthKey, todayISO } from "./helpers.js";
+import { convertTripExpenses, descrizioneDiViaggio, ensureTravelCategory, monthKey, notaDiViaggio, rinominaNoteViaggio, todayISO, primoNetto } from "./helpers.js";
 
 test("creates an empty travel category only when none exists", () => {
   const data = { categories: [] };
@@ -49,4 +49,22 @@ test("uses the local calendar day, not the UTC one", () => {
     if (zone === undefined) delete process.env.TZ;
     else process.env.TZ = zone;
   }
+});
+
+test("la nota di una spesa di viaggio si legge e si riscrive uguale, anche se il viaggio cambia nome", () => {
+  for (const d of ["Cena", "", "Parigi: museo"]) assert.equal(descrizioneDiViaggio("Parigi", notaDiViaggio("Parigi", d)), d);
+  assert.equal(descrizioneDiViaggio("Parigi", undefined), "");
+  const txs = [
+    { tripId: "t", note: "Parigi" }, { tripId: "t", note: "Parigi: Cena" }, { tripId: "t", note: "Parigino" },
+    { tripId: "t" }, { tripId: "altro", note: "Parigi: Cena" },
+  ];
+  rinominaNoteViaggio(txs, { id: "t", nome: "Parigi" }, "Parigi 2026");
+  assert.deepEqual(txs.map((t) => t.note), ["Parigi 2026", "Parigi 2026: Cena", "Parigino", undefined, "Parigi: Cena"]);
+});
+
+test("un pareggio non è un primato", () => {
+  assert.deepEqual(primoNetto({ IT: 1, GR: 3, FR: 2 }), ["GR", 3]);
+  assert.equal(primoNetto({ IT: 2, GR: 2, FR: 1 }), null);
+  assert.deepEqual(primoNetto({ IT: 1 }), ["IT", 1]);
+  assert.equal(primoNetto({}), null);
 });

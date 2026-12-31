@@ -5,7 +5,7 @@ import { budgetStatus } from "../utils/finance";
 import { Card } from "../components/ui/Card";
 import { Dot } from "../components/ui/ListRow";
 import { Input, Label, Select } from "../components/ui/Forms";
-import { BtnDanger, BtnGhost, BtnPrimary } from "../components/ui/Buttons";
+import { BtnDanger, BtnGhost, BtnModifica, BtnPrimary } from "../components/ui/Buttons";
 import { EmptyState } from "../components/ui/Typography";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Meter } from "../components/ui/Meter";
@@ -16,6 +16,8 @@ export function BudgetPage({ data, update, cur, catById, notify, selMonth, setSe
   const [form, setForm] = useState(null); // null | { key?, categoria, sotto, limite }
   const spendCats = data.categories.filter((c) => !getCategoryGroups(c).includes("Entrate"));
   const selectedCat = spendCats.find((c) => c.id === form?.categoria);
+  const chiave = form && budgetKey(form.categoria, form.sotto);
+  const doppio = Boolean(form) && chiave !== form.key && data.budgets[chiave] != null;
   const { righe: budget, totale, speso } = budgetStatus(data.budgets, cur.mt);
   const righe = budget.map((r) => {
     const c = catById[r.categoryId];
@@ -24,11 +26,11 @@ export function BudgetPage({ data, update, cur, catById, notify, selMonth, setSe
 
   const salva = (e) => {
     e.preventDefault();
+    if (doppio) return;
     const limite = Number(form.limite);
-    const key = budgetKey(form.categoria, form.sotto);
     update((d) => {
-      if (form.key && form.key !== key) delete d.budgets[form.key];
-      d.budgets[key] = limite;
+      if (form.key && form.key !== chiave) delete d.budgets[form.key];
+      d.budgets[chiave] = limite;
       return d;
     });
     notify(form.key ? "Budget aggiornato" : "Budget creato");
@@ -67,16 +69,17 @@ export function BudgetPage({ data, update, cur, catById, notify, selMonth, setSe
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {righe.map((r) => (
-          <Card key={r.key} className="flex flex-col">
-            <button type="button" onClick={() => setForm({ key: r.key, categoria: r.categoryId, sotto: r.subcategory, limite: String(r.limite) })} aria-label={`Modifica il budget ${r.nome}`} className="block w-full flex-1 rounded-2xl p-4 pb-2 text-left hover:bg-field-muted">
-              <span className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
-                <span className="flex min-w-0 items-center gap-2 text-body font-semibold text-ink"><Dot color={r.c?.colore || "var(--muted)"} />{r.nome}</span>
-                <span className="ml-auto text-sm tabular-nums text-muted">{eur(r.speso)} di {eur(r.limite)}</span>
+          <Card key={r.key} hover className="relative">
+            <button type="button" onClick={() => openMovimenti({ pmode: "mese", pMk: selMonth, fCat: r.categoryId, fTipo: "spesa", fSub: r.subcategory })} className="flex h-full w-full flex-col rounded-2xl p-4 text-left sm:p-6">
+              <span className="flex min-h-6 items-center gap-2 pr-28 text-body font-semibold text-ink"><Dot color={r.c?.colore || "var(--muted)"} />{r.nome}</span>
+              <span className="mt-2 text-sm tabular-nums text-muted">Speso {eur(r.speso)} di {eur(r.limite)}</span>
+              <Meter className="mt-2 h-2 w-full" label={`Budget ${r.nome}`} max={r.limite} segments={[{ key: "speso", value: r.speso, color: colore(r) }]} />
+              <span className="mt-2 flex w-full flex-wrap justify-between gap-x-3 text-sm">
+                <span className={r.speso > r.limite ? "text-down" : "text-muted"}>{r.speso > r.limite ? `Sforato di ${eur(r.speso - r.limite)}` : `Restano ${eur(r.limite - r.speso)}`}</span>
+                <span className="font-semibold text-accent-ink">Vedi i movimenti</span>
               </span>
-              <Meter label={`Budget ${r.nome}`} max={r.limite} segments={[{ key: "speso", value: r.speso, color: colore(r) }]} />
-              <span className={`mt-2 block text-sm ${r.speso > r.limite ? "text-down" : "text-muted"}`}>{r.speso > r.limite ? `Sforato di ${eur(r.speso - r.limite)}` : `Restano ${eur(r.limite - r.speso)}`}</span>
             </button>
-            <button type="button" onClick={() => openMovimenti({ pmode: "mese", pMk: selMonth, fCat: r.categoryId, fTipo: "spesa", fSub: r.subcategory })} aria-label={`Movimenti di ${r.nome}`} className="min-h-11 self-start px-4 pb-2 text-sm font-semibold text-accent-ink hover:underline">Vedi i movimenti</button>
+            <BtnModifica nome={`il budget ${r.nome}`} onClick={() => setForm({ key: r.key, categoria: r.categoryId, sotto: r.subcategory, limite: String(r.limite) })} className="absolute right-2 top-1.5 sm:right-3 sm:top-3.5" />
           </Card>
         ))}
         {righe.length === 0 && (
@@ -92,7 +95,7 @@ export function BudgetPage({ data, update, cur, catById, notify, selMonth, setSe
           <form onSubmit={salva} noValidate className="space-y-4">
             <div>
               <Label>Categoria</Label>
-              <Select required value={form.categoria} onChange={(e) => setForm({ ...form, categoria: e.target.value, sotto: "" })}>
+              <Select required data-modal-invalid={String(doppio)} data-modal-message="Esiste già un budget per questa categoria: modifica quello." value={form.categoria} onChange={(e) => setForm({ ...form, categoria: e.target.value, sotto: "" })}>
                 <option value="">Scegli categoria…</option>
                 {spendCats.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
               </Select>

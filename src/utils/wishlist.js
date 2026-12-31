@@ -3,7 +3,7 @@ import { eur, tripStatus } from "./helpers.js";
 
 /** I tipi della Wishlist: `nome` nei filtri, `uno` sulla singola voce, `campi` quelli che non valgono per tutti. */
 export const TIPI = {
-  acquisto: { nome: "Acquisti", uno: "Acquisto", campi: ["link"] },
+  acquisto: { nome: "Acquisti", uno: "Acquisto", campi: ["link", "txId"] },
   luogo: { nome: "Viaggi", uno: "Viaggio", campi: ["paese", "citta", "lat", "lon", "tripId"] },
   video: { nome: "Film/Serie TV", uno: "Film o serie TV", campi: ["formato", "anno", "link", "foto"] },
   libro: { nome: "Libri", uno: "Libro", campi: ["autore", "anno", "link", "foto"] },
@@ -26,6 +26,12 @@ export function statoDi(w, trips) {
   const quando = tripStatus(trip);
   if (quando === "passato") return { stato: "fatto", il: trip.ritorno, trip };
   return { stato: quando === "corso" ? "corso" : "prenotato", trip };
+}
+
+/** Un acquisto registrato segue la sua spesa: nel cestino torna in sospeso, ripristinata torna archiviato. */
+export function seguiSpesa(d, tx) {
+  const w = d.wishlist.find((x) => x.txId === tx.id);
+  if (w) w.fattoIl = tx.deletedAt ? null : tx.data;
 }
 
 const PESO = { alta: 0, media: 1, bassa: 2 };

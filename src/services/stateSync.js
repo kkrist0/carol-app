@@ -56,7 +56,7 @@ function stableStringify(value) {
   return JSON.stringify(value);
 }
 
-export function recordKey(collection, value, index) {
+function recordKey(collection, value, index) {
   if (typeof value !== "object" || value === null) return String(value);
   if (value.id != null) return String(value.id);
   if (collection === "portfolioSnapshots") return String(value.mese || `missing:${index}`);
@@ -171,9 +171,7 @@ export function rebaseEdits(start, current, merged) {
 }
 
 export function resolveAppStateConflicts(state, conflicts, choices) {
-  const resolved = typeof structuredClone === "function"
-    ? structuredClone(state)
-    : JSON.parse(JSON.stringify(state));
+  const resolved = structuredClone(state);
   for (const conflict of conflicts) {
     const value = choices[`${conflict.collection}:${conflict.id}`] === "local"
       ? conflict.local

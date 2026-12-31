@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { todayISO, tripStatus } from "../../utils/helpers";
-import { BtnGhost, BtnPrimary } from "../../components/ui/Buttons";
+import { descrizioneDiViaggio, notaDiViaggio, todayISO, tripStatus } from "../../utils/helpers";
+import { BtnDanger, BtnGhost, BtnPrimary } from "../../components/ui/Buttons";
 import { ContaSubito } from "../../components/shared/ContaSubito";
 import { metodiSpesa } from "../../config/constants";
 import { activeAccounts, suggestTx } from "../../utils/finance";
@@ -18,7 +18,7 @@ function TripExpenseForm({ open, exp, trip, accounts, categories, history = [], 
   // nelle spese nuove, conto e metodo non ancora scelti seguono le abitudini, come nei movimenti
   const proponi = (f) => {
     if (exp?.id) return f;
-    const s = suggestTx(history, activeAccounts(accounts), { tipo: "spesa", note: f.descrizione ? `${trip.nome}: ${f.descrizione}` : "", conto: f.scelti.conto ? f.conto : undefined });
+    const s = suggestTx(history, activeAccounts(accounts), { tipo: "spesa", note: f.descrizione ? notaDiViaggio(trip.nome, f.descrizione) : "", conto: f.scelti.conto ? f.conto : undefined });
     return { ...f, conto: s.conto, metodo: f.scelti.metodo ? f.metodo : s.metodo };
   };
   const [f, setF] = useState(() => proponi({
@@ -27,7 +27,7 @@ function TripExpenseForm({ open, exp, trip, accounts, categories, history = [], 
     data: exp?.data || (tripStatus(trip) === "futuro" ? trip.partenza : todayISO()),
     sottocategoria: exp?.sottocategoria || "",
     importo: exp?.importo ?? "",
-    descrizione: exp?.note?.replace(`${trip.nome}: `, "") || "",
+    descrizione: descrizioneDiViaggio(trip.nome, exp?.note),
     metodo: exp?.metodo || metodiSpesa[0],
     conto: exp?.conto || "",
     ricevuta: exp?.ricevuta || "",
@@ -120,26 +120,12 @@ function TripExpenseForm({ open, exp, trip, accounts, categories, history = [], 
         {onNormale && <button type="button" onClick={onNormale} className="min-h-11 text-sm font-semibold text-accent-ink hover:underline">Non è del viaggio: movimento normale</button>}
       </div>
 
-      {/* SEZIONE PULSANTI BLINDATA PER MOBILE */}
-      <div className="modal-actions flex flex-row justify-between items-center mt-6 w-full gap-2">
-        <div className="shrink-0">
-          {/* Se un domani vorrai passare l'onDelete anche qui, lo spazio è già predisposto! */}
-          {exp?.id && onDelete && (
-            <button 
-              onClick={() => { onDelete(exp.id, () => onClose()); }} 
-              className="min-h-11 px-1 text-sm text-down hover:underline"
-            >
-              Elimina
-            </button>
-          )}
-        </div>
-        
-        <div className="flex flex-row items-center gap-2 sm:gap-3 shrink-0">
-          <BtnGhost onClick={onClose}>Annulla</BtnGhost>
-          <BtnPrimary onClick={() => { const v = Number(f.importo); if (v > 0) onSave({ ...f, scelti: undefined, importo: v }); }}>
-            {exp?.id ? "Salva spesa" : "Aggiungi spesa"}
-          </BtnPrimary>
-        </div>
+      <div className="modal-actions flex justify-end gap-3 mt-6">
+        {exp?.id && <BtnDanger onClick={() => onDelete(exp.id)} className="mr-auto">Elimina</BtnDanger>}
+        <BtnGhost onClick={onClose}>Annulla</BtnGhost>
+        <BtnPrimary onClick={() => { const v = Number(f.importo); if (v > 0) onSave({ ...f, scelti: undefined, importo: v }); }}>
+          {exp?.id ? "Salva spesa" : "Aggiungi spesa"}
+        </BtnPrimary>
       </div>
     </Modal>
   );

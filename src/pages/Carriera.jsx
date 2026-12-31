@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { labelMk, mkOf, todayISO, uid } from "../utils/helpers";
+import { labelMk, todayISO, uid } from "../utils/helpers";
 import { cents } from "../utils/finance";
-import { contrattoInCorso, useCarrieraStats } from "../hooks/useCarriera";
+import { contrattoInCorso, mesiDaGenerare, nettoTotale, useCarrieraStats } from "../hooks/useCarriera";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card } from "../components/ui/Card";
 import { BtnPrimary } from "../components/ui/Buttons";
@@ -16,7 +16,7 @@ import { GeneraAnnoModal } from "./carriera/GeneraAnnoModal";
 import { TfrModal } from "./carriera/TfrModal";
 import { JobModal } from "./carriera/JobModal";
 
-export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
+export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }) {
   const [tab, setTab] = useState("stipendio");
   const [anno, setAnno] = useState(new Date().getFullYear());
   const [bustaEdit, setBustaEdit] = useState(null);
@@ -41,7 +41,11 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
       return d;
     });
     setBustaEdit(null);
-    notify(`Busta paga di ${nomeMese} salvata`);
+    // le buste non toccano i saldi: l'entrata sul conto si registra a parte, già compilata
+    const importo = cents(nettoTotale(b));
+    notify(`Busta paga di ${nomeMese} salvata`, importo > 0 && {
+      action: { label: "Registra l'entrata", run: () => setTxModal({ tipo: "entrata", importo, note: `Stipendio ${nomeMese}` }) },
+    });
   };
 
   const eliminaBusta = (b) =>
@@ -59,13 +63,16 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
     });
 
   const generaAnno = ({ jobId, ral, mensilita, netto, sovrascrivi }) => {
+    const mesi = mesiDaGenerare(st.jobById[jobId], anno, todayISO());
+    if (!mesi.length) {
+      notify(`Nel ${anno} non ci sono mesi da generare: il contratto non era attivo o i mesi devono ancora arrivare`, { error: true });
+      return;
+    }
+    const prima = data.payslips || [];
     update((d) => {
       if (!d.payslips) d.payslips = [];
       const lordoMese = ral / mensilita;
-      const oggi = new Date();
-      for (let m = 0; m < 12; m++) {
-        const mk = mkOf(anno, m);
-        if (anno === oggi.getFullYear() && m > oggi.getMonth()) continue;
+      for (const mk of mesi) {
         const esistente = d.payslips.find((p) => p.mese === mk);
         if (esistente && !sovrascrivi) continue;
         const rec = {
@@ -81,9 +88,9 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
           straordinari: 0,
           rimborsi: 0,
           tredicesima:
-            mensilita >= 13 && m === 11 ? Math.round(netto * 100) / 100 : 0,
+            mensilita >= 13 && mk.endsWith("-12") ? Math.round(netto * 100) / 100 : 0,
           quattordicesima:
-            mensilita >= 14 && m === 5 ? Math.round(netto * 100) / 100 : 0,
+            mensilita >= 14 && mk.endsWith("-06") ? Math.round(netto * 100) / 100 : 0,
           trattenute: cents(cents(lordoMese) - netto),
           note: "Generata automaticamente",
         };
@@ -94,7 +101,12 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
       return d;
     });
     setGenOpen(false);
-    notify(`Mesi del ${anno} generati · puoi modificarli uno per uno`);
+    notify(`Mesi del ${anno} generati: puoi modificarli uno per uno`, {
+      undo: () => {
+        update((d) => { d.payslips = structuredClone(prima); return d; });
+        notify("Mesi generati tolti");
+      },
+    });
   };
 
   const salvaTfr = (t) => {
@@ -121,6 +133,17 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
     });
     setJobEdit(null);
     notify("Contratto salvato");
+  };
+
+  const eliminaJob = (j) => {
+    update((d) => { d.jobs = d.jobs.filter((x) => x.id !== j.id); return d; });
+    setJobEdit(null);
+    notify("Contratto eliminato, le buste paga restano", {
+      undo: () => {
+        update((d) => { d.jobs.push(j); return d; });
+        notify("Contratto ripristinato");
+      },
+    });
   };
 
   return (
@@ -151,27 +174,30 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
       {tab === "tfr" && <SezioneTfr {...{ st, anno, setTfrEdit }} />}
       {tab === "contratti" && (
         <SezioneContratti
-          {...{ st, setJobEdit, setConfirmDlg, update, notify }}
+          {...{ st, setJobEdit }}
         />
       )}
 
-      <BustaModal
-        open={!!bustaEdit}
-        busta={bustaEdit}
-        jobs={st.jobs}
-        anno={anno}
-        onClose={() => setBustaEdit(null)}
-        onSave={salvaBusta}
-        onDelete={eliminaBusta}
-      />
-      <GeneraAnnoModal
-        open={genOpen}
-        anno={anno}
-        jobs={st.jobs}
-        jobAttivo={jobAttivo}
-        onClose={() => setGenOpen(false)}
-        onGenera={generaAnno}
-      />
+      {/* montati solo da aperti: i campi non si azzerano se i dati cambiano mentre si scrive */}
+      {bustaEdit && (
+        <BustaModal
+          busta={bustaEdit}
+          jobs={st.jobs}
+          anno={anno}
+          onClose={() => setBustaEdit(null)}
+          onSave={salvaBusta}
+          onDelete={eliminaBusta}
+        />
+      )}
+      {genOpen && (
+        <GeneraAnnoModal
+          anno={anno}
+          jobs={st.jobs}
+          jobAttivo={jobAttivo}
+          onClose={() => setGenOpen(false)}
+          onGenera={generaAnno}
+        />
+      )}
       <TfrModal
         open={!!tfrEdit}
         voce={tfrEdit}
@@ -183,6 +209,7 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg }) {
         job={jobEdit}
         onClose={() => setJobEdit(null)}
         onSave={salvaJob}
+        onDelete={eliminaJob}
       />
     </div>
   );

@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
-import { COUNTRY_PATHS, countryFlag, countryLabel, geoToXY, haversine, MAP_H, MAP_W } from "../../services/geo";
-import { dayCount, daysTo, ensureTravelCategory, eur, fmtDate, tripStatus, uid } from "../../utils/helpers";
-import { BtnPrimary } from "../../components/ui/Buttons";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { COUNTRY_PATHS, countryFlag, countryLabel, geoToXY, kmDaCasa, MAP_H, MAP_W } from "../../services/geo";
+import { dayCount, daysTo, ensureTravelCategory, eur, fmtDate, notaDiViaggio, quanti, tripStatus, uid } from "../../utils/helpers";
+import { BtnModifica, BtnPrimary } from "../../components/ui/Buttons";
 import { keptContaDal } from "../../utils/finance";
 import { Card } from "../../components/ui/Card";
-import { HOME_BASE } from "../../config/constants";
-import { Chip, CountEur, EmptyState } from "../../components/ui/Typography";
+import { Chip, EmptyState } from "../../components/ui/Typography";
 import { createPortal } from "react-dom";
 import Modal from "../../components/ui/Modal";
 import { Segmented } from "../../components/ui/Segmented";
+import { Dot, ListRow } from "../../components/ui/ListRow";
 import { StatGroup } from "../../components/ui/StatGroup";
 import { Meter } from "../../components/ui/Meter";
 import { travelExpenseCategory, PIN_PATH } from "./comune";
@@ -108,7 +108,7 @@ function MiniMap({ lat, lon, paese, colore = "#8B9DF9", height = 170 }) {
 };
 
 /* ---- Dettaglio viaggio: foto, budget, spese, giorni, album ---- */
-export function TripDetail({ trip, data, update, notify, catById, onClose, onEdit, onDelete }) {
+export function TripDetail({ trip, data, update, notify, catById, onClose, onEdit }) {
   const [tab, setTab] = useState("panoramica");
   const [expModal, setExpModal] = useState(null);
   const [lightbox, setLightbox] = useState(null);
@@ -119,6 +119,7 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
   const gg = dayCount(trip.partenza, trip.ritorno);
   const pct = trip.budget > 0 ? (totale / trip.budget) * 100 : 0;
   const status = tripStatus(trip);
+  const km = kmDaCasa(data.settings?.casa, trip);
 
   const byCat = useMemo(() => {
     const m = {};
@@ -160,7 +161,7 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
         sottocategoria: e.sottocategoria || "",
         conto: e.conto,
         metodo: e.metodo,
-        note: e.descrizione ? `${trip.nome}: ${e.descrizione}` : trip.nome,
+        note: notaDiViaggio(trip.nome, e.descrizione),
         ricevuta: e.ricevuta || "",
         tags: [...new Set([...(existing.tags || []), "viaggio"])],
         tripId: trip.id,
@@ -183,10 +184,9 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
       return d;
     });
     segna(new Date().toISOString());
+    setExpModal(null);
     notify("Spesa spostata nel cestino", { undo: () => segna(null) });
   };
-
-  const roundButton = "grid h-11 w-11 place-items-center rounded-full bg-black/70 text-ink";
 
   return (
   <>
@@ -213,13 +213,10 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
             />
           )}
           <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(0,0,0,.35) 0%, transparent 40%, rgba(30,30,33,.96))" }} />
-          <div className="absolute right-2 top-2 flex gap-2">
-            <button type="button" onClick={onEdit} aria-label="Modifica viaggio" className={roundButton}><Pencil className="h-4 w-4" aria-hidden="true" /></button>
-            <button type="button" onClick={onDelete} aria-label="Elimina viaggio" className={roundButton}><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
-          </div>
+          <BtnModifica nome={trip.nome} onClick={onEdit} className="absolute right-2 top-2 bg-black/70 text-ink!" />
           <div className="absolute bottom-3 left-4 right-4">
             {status === "corso" && <Chip tone="up">In corso</Chip>}
-            {status === "futuro" && <Chip tone="up">Tra {daysTo(trip.partenza)} giorni</Chip>}
+            {status === "futuro" && <Chip tone="up">Tra {quanti(daysTo(trip.partenza), "giorno", "giorni")}</Chip>}
             <p className="mt-1 text-sm text-ink">
               {countryFlag(trip.paese)} {trip.citta ? trip.citta + ", " : ""}
               {countryLabel(trip.paese)}, dal {fmtDate(trip.partenza)} al{" "}
@@ -232,7 +229,7 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
           <StatGroup
             className="grid-cols-1 border border-line min-[360px]:grid-cols-3"
             items={[
-              { label: "Speso", value: <CountEur value={totale} />, tone: pct > 100 ? "text-down" : "text-ink" },
+              { label: "Speso", importo: totale, tone: pct > 100 ? "text-down" : "text-ink" },
               { label: "Budget", value: trip.budget > 0 ? eur(trip.budget) : "—" },
               { label: "Al giorno", value: eur(gg ? totale / gg : 0), hint: `${gg} ${gg === 1 ? "giorno" : "giorni"}` },
             ]}
@@ -250,8 +247,7 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
         <Segmented
           block
           label="Sezioni del viaggio"
-          // con lo scorrimento orizzontale i browser abilitano anche quello verticale, e l'area di tocco sporge di 2px
-          className="mb-4 overflow-x-auto overflow-y-hidden [&_button]:flex-auto max-[359px]:[&_button]:px-1"
+          className="mb-4 [&_button]:flex-auto max-[359px]:[&_button]:px-1"
           value={tab}
           onChange={setTab}
           options={[
@@ -305,11 +301,7 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
                   <div>
                     <p className="text-muted">Distanza (a/r)</p>
                     <p className="text-ink">
-                      {trip.lat || trip.lon
-                        ? `${(
-                            haversine(HOME_BASE, [trip.lat, trip.lon]) * 2
-                          ).toLocaleString("it-IT")} km`
-                        : "—"}
+                      {km == null ? "—" : `${(km * 2).toLocaleString("it-IT")} km`}
                     </p>
                   </div>
                 </div>
@@ -329,24 +321,20 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
         {tab === "spese" && (
           <div>
             <p className="mb-1 text-xs text-muted">
-              {expenses.length} spese, {eur(totale)}
+              {quanti(expenses.length, "spesa", "spese")}, {eur(totale)}
             </p>
             <div className="divide-y divide-line">
               {expenses.map((e) => {
                 const c = travelExpenseCategory(e, catById);
                 return (
-                  <div key={e.id} className="flex items-center gap-3 py-3">
-                    <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: c.colore }} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-body text-ink">{e.note || c.nome}</p>
-                      <p className="truncate text-xs text-muted">{[c.nome, fmtDate(e.data), e.metodo].filter(Boolean).join(", ")}</p>
-                    </div>
-                    <span className="text-body tabular-nums text-ink">{eur(e.importo)}</span>
-                    <div className="flex">
-                      <button onClick={() => setExpModal(e)} aria-label="Modifica spesa" className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-field-muted hover:text-ink"><Pencil className="h-4 w-4" aria-hidden="true" /></button>
-                      <button onClick={() => delExp(e.id)} aria-label="Elimina spesa" className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-down/10 hover:text-down"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
-                    </div>
-                  </div>
+                  <ListRow
+                    key={e.id}
+                    onClick={() => setExpModal(e)}
+                    lead={<Dot color={c.colore} />}
+                    title={e.note || c.nome}
+                    meta={<span>{[c.nome, fmtDate(e.data), e.metodo].filter(Boolean).join(", ")}</span>}
+                    trailing={<span className="shrink-0 tabular-nums text-ink">{eur(e.importo)}</span>}
+                  />
                 );
               })}
               {expenses.length === 0 && (
@@ -454,6 +442,7 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
       history={data.transactions}
       onClose={() => setExpModal(null)}
       onSave={saveExp}
+      onDelete={delExp}
     />
     {lightbox != null && createPortal(
       <div

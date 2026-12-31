@@ -57,7 +57,6 @@ export const MESI = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Se
 
 
 
-export const HOME_BASE = [45.32, 8.86]; // Vigevano
 
 
 
@@ -70,10 +69,10 @@ export const PALETTE = ["#8B9DF9", "#A78BFA", "#F472B6", "#FB7185", "#38BDF8", "
 
 
 export const SUPPORTED_CURRENCIES = [
-  { code: "EUR", symbol: "€", name: "Euro", locale: "it-IT" },
-  { code: "USD", symbol: "$", name: "Dollaro Statunitense", locale: "en-US" },
-  { code: "CHF", symbol: "CHF", name: "Franco Svizzero", locale: "de-CH" },
-  { code: "GBP", symbol: "£", name: "Sterlina Britannica", locale: "en-GB" },
+  { code: "EUR", symbol: "€", name: "Euro" },
+  { code: "USD", symbol: "$", name: "Dollaro Statunitense" },
+  { code: "CHF", symbol: "CHF", name: "Franco Svizzero" },
+  { code: "GBP", symbol: "£", name: "Sterlina Britannica" },
 ];
 
 export const DEFAULT_EXCHANGE_RATES = {

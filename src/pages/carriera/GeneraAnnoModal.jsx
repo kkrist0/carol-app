@@ -1,33 +1,24 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { eur } from "../../utils/helpers";
 import { cents } from "../../utils/finance";
 import { BtnPrimary, BtnGhost } from "../../components/ui/Buttons";
-import { Input, Select, Label } from "../../components/ui/Forms";
+import { Input, Interruttore, Select, Label } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
 
-export function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera }) {
-  const [f, setF] = useState(null);
-  useEffect(() => {
-  if (!open) return;
-  const handle = requestAnimationFrame(() => {
-    const j = jobAttivo || jobs[0];
-    setF({
-      jobId: j?.id || "",
-      ral: j?.ral || "",
-      mensilita: j?.mensilita || 14,
-      netto: j?.netto || "",
-      sovrascrivi: false,
-    });
-  });
-  return () => cancelAnimationFrame(handle);
-}, [open, jobAttivo, jobs]);
-  if (!open || !f) return null;
+export function GeneraAnnoModal({ anno, jobs, jobAttivo, onClose, onGenera }) {
+  const [f, setF] = useState(() => ({
+    jobId: jobAttivo?.id || "",
+    ral: jobAttivo?.ral || "",
+    mensilita: jobAttivo?.mensilita || 14,
+    netto: jobAttivo?.netto || "",
+    sovrascrivi: false,
+  }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const lordoMese = (Number(f.ral) || 0) / (Number(f.mensilita) || 1);
   return (
-    <Modal open={open} onClose={onClose} title={`Genera i mesi del ${anno}`}>
+    <Modal open onClose={onClose} title={`Genera i mesi del ${anno}`}>
       <p className="text-xs text-muted mb-4">
-        Crea in un colpo solo le buste paga dell'anno. Restano tutte modificabili:
+        Crea in un colpo solo le buste paga dei mesi in cui il contratto è attivo, fino a oggi. Restano tutte modificabili:
         quelle che hai già inserito a mano non vengono toccate.
       </p>
       <div className="space-y-4">
@@ -111,30 +102,9 @@ export function GeneraAnnoModal({ open, anno, jobs, jobAttivo, onClose, onGenera
             </div>
           )}
         </div>
-        <button
-          onClick={() => set("sovrascrivi", !f.sovrascrivi)}
-          className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all ${
-            f.sovrascrivi
-              ? "bg-down/10 border-down/40"
-              : "bg-raised border-line"
-          }`}
-        >
-          <span
-            className={`w-10 rounded-full transition-all relative shrink-0 ${
-              f.sovrascrivi ? "bg-down" : "bg-field-muted"
-            }`}
-            style={{ height: 22 }}
-          >
-            <span
-              className={`absolute top-1 w-4.5 h-4.5 rounded-full bg-white transition-all ${
-                f.sovrascrivi ? "left-5.5" : "left-1"
-              }`}
-            />
-          </span>
-          <span className="text-xs text-ink text-left">
-            Sovrascrivi anche i mesi che ho modificato a mano
-          </span>
-        </button>
+        <Interruttore checked={f.sovrascrivi} onChange={(v) => set("sovrascrivi", v)} pericolo>
+          Sovrascrivi anche i mesi che ho modificato a mano
+        </Interruttore>
       </div>
       <div className="modal-actions flex justify-end gap-3 mt-6">
         <BtnGhost onClick={onClose}>Annulla</BtnGhost>
