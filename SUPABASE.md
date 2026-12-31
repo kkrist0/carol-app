@@ -80,7 +80,7 @@ Fonti: [Gmail API quotas](https://developers.google.com/workspace/gmail/api/guid
 I seguenti valori vanno configurati nei **Supabase Edge Function Secrets**, mai in `VITE_*`, nel bundle o nel repository:
 
 - `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` dello stesso OAuth Web Client usato dal provider Google Supabase.
-- `MAIL_ENCRYPTION_KEY`: 32 byte casuali codificati Base64. Le credenziali persistenti sono cifrate con AES-256-GCM prima di essere salvate.
+- `MAIL_ENCRYPTION_KEY`: 32 byte casuali codificati Base64. Serve a cifrare le credenziali prima di salvarle.
 
 Si può caricare un file `.env` **fuori dal repository** con:
 
@@ -121,9 +121,9 @@ Il database di produzione usa tabelle dedicate per movimenti, conti, categorie, 
 
 ### Cifratura dei dati
 
-I campi sensibili stanno cifrati nella colonna `secret` di ogni tabella (`pgcrypto`, AES-256) e le colonne in chiaro restano vuote. La chiave madre è il segreto `carol_data_key` di Supabase Vault, creato dalla migrazione; ogni account ne usa una derivata con HMAC-SHA256 dal proprio id. Cifrano e decifrano solo le funzioni del database, quindi l'app non se ne accorge. Protegge da chi sfoglia le tabelle o ottiene una copia del database, non da chi amministra il progetto. Nella tabella dei budget la sottocategoria fa parte della chiave primaria: in colonna c'è il suo HMAC, il nome sta in `secret`.
+Le informazioni personali sono cifrate nel database e le funzioni SQL le cifrano e decifrano senza che l'app debba occuparsene. Protegge da chi sfoglia le tabelle o ottiene una copia del database, non da chi amministra il progetto. Una descrizione generale è nella [documentazione tecnica](docs/SVILUPPO.md#cifratura).
 
-**Senza `carol_data_key` i dati non si recuperano.** Conservane una copia fuori da Supabase (`select decrypted_secret from vault.decrypted_secrets where name = 'carol_data_key';`). I ripristini nello stesso progetto e la copia in un nuovo progetto dal pannello mantengono la chiave di Vault; un export e import manuale in un altro progetto no, e lì il segreto va ricreato con la copia.
+**Senza la chiave di cifratura i dati non si recuperano.** L'operatore ne conserva una copia fuori da Supabase e la verifica prima di spostare il database in un altro progetto.
 
 Al primo accesso autenticato senza una baseline di sincronizzazione, i dati cloud esistenti sono autoritativi e la cache locale non genera conflitti; se il cloud è vuoto, i dati iniziali locali possono essere usati per inizializzarlo. Dopo la prima sincronizzazione, le modifiche concorrenti allo stesso record richiedono una scelta esplicita. Lo schema live è mantenuto nel progetto Supabase; i file SQL per ricrearlo sono esclusi da questo repository pubblico. Il vecchio provider Supabase anonimo nelle Impostazioni è stato rimosso; la sync autenticata con Supabase resta attiva.
 

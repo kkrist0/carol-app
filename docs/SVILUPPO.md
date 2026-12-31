@@ -80,6 +80,14 @@ flowchart LR
 - I movimenti eliminati sono marcati, non cancellati. I saldi sono sempre ricalcolati dal saldo iniziale più i movimenti.
 - Gli importi sono salvati in euro e convertiti solo in visualizzazione.
 
+### Cifratura
+
+- I dati viaggiano su HTTPS e le informazioni personali (importi, testi, nomi, contatti, luoghi) sono cifrate anche dentro il database, separatamente per ogni account.
+- Se ne occupa il server: l'interfaccia riceve e invia i dati già in chiaro, sulla connessione protetta, e non contiene chiavi di cifratura.
+- Restano leggibili solo le informazioni che servono a far funzionare il database, come date, tipi e collegamenti fra le voci.
+- **Non è end-to-end.** Protegge se qualcuno ottiene una copia del database o ne sfoglia le tabelle, non da chi amministra il progetto.
+- Nel browser i dati locali e i backup non sono cifrati: li protegge l'accesso al dispositivo.
+
 ## Controlli e pubblicazione
 
 Ogni push su `main` esegue lint, test, controllo e test delle Edge Functions e build; se tutto passa, pubblica su GitHub Pages sotto `/carol-app/`. Vedi [deploy.yml](../.github/workflows/deploy.yml).

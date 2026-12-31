@@ -43,7 +43,7 @@ Non è un software di contabilità per aziende o partite IVA e non fornisce cons
 ## Primi passi
 
 1. **Accesso:** dalla [pagina dell'app](https://kkrist0.github.io/carol-app/), con email e password o con Google. Ogni account ha il proprio spazio.
-2. **Configurazione:** in **Conti** si aggiungono i conti con il saldo iniziale; in **Categorie** le voci di spesa e di entrata, raggruppate in Needs (necessità), Wants (desideri), investimenti ed entrate, da riordinare trascinandole.
+2. **Configurazione:** al primo avvio si crea un conto e si scelgono le categorie di partenza. Poi in **Conti** si aggiungono i conti con il saldo iniziale; in **Categorie** le voci di spesa e di entrata, raggruppate in Needs (necessità), Wants (desideri), investimenti ed entrate, da riordinare trascinandole o con le frecce della tastiera.
 3. **Uso quotidiano:** il pulsante **+**, sempre visibile, registra spese, entrate e trasferimenti. I saldi si aggiornano da soli.
 4. **Lettura:** il **Riepilogo** mostra il quadro generale, il **Report** il dettaglio di un mese, un anno o un periodo.
 
@@ -186,7 +186,7 @@ Un conto chiuso, a saldo zero, si può **archiviare**: esce dai menu e il suo st
 
 ![Movimenti: ricerca, filtri, totali e storico diviso per anno e mese](docs/screenshots/movimenti.png)
 
-Il Report confronta entrate e uscite, scompone le spese per categoria e per giorno e riassume l'anno. I trasferimenti tra conti propri non contano come entrate né come uscite. Dai numeri di Riepilogo, Report e Budget si aprono i movimenti corrispondenti.
+Il Report confronta entrate e uscite, anche con lo stesso mese dell'anno prima (nel mese in corso, a parità di giorni), scompone le spese per categoria e per giorno e riassume l'anno. I trasferimenti tra conti propri non contano come entrate né come uscite. Dai numeri di Riepilogo, Report e Budget si aprono i movimenti corrispondenti.
 
 ![Report: entrate, uscite e spese per categoria](docs/screenshots/report.png)
 
@@ -198,7 +198,7 @@ Il Report confronta entrate e uscite, scompone le spese per categoria e per gior
 
 ### Crediti e Rubrica
 
-Tengono traccia di chi deve restituire cosa, anche dividendo un importo tra più persone, e dei rimborsi ricevuti. La Rubrica raccoglie i contatti.
+Tengono traccia di chi deve restituire cosa, anche dividendo un importo tra più persone (te compreso), e dei rimborsi ricevuti. La Rubrica raccoglie i contatti. Da una spesa già registrata, «Dividi con qualcuno» prepara i crediti.
 
 - **Rimborso su un altro conto:** se la cena è pagata da un conto e la quota torna su un altro, la spesa si riduce e un trasferimento tra i due conti tiene giusti entrambi i saldi.
 - **Bonifico o contanti:** ogni credito indica il conto su cui restituire i soldi, con IBAN oppure di contanti.
@@ -217,13 +217,13 @@ Le quotazioni sono in euro, provengono da servizi esterni e non sono garantite i
 
 ### Lavoro
 
-Contratti, buste paga e TFR, con il netto percepito nell'anno e il confronto sugli stessi mesi dell'anno precedente. È una sezione informativa, che non modifica i conti; TFR, tasse e contributi sono **stime**.
+Contratti, buste paga e TFR, con il netto percepito nell'anno e il confronto sugli stessi mesi dell'anno precedente. È una sezione informativa, che non modifica i conti: dopo aver salvato una busta, «Registra l'entrata» apre il movimento già compilato; TFR, tasse e contributi sono **stime**.
 
 ![Lavoro: andamento dello stipendio e TFR](docs/screenshots/lavoro.png)
 
 ### Viaggi
 
-Un mappamondo riunisce i viaggi fatti, quelli in programma e i luoghi della Wishlist. Ogni viaggio ha un budget e le proprie spese; in **Modalità viaggio** il pulsante **+** le assegna direttamente al viaggio in corso.
+Un mappamondo riunisce i viaggi fatti, quelli in programma e i luoghi della Wishlist. Ogni viaggio ha un budget e le proprie spese; in **Modalità viaggio** il pulsante **+** le assegna direttamente al viaggio in corso. Scegliendo la propria **Casa** nelle Impostazioni si vedono anche i km percorsi.
 
 ![Viaggi: mappamondo, prossimo viaggio e statistiche](docs/screenshots/viaggi.png)
 
@@ -236,9 +236,11 @@ Ogni continente mostra la **percentuale di Stati visitati**. Al **100%** diventa
 Un solo elenco per tutto ciò che è in sospeso: acquisti, viaggi, film e serie TV, libri e altro, con priorità e costo stimato.
 
 - **Acquisti:** «Registra spesa» apre il movimento già compilato; salvandolo, la voce passa tra gli Archiviati. «Condividi acquisti» prepara un messaggio con nome, costo, note (per esempio la taglia) e link di ogni cosa, dalla meno cara, da mandare a chi vuole farti un regalo.
-- **Viaggi:** «Prenota» crea il viaggio. Finite le date, la voce si archivia da sola; eliminando il viaggio torna in sospeso.
+- **Viaggi:** «Crea il viaggio» lo aggiunge alla pagina Viaggi, già compilato. Finite le date, la voce si archivia da sola; eliminando il viaggio torna in sospeso.
 - **Film, serie e libri:** scrivendo il titolo si scelgono cover, anno e autore dai risultati, oppure si compila a mano.
 - **Archivia** toglie una voce dall'elenco senza registrare spese né creare viaggi; si può rimettere in sospeso.
+
+![Wishlist: acquisti, viaggi, film e libri in sospeso, con costo stimato e priorità](docs/screenshots/wishlist.png)
 
 ### Telefono e computer
 
@@ -261,7 +263,7 @@ Sono disponibili tema scuro e chiaro e la visualizzazione in euro, dollaro, fran
 - **Portabilità:** movimenti esportabili e importabili in CSV (per esempio da un foglio Excel o Google, [abbinando categorie e conti](#importare-i-movimenti-da-un-foglio-di-calcolo)) e copia completa in JSON, reimportabile.
 - **Backup automatici** nel browser, ripristinabili dalle Impostazioni.
 - **Separazione degli account:** ciascuno accede solo ai propri dati.
-- **Cifratura nel database:** importi, descrizioni, nomi, categorie, metodi, viaggi, Wishlist, contatti e IBAN sono cifrati con una chiave diversa per ogni account. **Non è una cifratura end-to-end:** la chiave sta sul server, quindi chi gestisce il progetto può ancora decifrare i dati. Restano in chiaro date, tipo di movimento, gruppo, collegamenti fra le voci, preferenze, quotazioni, tipo di conto, tipo, mercato, valuta, area e settore degli strumenti di investimento, email di accesso e indirizzo Gmail collegato.
+- **Dati cifrati:** le informazioni personali, come importi, descrizioni, nomi e contatti, sono cifrate nel database. **Non è una cifratura end-to-end:** chi gestisce il progetto può tecnicamente ancora leggerle.
 - **Servizi esterni:** Yahoo Finance e CoinGecko (quotazioni), OpenStreetMap e Wikipedia (luoghi e foto), Logo.dev (loghi), TMDB (film e serie), Open Library (libri), un servizio di cambi valuta e, per i promemoria, il provider email dell'utente.
 
 ## Stato del progetto
