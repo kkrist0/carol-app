@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { daOpenLibrary, daTmdb, dividiWishlist, perTipo, statoDi } from "./wishlist.js";
+import { daOpenLibrary, daTmdb, dividiWishlist, perTipo, statoDi, testoAcquisti } from "./wishlist.js";
 
 const giorno = (n) => {
   const d = new Date();
@@ -35,6 +35,21 @@ test("prima i prenotati, poi per priorità; il totale conta solo ciò che è in 
   assert.equal(out.prenotati, 1);
   assert.equal(out.sospesi, 3);
   assert.equal(out.totale, 0.3);
+});
+
+test("gli acquisti vanno per costo e si condividono solo quelli in sospeso, con le note", () => {
+  const list = [
+    { id: "a", tipo: "acquisto", nome: "Regalo", costo: 0, priorita: "alta" },
+    { id: "b", tipo: "acquisto", nome: "Stampante", costo: 179, link: "https://example.com/s", note: "Colore nero", priorita: "alta" },
+    { id: "c", tipo: "acquisto", nome: "Cuffie", costo: 30.5 },
+    { id: "d", tipo: "acquisto", nome: "Presa", costo: 5, fattoIl: "2026-01-01" },
+    { id: "e", tipo: "libro", nome: "Libro", costo: 1 },
+  ];
+  assert.equal(
+    testoAcquisti(list).replaceAll("\u00a0", " "),
+    "La mia wishlist\n\nCuffie: 30,50 €\n\nStampante: 179,00 €\nColore nero\nhttps://example.com/s\n\nRegalo",
+  );
+  assert.equal(testoAcquisti(list.slice(3)), "");
 });
 
 test("cambiando tipo restano solo i campi che gli appartengono", () => {

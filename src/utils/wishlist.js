@@ -1,5 +1,5 @@
 import { cents } from "./finance.js";
-import { tripStatus } from "./helpers.js";
+import { eur, tripStatus } from "./helpers.js";
 
 /** I tipi della Wishlist: `nome` nei filtri, `uno` sulla singola voce, `campi` quelli che non valgono per tutti. */
 export const TIPI = {
@@ -30,9 +30,15 @@ export function statoDi(w, trips) {
 
 const PESO = { alta: 0, media: 1, bassa: 2 };
 
+const perPriorita = (a, b) => (PESO[a.w.priorita] ?? 1) - (PESO[b.w.priorita] ?? 1);
+// dal meno caro; senza costo in fondo
+const perCosto = (a, b) => (a.w.costo || Infinity) - (b.w.costo || Infinity) || perPriorita(a, b);
+
+/** Gli acquisti da soli si ordinano per costo, il resto per priorità. */
 export function dividiWishlist(list, trips) {
+  const ordine = list.every((w) => w.tipo === "acquisto") ? perCosto : perPriorita;
   const voci = list.map((w) => ({ w, ...statoDi(w, trips) }));
-  const sospesi = voci.filter((v) => v.stato === "sospeso").sort((a, b) => (PESO[a.w.priorita] ?? 1) - (PESO[b.w.priorita] ?? 1));
+  const sospesi = voci.filter((v) => v.stato === "sospeso").sort(ordine);
   const prenotati = voci.filter((v) => v.trip && v.stato !== "fatto").sort((a, b) => a.trip.partenza.localeCompare(b.trip.partenza));
   return {
     aperti: [...prenotati, ...sospesi],
@@ -41,6 +47,13 @@ export function dividiWishlist(list, trips) {
     sospesi: sospesi.length,
     totale: cents(sospesi.reduce((s, v) => s + (v.w.costo || 0), 0)),
   };
+}
+
+/** Gli acquisti in sospeso da mandare ad altri: nome, costo, note (la taglia, il colore) e link. */
+export function testoAcquisti(list) {
+  const { aperti } = dividiWishlist(list.filter((w) => w.tipo === "acquisto"), []);
+  if (!aperti.length) return "";
+  return ["La mia wishlist", ...aperti.map(({ w }) => [w.costo > 0 ? `${w.nome}: ${eur(w.costo)}` : w.nome, w.note, w.link].filter(Boolean).join("\n"))].join("\n\n");
 }
 
 /** Risultati di TMDB (search/multi) nei campi della Wishlist. L'anno è testo: il database lo restituisce così. */

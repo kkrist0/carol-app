@@ -235,7 +235,7 @@ Ogni continente mostra la **percentuale di Stati visitati**. Al **100%** diventa
 
 Un solo elenco per tutto ciò che è in sospeso: acquisti, viaggi, film e serie TV, libri e altro, con priorità e costo stimato.
 
-- **Acquisti:** «Registra spesa» apre il movimento già compilato; salvandolo, la voce passa tra gli Archiviati.
+- **Acquisti:** «Registra spesa» apre il movimento già compilato; salvandolo, la voce passa tra gli Archiviati. «Condividi acquisti» prepara un messaggio con nome, costo, note (per esempio la taglia) e link di ogni cosa, dalla meno cara, da mandare a chi vuole farti un regalo.
 - **Viaggi:** «Prenota» crea il viaggio. Finite le date, la voce si archivia da sola; eliminando il viaggio torna in sospeso.
 - **Film, serie e libri:** scrivendo il titolo si scelgono cover, anno e autore dai risultati, oppure si compila a mano.
 - **Archivia** toglie una voce dall'elenco senza registrare spese né creare viaggi; si può rimettere in sospeso.

@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Share2 } from "lucide-react";
 import { countryFlag, countryLabel } from "../services/geo";
 import { eur, fmtDate, todayISO } from "../utils/helpers";
-import { TIPI, dividiWishlist, perTipo } from "../utils/wishlist";
+import { TIPI, dividiWishlist, perTipo, testoAcquisti } from "../utils/wishlist";
 import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
 import { ChoiceStepper } from "../components/ui/ChoiceStepper";
 import { Card } from "../components/ui/Card";
@@ -76,6 +76,17 @@ export function WishlistPage({ data, update, notify, setTxModal, setPage }) {
     onPrenota: (w) => setPrenota({ id: w.id, trip: { nome: w.nome, paese: w.paese, citta: w.citta, lat: w.lat, lon: w.lon, budget: w.costo || "" } }),
     onViaggi: () => setPage("viaggi"),
   };
+  const daCondividere = filtro === "tutto" || filtro === "acquisto" ? testoAcquisti(data.wishlist) : "";
+  // sul telefono si sceglie l'app, sul computer si copia e si incolla dove serve
+  const condividi = async () => {
+    try {
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) return await navigator.share({ text: daCondividere });
+      await navigator.clipboard.writeText(daCondividere);
+      notify("Lista degli acquisti copiata: incollala dove vuoi");
+    } catch (e) {
+      if (e.name !== "AbortError") notify("Condivisione non riuscita", { error: true });
+    }
+  };
   const riepilogo = [
     `${sospesi} in sospeso`,
     prenotati && `${prenotati} ${prenotati === 1 ? "prenotato" : "prenotati"}`,
@@ -89,7 +100,10 @@ export function WishlistPage({ data, update, notify, setTxModal, setPage }) {
         secondary={<ChoiceStepper label="Tipo" value={filtro} onChange={setFiltro} options={FILTRI} />}
         primary={<BtnPrimary onClick={nuova}><Plus className="h-4 w-4" aria-hidden="true" />Nuova voce</BtnPrimary>}
       />
-      <p className="mb-4 text-sm text-muted tabular-nums">{riepilogo}</p>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted tabular-nums">{riepilogo}</p>
+        {daCondividere && <BtnGhost onClick={condividi}><Share2 className="h-4 w-4" aria-hidden="true" />Condividi acquisti</BtnGhost>}
+      </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {aperti.map((v) => <Voce key={v.w.id} {...v} {...azioni} />)}
