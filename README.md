@@ -20,6 +20,7 @@ Le informazioni che riguardano il denaro sono di solito sparse tra app della ban
 | Dove sono finiti i soldi questo mese? | Spese per categoria, conto e giorno |
 | I limiti prefissati sono rispettati? | Budget mensili e obiettivi di risparmio |
 | Cosa c'è da pagare e cosa da ricevere? | Scadenze ricorrenti e crediti aperti |
+| Cosa è rimasto in sospeso? | Wishlist di acquisti, luoghi, film, serie e libri |
 | Come sta andando il lavoro? | Buste paga, confronto con l'anno precedente, TFR accumulato |
 
 ### A chi si rivolge
@@ -222,13 +223,22 @@ Contratti, buste paga e TFR, con il netto percepito nell'anno e il confronto sug
 
 ### Viaggi
 
-Un mappamondo riunisce viaggi fatti, in programma e desiderati. Ogni viaggio ha un budget e le proprie spese; in **Modalità viaggio** il pulsante **+** le assegna direttamente al viaggio in corso.
+Un mappamondo riunisce i viaggi fatti, quelli in programma e i luoghi della Wishlist. Ogni viaggio ha un budget e le proprie spese; in **Modalità viaggio** il pulsante **+** le assegna direttamente al viaggio in corso.
 
 ![Viaggi: mappamondo, prossimo viaggio e statistiche](docs/screenshots/viaggi.png)
 
 Ogni continente mostra la **percentuale di Stati visitati**. Al **100%** diventa **d'oro**: si colora sul mappamondo insieme ai segnaposto dei suoi viaggi, e il suo pulsante si accende con una corona. Contano i viaggi conclusi o in corso; i territori non sovrani, come la Groenlandia, non sono richiesti.
 
 ![Il Sud America completato al 100%, colorato d'oro](docs/screenshots/viaggi-continente.png)
+
+### Wishlist
+
+Un solo elenco per tutto ciò che è in sospeso: acquisti, viaggi, film e serie TV, libri e altro, con priorità e costo stimato.
+
+- **Acquisti:** «Registra spesa» apre il movimento già compilato; salvandolo, la voce passa tra gli Archiviati.
+- **Viaggi:** «Prenota» crea il viaggio. Finite le date, la voce si archivia da sola; eliminando il viaggio torna in sospeso.
+- **Film, serie e libri:** scrivendo il titolo si scelgono cover, anno e autore dai risultati, oppure si compila a mano.
+- **Archivia** toglie una voce dall'elenco senza registrare spese né creare viaggi; si può rimettere in sospeso.
 
 ### Telefono e computer
 
@@ -251,8 +261,8 @@ Sono disponibili tema scuro e chiaro e la visualizzazione in euro, dollaro, fran
 - **Portabilità:** movimenti esportabili e importabili in CSV (per esempio da un foglio Excel o Google, [abbinando categorie e conti](#importare-i-movimenti-da-un-foglio-di-calcolo)) e copia completa in JSON, reimportabile.
 - **Backup automatici** nel browser, ripristinabili dalle Impostazioni.
 - **Separazione degli account:** ciascuno accede solo ai propri dati.
-- **Cifratura nel database:** importi, descrizioni, nomi, categorie, metodi, viaggi, contatti e IBAN sono cifrati con una chiave diversa per ogni account. **Non è una cifratura end-to-end:** la chiave sta sul server, quindi chi gestisce il progetto può ancora decifrare i dati. Restano in chiaro date, tipo di movimento, gruppo, collegamenti fra le voci, preferenze, quotazioni, tipo di conto, tipo, mercato, valuta, area e settore degli strumenti di investimento, email di accesso e indirizzo Gmail collegato.
-- **Servizi esterni:** Yahoo Finance e CoinGecko (quotazioni), OpenStreetMap e Wikipedia (luoghi e foto), Logo.dev (loghi), un servizio di cambi valuta e, per i promemoria, il provider email dell'utente.
+- **Cifratura nel database:** importi, descrizioni, nomi, categorie, metodi, viaggi, Wishlist, contatti e IBAN sono cifrati con una chiave diversa per ogni account. **Non è una cifratura end-to-end:** la chiave sta sul server, quindi chi gestisce il progetto può ancora decifrare i dati. Restano in chiaro date, tipo di movimento, gruppo, collegamenti fra le voci, preferenze, quotazioni, tipo di conto, tipo, mercato, valuta, area e settore degli strumenti di investimento, email di accesso e indirizzo Gmail collegato.
+- **Servizi esterni:** Yahoo Finance e CoinGecko (quotazioni), OpenStreetMap e Wikipedia (luoghi e foto), Logo.dev (loghi), TMDB (film e serie), Open Library (libri), un servizio di cambi valuta e, per i promemoria, il provider email dell'utente.
 
 ## Stato del progetto
 
@@ -264,7 +274,7 @@ C.A.R.O.L. è online ed è in sviluppo attivo dall'agosto 2026.
 | Settembre | Nuovo Riepilogo, budget per sottocategoria, loghi delle aziende |
 | Ottobre | Rinnovo dell'interfaccia |
 | Novembre | Pagamenti ricorrenti, crediti, promemoria email |
-| Dicembre | Account e sincronizzazione, rubrica, nuova interfaccia e sezione Viaggi, conti archiviabili, rimborsi su un altro conto e promemoria per conto, correzioni su integrità dei dati, calcoli e uso da telefono |
+| Dicembre | Account e sincronizzazione, rubrica, nuova interfaccia e sezione Viaggi, Wishlist, conti archiviabili, rimborsi su un altro conto e promemoria per conto, correzioni su integrità dei dati, calcoli e uso da telefono |
 
 ## Documentazione
 

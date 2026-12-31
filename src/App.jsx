@@ -66,6 +66,9 @@ const Report = lazy(() =>
 const Obiettivi = lazy(() =>
   import("./pages/Obiettivi").then((module) => ({ default: module.Obiettivi }))
 );
+const WishlistPage = lazy(() =>
+  import("./pages/Wishlist").then((module) => ({ default: module.WishlistPage }))
+);
 const Impostazioni = lazy(() =>
   import("./pages/Impostazioni").then((module) => ({ default: module.Impostazioni }))
 );
@@ -562,7 +565,10 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
 
   /* ---------- Azioni ---------- */
   const saveTx = (tx) => {
+    const wishId = tx.tipo === "spesa" ? txModal?.wishId : null; // aperto da "Registra spesa" della Wishlist
     update((d) => {
+      const wish = wishId && d.wishlist.find((w) => w.id === wishId);
+      if (wish) wish.fattoIl = tx.data;
       if (tx.id) {
         const i = d.transactions.findIndex((t) => t.id === tx.id);
         if (i >= 0) followCredit(d, d.transactions[i], tx);
@@ -870,6 +876,9 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
             )}
             {page === "obiettivi" && (
               <Obiettivi {...{ data, balances, update, notify, setConfirmDlg }} />
+            )}
+            {page === "wishlist" && (
+              <WishlistPage {...{ data, update, notify, setTxModal, setPage }} />
             )}
             {page === "impostazioni" && (
               <Impostazioni

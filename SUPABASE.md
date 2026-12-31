@@ -26,11 +26,12 @@ Per sviluppo locale crea `.env.local` (ignorato da Git) e imposta:
 VITE_SUPABASE_URL=https://<project-ref>.supabase.co
 VITE_SUPABASE_ANON_KEY=<anon-or-publishable-key>
 VITE_LOGODEV_TOKEN=<optional-publishable-key>
+VITE_TMDB_TOKEN=<optional-api-read-access-token>
 ```
 
 `VITE_SUPABASE_ANON_KEY` è prevista visibile nel client e non deve mai essere sostituita con una chiave `service_role`.
 
-Per il deploy GitHub Pages aggiungi i valori come **Actions repository variables** con i nomi `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`; aggiungi anche `VITE_LOGODEV_TOKEN` per abilitare i loghi per tutti gli utenti. Il workflow interrompe il deploy se mancano le prime due. La chiave Logo.dev è una publishable key, quindi è intenzionalmente visibile nel client; non inserirvi credenziali private. Non inserire mai `service_role` in variabili `VITE_*`, nel repository o nel bundle frontend.
+Per il deploy GitHub Pages aggiungi i valori come **Actions repository variables** con i nomi `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`; aggiungi anche `VITE_LOGODEV_TOKEN` per abilitare i loghi per tutti gli utenti e `VITE_TMDB_TOKEN` per la ricerca di film e serie nella Wishlist (l'«API Read Access Token» di TMDB, non la chiave breve; è di sola lettura e finisce anch'esso nel bundle). Il workflow interrompe il deploy se mancano le prime due. La chiave Logo.dev è una publishable key, quindi è intenzionalmente visibile nel client; non inserirvi credenziali private. Non inserire mai `service_role` in variabili `VITE_*`, nel repository o nel bundle frontend.
 
 ## 4. Quotazioni condivise Yahoo
 

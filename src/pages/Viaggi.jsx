@@ -5,6 +5,7 @@ import { dayCount, daysTo, eur, fmtDate, todayISO, tripStatus, uid } from "../ut
 import { useTripStats } from "../hooks/useTrips";
 import { BtnGhost, BtnPrimary } from "../components/ui/Buttons";
 import { trashTrip } from "../utils/finance";
+import { statoDi } from "../utils/wishlist";
 import { Card } from "../components/ui/Card";
 import { CountEur } from "../components/ui/Typography";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -16,22 +17,20 @@ import { Globe3D } from "./viaggi/Globe3D";
 import { TripDetail } from "./viaggi/TripDetail";
 import { TripModal } from "./viaggi/TripModal";
 import { TripStats } from "./viaggi/TripStats";
-import { Wishlist } from "./viaggi/Wishlist";
 
 export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
   const [tab, setTab] = useState("mappa");
   const [openTrip, setOpenTrip] = useState(null);
   const [editTrip, setEditTrip] = useState(null);
-  const [country, setCountry] = useState(null);
   const [sel, setSel] = useState(null);          // viaggio selezionato nel pannello
-  const [wishEdit, setWishEdit] = useState(null);
 
   const trips = useMemo(() => data.trips || [], [data.trips]);
   const expenses = useMemo(
     () => (data.transactions || []).filter((transaction) => transaction.tripId && transaction.tipo === "spesa" && !transaction.deletedAt),
     [data.transactions],
   );
-  const wishlist = useMemo(() => data.wishlist || [], [data.wishlist]);
+  // un luogo prenotato ha già il segnaposto del suo viaggio
+  const wishlist = useMemo(() => data.wishlist.filter((w) => w.tipo === "luogo" && statoDi(w, trips).stato === "sospeso"), [data.wishlist, trips]);
   const st = useTripStats(trips, expenses);
   const sorted = useMemo(() => [...trips].sort((a, b) => (b.partenza || "").localeCompare(a.partenza || "")), [trips]);
   const prossimo = useMemo(() => [...trips].filter((t) => tripStatus(t) !== "passato").sort((a, b) => a.partenza.localeCompare(b.partenza))[0], [trips]);
@@ -66,8 +65,6 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
     onOk: () => { update((d) => { trashTrip(d, t.id); return d; }); setOpenTrip(null); setSel(null); notify("Viaggio eliminato"); },
   });
 
-  const countryInfo = country ? st.perPaese[country] : null;
-
   // Logica Modalità Viaggio
   const isTravelMode = data?.settings?.travelMode || false;
   
@@ -87,7 +84,7 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
     <div className="mx-auto w-full max-w-[2400px]">
       <PageHeader
         title="Viaggi"
-        tabs={<Segmented label="Vista" value={tab} onChange={setTab} options={[{ value: "mappa", label: "Mappa" }, { value: "statistiche", label: "Statistiche" }, { value: "wishlist", label: "Desideri" }]} />}
+        tabs={<Segmented label="Vista" value={tab} onChange={setTab} options={[{ value: "mappa", label: "Mappa" }, { value: "statistiche", label: "Statistiche" }]} />}
         secondary={
           <BtnGhost onClick={toggleTravelMode} aria-pressed={isTravelMode} title={`Modalità viaggio ${travelState}`} className={travelStyle}>
             <Luggage className="h-4 w-4" aria-hidden="true" />{isTravelMode ? `Modalità ${travelState}` : "Modalità viaggio"}
@@ -105,34 +102,6 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
             <TripPanel trip={panelTrip} spesa={panelTrip ? st.speseByTrip[panelTrip.id] || 0 : 0} expenses={expenses} categoriesById={catById} vicini={vicini} onSfoglia={(t) => setSel(t.id)}
               onOpen={() => panelTrip && setOpenTrip(panelTrip)} onNew={() => setEditTrip({})} />
           </div>
-
-          {country && (
-            <Card className="p-4 mb-4">
-              <div className="flex items-start justify-between gap-3 flex-wrap">
-                <div>
-                  <p className="font-display text-ink text-lg">{countryFlag(country)} {countryLabel(country)}</p>
-                  <p className="flex items-center gap-2 text-xs text-muted"><span className="h-2 w-2 rounded-full" style={{ background: CONTINENT_COLORS[countryRegion(country)] }} />{countryRegion(country)}</p>
-                </div>
-                <button onClick={() => setCountry(null)} className="text-xs text-muted hover:text-ink transition-colors">Chiudi</button>
-              </div>
-              {countryInfo ? (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-4">
-                  <div><p className="text-xs text-muted">Viaggi</p><p className="text-ink tabular-nums">{countryInfo.n}</p></div>
-                  <div><p className="text-xs text-muted">Spesa totale</p><p className="text-ink tabular-nums">{eur(countryInfo.spesa)}</p></div>
-                  <div><p className="text-xs text-muted">Ultima visita</p><p className="text-ink">{fmtDate(countryInfo.ultima)}</p></div>
-                  <div><p className="text-xs text-muted">Città</p><p className="text-ink truncate">{[...countryInfo.citta].join(", ") || "—"}</p></div>
-                </div>
-              ) : (
-                <div className="flex items-center justify-between gap-3 mt-4 flex-wrap">
-                  <p className="text-sm text-muted">Non ci sei ancora stato.</p>
-                  <div className="flex gap-2">
-                    <BtnGhost onClick={() => { setWishEdit({ paese: country }); setTab("wishlist"); }}>Aggiungi ai desideri</BtnGhost>
-                    <BtnPrimary onClick={() => setEditTrip({ paese: country })}>Pianifica viaggio</BtnPrimary>
-                  </div>
-                </div>
-              )}
-            </Card>
-          )}
 
           <div className="mb-6">
             <StatGroup
@@ -161,7 +130,6 @@ export function ViaggiPage({ data, update, notify, setConfirmDlg, catById }) {
       )}
 
       {tab === "statistiche" && <TripStats st={st} trips={trips} expenses={expenses} categoriesById={catById} />}
-      {tab === "wishlist" && <Wishlist {...{ data, update, notify, setConfirmDlg, wishEdit, setWishEdit, onConvert: (w) => { setEditTrip({ nome: w.nome, paese: w.paese, citta: w.citta, lat: w.lat, lon: w.lon, budget: w.costo }); setTab("mappa"); } }} />}
 
       {openTrip && <TripDetail trip={trips.find((x) => x.id === openTrip.id) || openTrip} {...{ data, update, notify, setConfirmDlg, catById }} onClose={() => setOpenTrip(null)} onEdit={() => { setEditTrip(trips.find((x) => x.id === openTrip.id)); setOpenTrip(null); }} onDelete={() => removeTrip(openTrip)} />}
       <TripModal open={!!editTrip} trip={editTrip} onClose={() => setEditTrip(null)} onSave={saveTrip} />

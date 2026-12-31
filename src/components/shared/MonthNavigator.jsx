@@ -1,37 +1,14 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState } from "react";
 import { addMonthsMk, monthKey, parseMk, labelMk, mkOf } from "../../utils/helpers";
 import { YEAR_MAX, YEAR_MIN, MESI } from "../../config/constants";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { usePopover } from "../../hooks/usePopover";
 import { PeriodStepper } from "../ui/PeriodStepper";
 
 export function MonthNavigator({ value, onChange, max, minYear = YEAR_MIN, compact }) {
-  const [open, setOpen] = useState(false);
+  const { open, pos, btnRef, panelRef, toggle, close } = usePopover();
   const [viewY, setViewY] = useState(parseMk(value).y);
-  const [pos, setPos] = useState({ top: 0, left: 0 });
-  const btnRef = useRef(null);
-  const panelRef = useRef(null);
-
-  const place = useCallback(() => {
-    const r = btnRef.current?.getBoundingClientRect();
-    if (!r) return;
-    const W = 288;
-    setPos({ top: Math.min(r.bottom + 8, window.innerHeight - 340), left: Math.max(8, Math.min(r.left + r.width / 2 - W / 2, window.innerWidth - W - 8)) });
-  }, []);
-
-  const toggle = () => { if (!open) { place(); setViewY(parseMk(value).y); } setOpen((o) => !o); };
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e) => { if (!btnRef.current?.contains(e.target) && !panelRef.current?.contains(e.target)) setOpen(false); };
-    const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); setOpen(false); } };
-    const onMove = () => place();
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey, true);
-    window.addEventListener("resize", onMove);
-    window.addEventListener("scroll", onMove, true);
-    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey, true); window.removeEventListener("resize", onMove); window.removeEventListener("scroll", onMove, true); };
-  }, [open, place]);
 
   const { m: selM, y: selY } = parseMk(value);
   const nowMk = monthKey(new Date());
@@ -48,7 +25,7 @@ export function MonthNavigator({ value, onChange, max, minYear = YEAR_MIN, compa
         onPrev={() => onChange(addMonthsMk(value, -1))}
         onNext={() => onChange(addMonthsMk(value, 1))}
         nextDisabled={Boolean(max && value >= max)}
-        onPick={toggle}
+        onPick={() => { if (!open) setViewY(selY); toggle(); }}
         open={open}
       />
       {open && createPortal(
@@ -69,11 +46,11 @@ export function MonthNavigator({ value, onChange, max, minYear = YEAR_MIN, compa
               const isNow = mk === nowMk;
               const isDisabled = max && mk > max;
               return (
-                <button key={m} onClick={() => { onChange(mk); setOpen(false); }} disabled={isDisabled} className={`rounded-full py-3 text-sm transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-25 ${active ? "bg-accent font-semibold text-on-accent" : isNow ? "border border-accent text-accent-ink" : "text-ink hover:bg-field-muted"}`}>{label}</button>
+                <button key={m} onClick={() => { onChange(mk); close(); }} disabled={isDisabled} className={`rounded-full py-3 text-sm transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-25 ${active ? "bg-accent font-semibold text-on-accent" : isNow ? "border border-accent text-accent-ink" : "text-ink hover:bg-field-muted"}`}>{label}</button>
               );
             })}
           </div>
-          <button onClick={() => { onChange(nowMk); setOpen(false); }} className="mt-4 w-full rounded-full border border-edge py-2 text-sm text-ink hover:bg-field-muted">Torna a oggi</button>
+          <button onClick={() => { onChange(nowMk); close(); }} className="mt-4 w-full rounded-full border border-edge py-2 text-sm text-ink hover:bg-field-muted">Torna a oggi</button>
         </div>,
         document.body
       )}

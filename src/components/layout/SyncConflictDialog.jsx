@@ -13,7 +13,7 @@ const LABELS = {
   recurringPayments: "Pagamento ricorrente",
   credits: "Credito",
   trips: "Viaggio",
-  wishlist: "Desiderio",
+  wishlist: "Voce della Wishlist",
   jobs: "Contratto",
   payslips: "Busta paga",
   tfrEntries: "Voce TFR",
@@ -25,7 +25,7 @@ const LABELS = {
   settings: "Impostazione",
 };
 
-const AMOUNTS = ["importo", "netto", "lordo", "prezzo", "target", "saldoIniziale", "valore", "ral", "budget"];
+const AMOUNTS = ["importo", "netto", "lordo", "prezzo", "target", "saldoIniziale", "valore", "ral", "budget", "costo"];
 
 const CAMPI = {
   categoria: "categoria", sottocategoria: "sottocategoria", sottocategorie: "sottocategorie", conto: "conto", contoDest: "conto di arrivo",
@@ -33,6 +33,7 @@ const CAMPI = {
   saldoIniziale: "saldo iniziale", iban: "IBAN", salvato: "messo da parte", target: "traguardo", riscosso: "ricevuto", movimentoId: "spesa collegata",
   contattoId: "contatto", contoRimborso: "conto del rimborso", prossimaData: "prossima scadenza", rateRimanenti: "rate rimanenti",
   citta: "città", quantita: "quantità", ral: "RAL", colore: "colore",
+  fattoIl: "archiviato il", priorita: "priorità",
   archiviato: "archiviato", creditoId: "credito",
 };
 

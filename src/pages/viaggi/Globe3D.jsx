@@ -211,7 +211,7 @@ export function Globe3D({ trips, wishlist = [], onSelectTrip, selectedTripId, he
   const legenda = [
     marker.some((m) => m.tipo === "done") && ["Visitati", "bg-accent"],
     marker.some((m) => m.tipo === "next") && ["In programma", "border-2 border-accent"],
-    wishMarker.length > 0 && ["Desideri", "border border-dashed border-ink"],
+    wishMarker.length > 0 && ["Wishlist", "border border-dashed border-ink"],
     continenti.some((c) => c.completo) && ["Continente completato", "bg-gold"],
   ].filter(Boolean);
 

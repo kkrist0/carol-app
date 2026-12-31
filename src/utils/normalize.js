@@ -25,7 +25,8 @@ export function normalize(d) {
   if (!Array.isArray(d.contacts)) d.contacts = [];
   if (!d.trips) d.trips = [];
   delete d.tripExpenses;
-  if (!d.wishlist) d.wishlist = [];
+  // prima dei tipi c'erano solo luoghi
+  d.wishlist = (d.wishlist || []).map((w) => (w.tipo ? w : { ...w, tipo: "luogo" }));
   delete d.accountTypes;
   d.trips.forEach((trip) => delete trip.syncFinanza);
 

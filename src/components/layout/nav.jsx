@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, LayoutDashboard, Plane, Tags, Target, Trophy, UserRound, WalletCards } from "lucide-react";
+import { BriefcaseBusiness, CalendarClock, ChartColumnBig, ChartNoAxesCombined, HandCoins, Heart, LayoutDashboard, Plane, Tags, Target, Trophy, UserRound, WalletCards } from "lucide-react";
 
 /** Le sezioni dell'app, nell'ordine predefinito. Le impostazioni si aprono dall'ingranaggio accanto all'account. */
 export const NAV = [
@@ -15,4 +15,5 @@ export const NAV = [
   { id: "carriera", label: "Lavoro", icon: <BriefcaseBusiness className="w-4 h-4"/> },
   { id: "report", label: "Report", icon: <ChartColumnBig className="w-4 h-4"/> },
   { id: "obiettivi", label: "Obiettivi", icon: <Trophy className="w-4 h-4"/> },
+  { id: "wishlist", label: "Wishlist", icon: <Heart className="w-4 h-4"/> },
 ];

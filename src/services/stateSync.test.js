@@ -255,3 +255,16 @@ test("un'altra scheda con un promemoria in più non ha gli stessi dati, anche se
   assert.equal(sameTabState(con, structuredClone(con)), true);
   assert.equal(sameTabState(senza, { credits: [{ id: "c", persona: "Ada", importo: 1 }] }), true);
 });
+
+test("il tipo aggiunto ai vecchi desideri non è una modifica, cambiarlo sì", () => {
+  const vecchio = { id: "w", nome: "Lisbona" };
+  const con = (...wishlist) => ({ wishlist });
+  const locale = con({ ...vecchio, tipo: "luogo" });
+
+  assert.deepEqual(mergeAppStates(con(vecchio), locale, con()), { state: con(), conflicts: [] }, "eliminato altrove");
+  const altrove = con({ ...vecchio, tipo: "luogo", nome: "Porto" });
+  assert.deepEqual(mergeAppStates(con(vecchio), locale, altrove), { state: altrove, conflicts: [] }, "modificato altrove");
+  assert.deepEqual(diffAppStates(con(vecchio), locale).upserts, {});
+  assert.equal(diffAppStates(con(vecchio), con({ ...vecchio, tipo: "acquisto" })).upserts.wishlist.length, 1);
+  assert.equal(diffAppStates(con({ ...vecchio, tipo: "acquisto" }), locale).upserts.wishlist.length, 1);
+});

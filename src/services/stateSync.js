@@ -46,6 +46,8 @@ const AUTOMATIC = {
 function stableStringify(value) {
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
   if (value && typeof value === "object") {
+    // i desideri nati prima dei tipi sono luoghi: normalize lo aggiunge, e non è una modifica dell'utente
+    if (value.tipo === "luogo") value = { ...value, tipo: null };
     // campo assente, null e "" sono uguali: il database restituisce null per i campi vuoti.
     // Lo storico dei promemoria lo scrive il server (reminder_logs): non è mai una modifica di qui
     return `{${Object.keys(value).filter((key) => value[key] != null && value[key] !== "" && key !== "remindersSent").sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;

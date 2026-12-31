@@ -33,6 +33,7 @@ Per collegare un progetto Supabase serve un file `.env.local`:
 VITE_SUPABASE_URL=https://<project-ref>.supabase.co
 VITE_SUPABASE_ANON_KEY=<chiave anon o publishable>
 VITE_LOGODEV_TOKEN=<facoltativa, per i loghi>
+VITE_TMDB_TOKEN=<facoltativa, per cercare film e serie>
 ```
 
 > **Limite importante:** le migration SQL non sono pubblicate, quindi da questo repository non si può ricreare il database. I dettagli sono in [SUPABASE.md](../SUPABASE.md).
@@ -55,7 +56,7 @@ src/
   pages/         una pagina per file, le sue parti nella cartella omonima
   components/    ui, charts, auth, layout, shared
   hooks/         dati sincronizzati, backup, portafoglio, carriera, viaggi
-  services/      salvataggio locale, sincronizzazione, quotazioni, email
+  services/      salvataggio locale, sincronizzazione, quotazioni, email, ricerca di titoli
   utils/         calcoli e normalizzazione dei dati
 supabase/functions/
   market-data          proxy delle quotazioni

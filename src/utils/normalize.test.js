@@ -66,3 +66,10 @@ test("i gruppi sono fissi: quelli inventati spariscono e la categoria non resta 
   assert.equal(out.groups, undefined);
   assert.equal(categories[0].gruppo, "Auto", "il record di partenza non va toccato");
 });
+
+test("i desideri di prima dei tipi sono luoghi, senza toccare l'originale", () => {
+  const wishlist = [{ id: "a", nome: "Lisbona" }, { id: "b", tipo: "libro" }];
+  const out = normalize(state({ wishlist }));
+  assert.deepEqual(out.wishlist.map((w) => w.tipo), ["luogo", "libro"]);
+  assert.equal(wishlist[0].tipo, undefined);
+});

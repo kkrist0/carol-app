@@ -9,6 +9,7 @@ import { freshData } from "../config/constants";
 import { PreferenzeSettings } from "./impostazioni/PreferenzeSettings";
 import { AccountSettings } from "./impostazioni/AccountSettings";
 import { ImportaMovimenti } from "./impostazioni/ImportaMovimenti";
+import { CreditoTmdb } from "../components/shared/CreditoTmdb";
 import { CompletaLoghi } from "./impostazioni/CompletaLoghi";
 import { logoProposals } from "../utils/companies";
 
@@ -256,6 +257,17 @@ export function Impostazioni({
               })
             }
           />
+        </Card>
+      </SettingsSection>
+
+      <SettingsSection
+        id="settings-sources"
+        title="Fonti"
+        description="Da dove arrivano locandine e copertine della Wishlist."
+      >
+        <Card className="space-y-4 p-4 sm:p-6">
+          <CreditoTmdb />
+          <p className="text-xs text-muted">Libri e copertine: <a href="https://openlibrary.org" target="_blank" rel="noreferrer" className="text-accent-ink hover:underline">Open Library</a>.</p>
         </Card>
       </SettingsSection>
     </div>
