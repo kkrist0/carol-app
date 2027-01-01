@@ -219,11 +219,11 @@ Con un account, a mese finito il valore del portafoglio si salva da solo, anche 
 
 ### Lavoro
 
-Contratti, buste paga e TFR, con il netto percepito nell'anno e il confronto sugli stessi mesi dell'anno precedente. È una sezione informativa, che non modifica i conti: dopo aver salvato una busta, «Registra l'entrata» apre il movimento già compilato; TFR, tasse e contributi sono **stime**.
+Contratti, buste paga e TFR, con il netto percepito nell'anno e il confronto sugli stessi mesi dell'anno precedente. È una sezione informativa, che non modifica i conti: dopo aver salvato una busta, «Registra l'entrata» apre il movimento già compilato. Lordo e trattenute si copiano dalla busta, tredicesima e quattordicesima si scrivono nette.
 
-![Lavoro: andamento dello stipendio](docs/screenshots/lavoro.png)
+![Lavoro: netto dell'anno, media mensile, tasse e buste paga](docs/screenshots/lavoro.png)
 
-Il **TFR** è diviso per azienda e si stima dalle buste. Quando la busta riporta il fondo al 31/12 e la quota dell'anno, basta copiarli ogni tanto e prendono il posto delle stime. A fine rapporto il TFR resta «da ricevere» finché non si registra il saldo, lordo e netto, mentre quello della nuova azienda cresce per conto suo, anche nello stesso mese.
+Il **TFR** è diviso per azienda e si stima dalle buste. Quando la busta riporta il TFR al 31/12 e la quota dell'anno, basta copiarli ogni tanto e prendono il posto delle stime. A fine rapporto il TFR resta «da ricevere» finché non si registra il saldo, lordo e netto, mentre quello della nuova azienda cresce per conto suo, anche nello stesso mese.
 
 Se il TFR va a un **fondo pensione**, nel contratto si indicano la data di adesione e le percentuali di contributo. Si aggiorna il valore letto sul sito del fondo; l'app aggiunge i versamenti non ancora arrivati e calcola il rendimento.
 

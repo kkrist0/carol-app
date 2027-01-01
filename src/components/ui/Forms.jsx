@@ -32,5 +32,5 @@ export function Label({ children }) {
     campo.id ||= id;
     ref.current.htmlFor = campo.id;
   });
-  return <label ref={ref} className="mb-2 block text-sm text-muted">{children}</label>;
+  return <label ref={ref} className="mb-2 block break-words text-sm text-muted">{children}</label>;
 }

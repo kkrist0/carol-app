@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { addMonthsMk, eur, labelMk, todayISO } from "../../utils/helpers";
+import { addMonthsMk, conA, eur, labelMk, todayISO } from "../../utils/helpers";
 import { scritto, versamentiCompresi } from "../../utils/tfr";
 import { BtnDanger, BtnGhost, BtnPrimary } from "../../components/ui/Buttons";
 import { Input, Label, Select } from "../../components/ui/Forms";
@@ -34,7 +34,7 @@ export function FondoModal({ fondo, voce, onClose, onSave, onDelete }) {
           </Select>
           <p className="mt-2 text-xs text-muted">
             {proposta.salto !== null && Number(f.valore) > 0
-              ? `Dall'ultima lettura ${segno}${eur(proposta.salto)}. ${proposta.atteso > 0 ? `Fino a ${labelMk(proposta.finoA).toLowerCase()} erano attesi versamenti per ${eur(proposta.atteso)}.` : "Troppo poco per un nuovo versamento: di solito vuol dire che non è ancora arrivato."}`
+              ? `Dall'ultima lettura ${segno}${eur(proposta.salto)}. ${!fondo.contributi.length ? "Senza buste paga non si sa quali versamenti aspettarsi: controlla il mese." : proposta.atteso > 0 ? `Fino ${conA(labelMk(proposta.finoA).toLowerCase())} erano attesi versamenti per ${eur(proposta.atteso)}.` : "Troppo poco per un nuovo versamento: di solito vuol dire che non è ancora arrivato."}`
               : "Le aziende versano di solito ogni trimestre, dopo che è finito. Quello che manca resta «in arrivo»."}
           </p>
         </div>

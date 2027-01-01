@@ -1,179 +1,112 @@
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ChevronRight, Plus, Zap } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip } from "recharts";
-import { eur, labelMk, mkOf, pct } from "../../utils/helpers";
+import { eur, labelMk, pct, quanti, todayISO } from "../../utils/helpers";
+import { lordoTotale, meseDaInserire, nettoTotale } from "../../utils/contratti";
 import { Card } from "../../components/ui/Card";
 import { BtnPrimary, BtnGhost } from "../../components/ui/Buttons";
-import { EmptyState } from "../../components/ui/Typography";
 import { ChartTip } from "../../components/charts/ChartTip";
-import { nettoTotale } from "../../hooks/useCarriera";
+import { colonne } from "../../hooks/useCarriera";
+import { ListRow } from "../../components/ui/ListRow";
 import { Segmented } from "../../components/ui/Segmented";
 import { StatGroup } from "../../components/ui/StatGroup";
 import { Meter } from "../../components/ui/Meter";
-import { AXIS, CURSOR, GRID, AXIS_Y } from "../../components/charts/chartTheme";
+import { AXIS, CURSOR, GRID, AXIS_Y, tinted } from "../../components/charts/chartTheme";
 
+// gli stessi tre colori nel grafico e nella composizione
+const NETTO = "var(--accent)";
+const EXTRA = "var(--up)";
+const TASSE = "var(--muted)";
 const SERIE = [
-  ["nettoBase", "Netto base", "var(--up)"],
-  ["nettoExtra", "Extra netti", "var(--warn)"],
-  ["trattExtra", "Trattenute su extra", "var(--muted)"],
-  ["trattBase", "Trattenute base", "var(--down)"],
+  ["netto", "Stipendio netto", tinted(NETTO)],
+  ["extra", "Extra netti", tinted(EXTRA)],
+  ["tasse", "Tasse e contributi", tinted(TASSE)],
 ];
 
-function RigaBusta({ m, b, azienda, onClick }) {
-  const nome = labelMk(m.mk).split(" ")[0];
+function RigaBusta({ mk, b, azienda, onClick }) {
+  const dettagli = [
+    azienda,
+    b.id && lordoTotale(b) > 0 && `lordo ${eur(lordoTotale(b))}`,
+    b.bonus > 0 && `bonus ${eur(b.bonus)}`,
+    b.straordinari > 0 && `straordinari ${eur(b.straordinari)}`,
+    b.tredicesima > 0 && `13ª ${eur(b.tredicesima)}`,
+    b.quattordicesima > 0 && `14ª ${eur(b.quattordicesima)}`,
+    b.auto && "compilata dall'app",
+  ].filter(Boolean);
   return (
-    <div className={`relative flex items-center gap-3 rounded-xl px-2 py-3 ${m.futuro ? "opacity-40" : "hover:bg-field-muted"}`}>
-      {!m.futuro && (
-        <button type="button" onClick={onClick} aria-label={`${b.id ? "Modifica" : "Inserisci"} la busta di ${nome}${azienda ? `, ${azienda}` : ""}`} className="absolute inset-0 rounded-xl" />
-      )}
-      <span className="w-16 shrink-0 text-sm text-ink sm:w-24">{nome}</span>
-      {b.id ? (
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-ink">
-            <span className="whitespace-nowrap">
-              <span className="mr-2 text-xs text-muted">Netto:</span>
-              <b className="font-display text-base tabular-nums">{eur(nettoTotale(b))}</b>
-            </span>
-            {b.lordo > 0 && <span className="whitespace-nowrap text-xs text-muted">lordo {eur(b.lordo)}</span>}
-          </p>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-            {azienda && <span className="text-muted">{azienda}</span>}
-            {b.bonus > 0 && <span className="text-warn">bonus {eur(b.bonus)}</span>}
-            {b.tredicesima > 0 && <span>13ª</span>}
-            {b.quattordicesima > 0 && <span>14ª</span>}
-            {b.straordinari > 0 && <span className="text-accent-ink">straordinari {eur(b.straordinari)}</span>}
-            {b.auto && <span className="text-muted">generata</span>}
-          </p>
-        </div>
-      ) : (
-        <span className="min-w-0 flex-1 text-xs text-muted">{m.futuro ? "—" : `Da inserire${azienda ? `, ${azienda}` : ""}`}</span>
-      )}
-      {!m.futuro && <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />}
-    </div>
+    <ListRow
+      title={labelMk(mk).split(" ")[0]}
+      onClick={onClick}
+      trailing={
+        <span className="flex shrink-0 items-center gap-1">
+          {b.id ? <span className="text-body font-semibold leading-5 tabular-nums text-ink">{eur(nettoTotale(b))}</span> : <span className="text-sm leading-5 text-muted">Da inserire</span>}
+          <ChevronRight className="h-4 w-4 text-muted" aria-hidden="true" />
+        </span>
+      }
+      meta={dettagli.length > 0 && dettagli.map((testo) => <span key={testo}>{testo}</span>)}
+    />
   );
 }
 
-export function SezioneStipendio({
-  st,
-  anno,
-  setBustaEdit,
-  setGenOpen,
-}) {
+export function SezioneStipendio({ st, anno, setBustaEdit, setGenOpen }) {
   const [vista, setVista] = useState("mensile");
+  const { totale: t, confronto } = st;
 
-  const chartDataMesi = useMemo(() => {
-    return st.mesiAnno.map((m) => {
-      const b = m.busta;
-      if (!b)
-        return {
-          ...m,
-          nettoBase: 0,
-          nettoExtra: 0,
-          trattBase: 0,
-          trattExtra: 0,
-        };
+  const datiGrafico = useMemo(() => (vista === "mensile"
+    ? st.mesiAnno.map((m) => ({ nome: m.mese, ...colonne(m.busta) }))
+    : st.perAnno.map((y) => ({ nome: y.anno, ...colonne(y.totale) }))), [vista, st]);
 
-      const lordoBase = b.lordo || 0;
-      const lordoExtraTassabile =
-        (b.bonus || 0) +
-        (b.straordinari || 0) +
-        (b.tredicesima || 0) +
-        (b.quattordicesima || 0);
-      const rimborsi = b.rimborsi || 0;
+  const righe = st.mesiAnno.filter((m) => !m.futuro || m.buste.length).flatMap((m) => {
+    // nel mese in cui cambi azienda le buste sono due: se ne manca una, si vede
+    const cambio = m.buste.length && !m.futuro ? st.jobs.filter((j) => [j.assunzione, j.fine].some((d) => d?.startsWith(m.mk)) && !m.buste.some((b) => b.jobId === j.id)) : [];
+    const piuDiUna = m.buste.length + cambio.length > 1;
+    const voci = m.buste.length ? [...m.buste, ...cambio.map((j) => ({ mese: m.mk, jobId: j.id }))] : [{ mese: m.mk }];
+    return voci.map((b) => <RigaBusta key={b.id || `${m.mk}-${b.jobId}`} mk={m.mk} b={b} azienda={piuDiUna && st.jobById[b.jobId]?.azienda} onClick={() => setBustaEdit(b)} />);
+  });
 
-      const lordoTotaleTassabile = lordoBase + lordoExtraTassabile;
-      const trattenute = b.trattenute || 0;
+  const buste = (
+    <Card className="p-4 sm:p-6">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-lg text-ink">Buste paga {anno}</h2>
+        <div className="flex flex-wrap gap-2">
+          <BtnGhost onClick={() => setGenOpen(true)}>
+            <Zap className="h-4 w-4" aria-hidden="true" />Compila l&apos;anno
+          </BtnGhost>
+          <BtnPrimary onClick={() => setBustaEdit({ mese: meseDaInserire(st.payslips, st.jobs, anno, todayISO()) })}>
+            <Plus className="h-4 w-4" aria-hidden="true" />Aggiungi busta
+          </BtnPrimary>
+        </div>
+      </div>
+      <div className="divide-y divide-line">{righe}</div>
+    </Card>
+  );
+  if (!t) return buste;
 
-      let trattBase = 0,
-        trattExtra = 0;
-      if (lordoTotaleTassabile > 0) {
-        trattBase = (lordoBase / lordoTotaleTassabile) * trattenute;
-        trattExtra = (lordoExtraTassabile / lordoTotaleTassabile) * trattenute;
-      }
-
-      return {
-        ...m,
-        nettoBase: Math.round((lordoBase - trattBase) * 100) / 100,
-        nettoExtra:
-          Math.round((lordoExtraTassabile - trattExtra + rimborsi) * 100) / 100,
-        trattBase: Math.round(trattBase * 100) / 100,
-        trattExtra: Math.round(trattExtra * 100) / 100,
-      };
-    });
-  }, [st.mesiAnno]);
-
-  const chartDataAnni = useMemo(() => {
-    const map = {};
-    (st.payslips || []).forEach((b) => {
-      const y = b.mese.slice(0, 4);
-      if (!map[y])
-        map[y] = {
-          anno: y,
-          lordoBase: 0,
-          lordoExtra: 0,
-          rimborsi: 0,
-          trattenute: 0,
-        };
-
-      map[y].lordoBase += b.lordo || 0;
-      map[y].lordoExtra +=
-        (b.bonus || 0) +
-        (b.straordinari || 0) +
-        (b.tredicesima || 0) +
-        (b.quattordicesima || 0);
-      map[y].rimborsi += b.rimborsi || 0;
-      map[y].trattenute += b.trattenute || 0;
-    });
-
-    return Object.values(map)
-      .sort((a, b) => a.anno.localeCompare(b.anno))
-      .map((y) => {
-        const lordoTotaleTassabile = y.lordoBase + y.lordoExtra;
-        let trattBase = 0,
-          trattExtra = 0;
-        if (lordoTotaleTassabile > 0) {
-          trattBase = (y.lordoBase / lordoTotaleTassabile) * y.trattenute;
-          trattExtra = (y.lordoExtra / lordoTotaleTassabile) * y.trattenute;
-        }
-
-        return {
-          anno: y.anno,
-          nettoBase: Math.round((y.lordoBase - trattBase) * 100) / 100,
-          nettoExtra:
-            Math.round((y.lordoExtra - trattExtra + y.rimborsi) * 100) / 100,
-          trattExtra: Math.round(trattExtra * 100) / 100,
-          trattBase: Math.round(trattBase * 100) / 100,
-        };
-      });
-  }, [st.payslips]);
-
-  // il lordo non contiene mensilità extra e premi: la composizione li tiene separati
-  const somma = (k) => st.conDati.reduce((s, x) => s + (x.busta[k] || 0), 0);
-  const mensilita = somma("tredicesima") + somma("quattordicesima");
-  const nettoBase = st.totLordo - st.tasseStimate;
+  const lordo = lordoTotale(t);
+  const netto = nettoTotale(t);
+  const mensilita = t.tredicesima + t.quattordicesima;
+  // due letture della stessa somma: il totale dei due gruppi è uguale
   const composizione = [
-    ["Dentro il lordo", [["Netto in busta", nettoBase, "var(--up)"], ["Tasse e contributi", st.tasseStimate, "var(--down)"]]],
-    ["In più, fuori dal lordo", [["Mensilità extra", mensilita, "var(--warn)"], ["Bonus e premi", st.totBonus, "var(--warn)"], ["Straordinari", st.totStraordinari, "var(--accent)"], ["Rimborsi spese", st.totRimborsi, "var(--muted)"]]],
+    ["Da dove arriva", [["Stipendio lordo", t.lordo, NETTO], ["Bonus e premi lordi", t.bonus, EXTRA], ["Straordinari lordi", t.straordinari, EXTRA], ["13ª e 14ª nette", mensilita, EXTRA], ["Rimborsi spese", t.rimborsi, EXTRA]]],
+    ["Dove va", [["Netto", netto, NETTO], ["Tasse e contributi", t.trattenute, TASSE]]],
   ];
 
   return (
-    <div>
-      <div className="mb-4">
-        <StatGroup
-          items={[
-            { label: `Totale percepito ${anno}`, value: eur(st.totNetto), hint: `${st.conDati.length} mesi registrati`, tone: "text-up" },
-            { label: `Lordo ${anno}`, value: eur(st.totLordo), hint: st.conDati.length ? `media ${eur(st.mediaLordo)} al mese, extra esclusi` : null },
-            { label: "Netto medio", value: eur(st.mediaNetto), hint: "per mese registrato" },
-            { label: "Rispetto all’anno prima", value: st.confronto ? `${st.confronto.crescita >= 0 ? "+" : ""}${pct(st.confronto.crescita)}` : "—", hint: st.confronto ? `${st.confronto.mesi === 1 ? "stesso mese" : `stessi ${st.confronto.mesi} mesi`} del ${anno - 1}: ${eur(st.confronto.precedente)}` : "nessun mese in comune", tone: !st.confronto || st.confronto.crescita >= 0 ? "text-up" : "text-down" },
-            { label: "Bonus e premi", value: eur(st.totBonus), hint: st.mediaBonus > 0 ? `media ${eur(st.mediaBonus)} quando c’è` : "nessuno quest’anno" },
-            { label: "Straordinari", value: eur(st.totStraordinari), hint: st.totRimborsi > 0 ? `+ ${eur(st.totRimborsi)} di rimborsi` : "nessun rimborso" },
-            { label: "Tasse e contributi stimati", value: eur(st.tasseStimate), hint: `circa il ${pct(st.aliquota, 0)} del lordo`, tone: "text-down" },
-            { label: "TFR maturato nell’anno", value: eur(st.tfrMaturatoAnno), hint: `totale ${eur(st.tfrTotale)}` },
-          ]}
-        />
-      </div>
+    <div className="space-y-4">
+      <StatGroup
+        items={[
+          { label: `Netto ${anno}`, value: eur(netto), hint: quanti(st.registrati, "mese registrato", "mesi registrati"), tone: "text-up" },
+          { label: "Netto medio al mese", value: eur((netto - mensilita) / st.registrati), hint: "13ª e 14ª escluse" },
+          confronto
+            ? { label: "Rispetto all’anno prima", value: `${confronto.crescita >= 0 ? "+" : "−"}${pct(Math.abs(confronto.crescita))}`, hint: `${confronto.mesi === 1 ? "stesso mese" : `stessi ${confronto.mesi} mesi`} del ${anno - 1}: ${eur(confronto.precedente)}`, tone: confronto.crescita >= 0 ? "text-up" : "text-down" }
+            : { label: "Rispetto all’anno prima", value: "—", hint: `nessun mese in comune con il ${anno - 1}`, tone: "text-muted" },
+          { label: "Tasse e contributi", value: eur(t.trattenute), hint: lordo > 0 && `${pct((t.trattenute / lordo) * 100, 0)} di ${eur(lordo)} lordi` },
+        ]}
+      />
 
-      <Card className="p-4 sm:p-6 mb-4">
+      {buste}
+
+      <Card className="p-4 sm:p-6">
         <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
           <h2 className="font-display text-lg text-ink">
             {vista === "mensile" ? `Andamento ${anno}` : "Confronto tra anni"}
@@ -182,13 +115,14 @@ export function SezioneStipendio({
         </div>
         <div className="h-56 sm:h-64">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart aria-label="Stipendio netto e trattenute" data={vista === "mensile" ? chartDataMesi : chartDataAnni}>
+            <BarChart aria-label="Stipendio netto, extra e tasse" data={datiGrafico}>
               <CartesianGrid vertical={false} stroke={GRID} />
-              <XAxis dataKey={vista === "mensile" ? "mese" : "anno"} {...AXIS} />
+              <XAxis dataKey="nome" {...AXIS} />
               <YAxis {...AXIS_Y} width={48} />
               <Tooltip content={<ChartTip />} cursor={CURSOR} />
               {SERIE.map(([key, name, color], i) => (
-                <Bar key={key} dataKey={key} name={name} stackId="1" fill={color} maxBarSize={32} radius={i === SERIE.length - 1 ? [4, 4, 0, 0] : 0} animationDuration={800} />
+                // senza animazione: cambiando vista le barre vecchie restavano un paio di secondi sotto le etichette nuove
+                <Bar key={key} dataKey={key} name={name} stackId="1" fill={color} stroke="var(--card)" maxBarSize={32} radius={i === SERIE.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={false} />
               ))}
             </BarChart>
           </ResponsiveContainer>
@@ -198,57 +132,38 @@ export function SezioneStipendio({
             <li key={key} className="flex items-center gap-2"><span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: color }} />{name}</li>
           ))}
         </ul>
+        {vista === "anni" && (
+          <div className="mt-2 divide-y divide-line">
+            {[...st.perAnno].reverse().map((y) => (
+              <ListRow
+                key={y.anno}
+                title={y.anno}
+                trailing={<span className="shrink-0 text-body font-semibold leading-5 tabular-nums text-ink">{eur(nettoTotale(y.totale))}</span>}
+                meta={<><span>lordo {eur(lordoTotale(y.totale))}</span><span>tasse e contributi {eur(y.totale.trattenute)}</span></>}
+              />
+            ))}
+          </div>
+        )}
       </Card>
 
-      <Card className="p-4 sm:p-6 mb-4">
-        <h2 className="mb-4 font-display text-lg text-ink">
-          Da cosa è composto il {anno}
-        </h2>
-        {st.totLordo === 0 ? (
-          <EmptyState text="Nessuna busta paga registrata per quest'anno." />
-        ) : composizione.map(([titolo, voci]) => voci.some(([, v]) => v > 0) && (
+      <Card className="p-4 sm:p-6">
+        <h2 className="mb-4 font-display text-lg text-ink">Da cosa è composto il {anno}</h2>
+        {composizione.map(([titolo, voci]) => (
           <section key={titolo} className="mt-4 first-of-type:mt-0">
             <h3 className="mb-2 text-sm font-semibold text-muted">{titolo}</h3>
             <div className="space-y-2">
               {voci.filter(([, v]) => v > 0).map(([l, v, c]) => (
                 <div key={l}>
                   <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
-                    <span className="min-w-0 truncate text-ink">{l}</span>
+                    <span className="min-w-0 break-words text-ink">{l}</span>
                     <span className="shrink-0 tabular-nums text-muted">{eur(v)}</span>
                   </div>
-                  <Meter label={`${l}: ${eur(v)}`} max={st.totLordo} segments={[{ key: l, value: v, color: c }]} />
+                  <Meter label={`${l}: ${eur(v)}`} max={netto + t.trattenute} segments={[{ key: l, value: v, color: c }]} />
                 </div>
               ))}
             </div>
           </section>
         ))}
-      </Card>
-
-      <Card className="p-4 sm:p-6">
-        <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
-          <h2 className="font-display text-lg text-ink">Buste paga {anno}</h2>
-          <div className="flex gap-2">
-            <BtnGhost onClick={() => setGenOpen(true)}>
-              <Zap className="h-4 w-4" aria-hidden="true" />Genera anno
-            </BtnGhost>
-            <BtnPrimary
-              onClick={() =>
-                setBustaEdit({ mese: mkOf(anno, new Date().getMonth()) })
-              }
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />Mese
-            </BtnPrimary>
-          </div>
-        </div>
-        <div className="divide-y divide-line">
-          {st.mesiAnno.flatMap((m) => {
-            // nel mese in cui cambi azienda le buste sono due: se ne manca una, si vede
-            const cambio = m.buste.length && !m.futuro ? st.jobs.filter((j) => [j.assunzione, j.fine].some((d) => d?.startsWith(m.mk)) && !m.buste.some((b) => b.jobId === j.id)) : [];
-            const piuDiUna = m.buste.length + cambio.length > 1;
-            const voci = m.buste.length ? [...m.buste, ...cambio.map((j) => ({ mese: m.mk, jobId: j.id }))] : [{ mese: m.mk }];
-            return voci.map((b) => <RigaBusta key={b.id || `${m.mk}-${b.jobId}`} m={m} b={b} azienda={piuDiUna && st.jobById[b.jobId]?.azienda} onClick={() => setBustaEdit(b)} />);
-          })}
-        </div>
       </Card>
     </div>
   );

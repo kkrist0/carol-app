@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { labelMk, todayISO, uid } from "../utils/helpers";
 import { cents } from "../utils/finance";
-import { contrattoInCorso, mesiDaGenerare } from "../utils/contratti";
-import { nettoTotale, useCarrieraStats } from "../hooks/useCarriera";
+import { contrattoInCorso, mesiDaGenerare, nettoTotale } from "../utils/contratti";
+import { nelFondo } from "../utils/tfr";
+import { useCarrieraStats } from "../hooks/useCarriera";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card } from "../components/ui/Card";
 import { BtnPrimary } from "../components/ui/Buttons";
@@ -18,9 +19,14 @@ import { FondoModal } from "./carriera/FondoModal";
 import { TfrRicevutoModal } from "./carriera/TfrRicevutoModal";
 import { JobModal } from "./carriera/JobModal";
 
-export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }) {
+export function CarrieraPage({ data, update, notify, setTxModal }) {
   const [tab, setTab] = useState("stipendio");
-  const [anno, setAnno] = useState(new Date().getFullYear());
+  // a gennaio l'anno nuovo è vuoto: si parte dall'ultimo che ha buste
+  const [anno, setAnno] = useState(() => {
+    const corrente = new Date().getFullYear();
+    const anni = (data.payslips || []).map((p) => Number(p.mese.slice(0, 4)));
+    return !anni.length || anni.includes(corrente) ? corrente : Math.max(...anni);
+  });
   const [bustaEdit, setBustaEdit] = useState(null);
   const [jobEdit, setJobEdit] = useState(null);
   const [ricevuto, setRicevuto] = useState(null); // null | { azienda, voce }
@@ -31,11 +37,6 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
 
   const salvaBusta = (b) => {
     const nomeMese = labelMk(b.mese).toLowerCase();
-    // due buste nello stesso mese vanno bene solo se sono di due contratti: succede cambiando azienda
-    if ((data.payslips || []).some((p) => p.mese === b.mese && p.jobId === b.jobId && p.id !== b.id)) {
-      notify(`C'è già una busta di ${nomeMese}${st.jobs.length > 1 ? " per questo contratto" : ""}: modifica quella`, { error: true });
-      return;
-    }
     update((d) => {
       if (!d.payslips) d.payslips = [];
       const i = d.payslips.findIndex((x) => x.id === b.id);
@@ -48,6 +49,7 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
       return d;
     });
     setBustaEdit(null);
+    setAnno(Number(b.mese.slice(0, 4)));
     // le buste non toccano i saldi: l'entrata sul conto si registra a parte, già compilata
     const importo = cents(nettoTotale(b));
     notify(`Busta paga di ${nomeMese} salvata`, importo > 0 && {
@@ -55,24 +57,21 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
     });
   };
 
-  const eliminaBusta = (b) =>
-    setConfirmDlg({
-      title: "Eliminare la busta paga?",
-      msg: `La busta di ${labelMk(b.mese).toLowerCase()} viene eliminata.`,
-      onOk: () => {
-        update((d) => {
-          d.payslips = d.payslips.filter((x) => x.id !== b.id);
-          return d;
-        });
-        setBustaEdit(null);
-        notify("Busta paga eliminata");
+  const eliminaBusta = (b) => {
+    update((d) => { d.payslips = d.payslips.filter((x) => x.id !== b.id); return d; });
+    setBustaEdit(null);
+    notify(`Busta paga di ${labelMk(b.mese).toLowerCase()} eliminata`, {
+      undo: () => {
+        update((d) => { d.payslips = [...d.payslips, b].sort((x, y) => x.mese.localeCompare(y.mese)); return d; });
+        notify("Busta paga ripristinata");
       },
     });
+  };
 
   const generaAnno = ({ jobId, ral, mensilita, netto, sovrascrivi }) => {
     const mesi = mesiDaGenerare(st.jobById[jobId], anno, todayISO());
     if (!mesi.length) {
-      notify(`Nel ${anno} non ci sono mesi da generare: il contratto non era attivo o i mesi devono ancora arrivare`, { error: true });
+      notify(`Nel ${anno} non ci sono mesi da compilare: il contratto non era attivo o i mesi devono ancora arrivare`, { error: true });
       return;
     }
     const prima = data.payslips || [];
@@ -108,10 +107,10 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
       return d;
     });
     setGenOpen(false);
-    notify(`Mesi del ${anno} generati: puoi modificarli uno per uno`, {
+    notify(`Mesi del ${anno} compilati: puoi modificarli uno per uno`, {
       undo: () => {
         update((d) => { d.payslips = structuredClone(prima); return d; });
-        notify("Mesi generati tolti");
+        notify("Mesi compilati tolti");
       },
     });
   };
@@ -149,6 +148,7 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
   };
 
   const salvaJob = (j) => {
+    const primo = !st.jobs.length && !st.payslips.length;
     update((d) => {
       if (!d.jobs) d.jobs = [];
       const i = d.jobs.findIndex((x) => x.id === j.id);
@@ -157,10 +157,15 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
       return d;
     });
     setJobEdit(null);
-    notify("Contratto salvato");
+    notify("Contratto salvato", primo && { action: { label: "Inserisci le buste", run: () => setTab("stipendio") } });
   };
 
   const eliminaJob = (j) => {
+    // senza contratto quelle quote tornerebbero in azienda, contate due volte con il valore del fondo
+    if (st.payslips.some((p) => p.jobId === j.id && nelFondo(j, p.mese))) {
+      notify("Ha buste versate nel fondo pensione: se è concluso metti la data di fine, non eliminarlo", { error: true });
+      return;
+    }
     update((d) => { d.jobs = d.jobs.filter((x) => x.id !== j.id); return d; });
     setJobEdit(null);
     notify("Contratto eliminato, le buste paga restano", {
@@ -176,9 +181,10 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
       <PageHeader
         title="Lavoro"
         tabs={<Segmented label="Sezione" value={tab} onChange={setTab} options={[{ value: "stipendio", label: "Stipendio" }, { value: "tfr", label: "TFR" }, { value: "contratti", label: "Contratti" }]} />}
-        secondary={tab === "stipendio" && <PeriodStepper label={anno} onPrev={() => setAnno((y) => y - 1)} onNext={() => setAnno((y) => y + 1)} />}
+        secondary={tab === "stipendio" && <PeriodStepper label={anno} onPrev={() => setAnno((y) => y - 1)} onNext={() => setAnno((y) => y + 1)} nextDisabled={anno >= Math.max(new Date().getFullYear(), ...st.perAnno.map((y) => Number(y.anno)))} prevLabel="Anno precedente" nextLabel="Anno successivo" />}
       />
-      <p className="mb-4 text-sm text-muted">Buste paga e TFR non toccano i saldi dei conti. Il TFR può essere incluso nel Patrimonio dal Riepilogo.</p>
+      {tab === "stipendio" && <p className="mb-4 text-sm text-muted">Le buste paga non toccano i saldi dei conti.</p>}
+      {tab === "tfr" && <p className="mb-4 text-sm text-muted">Il TFR non tocca i saldi dei conti. Puoi includerlo nel Patrimonio dal Riepilogo.</p>}
 
       {tab === "stipendio" && !st.jobs.length && !st.payslips.length && (
         <Card className="p-4 sm:p-6 text-center">
@@ -209,7 +215,6 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
           busta={bustaEdit}
           data={data}
           jobs={st.jobs}
-          anno={anno}
           onClose={() => setBustaEdit(null)}
           onSave={salvaBusta}
           onDelete={eliminaBusta}
@@ -241,13 +246,15 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
           onDelete={() => { eliminaTfr(lettura.voce, "Valore letto eliminato"); setLettura(null); }}
         />
       )}
-      <JobModal
-        open={!!jobEdit}
-        job={jobEdit}
-        onClose={() => setJobEdit(null)}
-        onSave={salvaJob}
-        onDelete={eliminaJob}
-      />
+      {jobEdit && (
+        <JobModal
+          job={jobEdit}
+          jobs={st.jobs}
+          onClose={() => setJobEdit(null)}
+          onSave={salvaJob}
+          onDelete={eliminaJob}
+        />
+      )}
     </div>
   );
 }

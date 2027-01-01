@@ -16,7 +16,7 @@ export function GeneraAnnoModal({ anno, jobs, jobAttivo, onClose, onGenera }) {
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const lordoMese = (Number(f.ral) || 0) / (Number(f.mensilita) || 1);
   return (
-    <Modal open onClose={onClose} title={`Genera i mesi del ${anno}`}>
+    <Modal open onClose={onClose} title={`Compila il ${anno}`}>
       <p className="text-xs text-muted mb-4">
         Crea in un colpo solo le buste paga dei mesi in cui il contratto è attivo, fino a oggi. Restano tutte modificabili:
         quelle che hai già inserito a mano non vengono toccate.
@@ -87,7 +87,7 @@ export function GeneraAnnoModal({ anno, jobs, jobAttivo, onClose, onGenera }) {
           </div>
           {Number(f.mensilita) >= 13 && (
             <div className="flex justify-between">
-              <span>Tredicesima a dicembre</span>
+              <span>Tredicesima netta a dicembre</span>
               <b className="text-ink tabular-nums">
                 {eur(Number(f.netto) || 0)}
               </b>
@@ -95,7 +95,7 @@ export function GeneraAnnoModal({ anno, jobs, jobAttivo, onClose, onGenera }) {
           )}
           {Number(f.mensilita) >= 14 && (
             <div className="flex justify-between">
-              <span>Quattordicesima a giugno</span>
+              <span>Quattordicesima netta a giugno</span>
               <b className="text-ink tabular-nums">
                 {eur(Number(f.netto) || 0)}
               </b>
@@ -119,7 +119,7 @@ export function GeneraAnnoModal({ anno, jobs, jobAttivo, onClose, onGenera }) {
               });
           }}
         >
-          Genera {anno}
+          Compila il {anno}
         </BtnPrimary>
       </div>
     </Modal>

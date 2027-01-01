@@ -829,7 +829,7 @@ function FinanceApp({ user = null, mailConnectionError = "", mailSettingsRevisio
             )}
             {page === "carriera" && (
               <CarrieraPage
-                {...{ data, update, notify, setConfirmDlg, setTxModal }}
+                {...{ data, update, notify, setTxModal }}
               />
             )}
             {page === "report" && (

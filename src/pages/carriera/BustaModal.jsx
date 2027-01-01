@@ -1,23 +1,23 @@
 import { useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
-import { eur, labelMk, parseMk, mkOf, todayISO, uid } from "../../utils/helpers";
-import { contrattoDelMese } from "../../utils/contratti";
+import { conA, eur, labelMk, parseMk, mkOf, todayISO, uid } from "../../utils/helpers";
+import { contrattoDelMese, nettoTotale } from "../../utils/contratti";
+import { cents } from "../../utils/finance";
 import { scritto, stimaBusta } from "../../utils/tfr";
 import { BtnPrimary, BtnGhost, BtnDanger } from "../../components/ui/Buttons";
+import { Dettagli } from "../../components/ui/Dettagli";
 import { Input, Select, Label } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
 import { MESI } from "../../config/constants";
 
-export function BustaModal({ busta, data, jobs, anno, onClose, onSave, onDelete }) {
+export function BustaModal({ busta, data, jobs, onClose, onSave, onDelete }) {
   const [f, setF] = useState(() => {
     const b = busta;
-    const mese = b.mese || mkOf(anno, new Date().getMonth());
     // busta nuova: contratto e RAL si compilano da soli
-    const job = b.id ? null : jobs.find((j) => j.id === b.jobId) || contrattoDelMese(jobs, mese, todayISO());
+    const job = b.id ? null : jobs.find((j) => j.id === b.jobId) || contrattoDelMese(jobs, b.mese, todayISO());
     return {
       id: b.id || uid(),
       jobId: b.jobId || job?.id || jobs[0]?.id || "",
-      mese,
+      mese: b.mese,
       ral: b.ral ?? (job?.ral || ""),
       tfr: b.tfr || "",
       tfrFondo: b.tfrFondo ?? "",
@@ -34,7 +34,6 @@ export function BustaModal({ busta, data, jobs, anno, onClose, onSave, onDelete 
       note: b.note || "",
     };
   });
-  const [showExtra, setShowExtra] = useState(() => Boolean(busta.tfr || scritto(busta.fondoMio) || scritto(busta.fondoAzienda) || busta.bonus || busta.straordinari || busta.rimborsi || busta.tredicesima || busta.quattordicesima || busta.note));
 
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const num = (v) => Number(v) || 0;
@@ -42,29 +41,40 @@ export function BustaModal({ busta, data, jobs, anno, onClose, onSave, onDelete 
   const conContratto = (x, job) => (job && job.id !== x.jobId ? { ...x, jobId: job.id, ral: job.ral || "" } : x);
   const setMese = (mese) => setF((x) => (busta.id ? { ...x, mese } : conContratto({ ...x, mese }, contrattoDelMese(jobs, mese, todayISO()))));
 
-  const nettoCalcolato = num(f.lordo) - num(f.trattenute);
-  const totale =
-    nettoCalcolato +
-    num(f.bonus) +
-    num(f.straordinari) +
-    num(f.rimborsi) +
-    num(f.tredicesima) +
-    num(f.quattordicesima);
+  // gli importi da salvare, che sono anche quelli del netto mostrato in fondo
+  const importi = Object.fromEntries(["lordo", "bonus", "straordinari", "rimborsi", "tredicesima", "quattordicesima", "trattenute"].map((k) => [k, num(f[k])]));
+  const totale = nettoTotale(importi);
 
   const { y, m } = parseMk(f.mese);
+  const anni = Array.from({ length: 12 }, (_, i) => new Date().getFullYear() - 8 + i);
+  // due buste nello stesso mese vanno bene solo se sono di due contratti: succede cambiando azienda
+  const doppia = (data.payslips || []).some((p) => p.mese === f.mese && p.jobId === f.jobId && p.id !== f.id)
+    && `C'è già la busta di ${labelMk(f.mese).toLowerCase()}${jobs.length > 1 ? " per questo contratto" : ""}: scegli un altro mese, oppure modifica quella.`;
 
   const facoltativo = (v) => (scritto(v) ? Number(v) : null);
   // nei campi vuoti si legge quanto si aspetta l'app: se la busta dice altro, basta scriverlo
   const stima = useMemo(() => {
     const num = (v) => Number(v) || 0;
-    return stimaBusta(data, { id: f.id, jobId: f.jobId, mese: f.mese, ral: num(f.ral), lordo: num(f.lordo), tredicesima: num(f.tredicesima), quattordicesima: num(f.quattordicesima), tfr: num(f.tfr) }, todayISO());
-  }, [data, f.id, f.jobId, f.mese, f.ral, f.lordo, f.tredicesima, f.quattordicesima, f.tfr]);
+    return stimaBusta(data, { id: f.id, jobId: f.jobId, mese: f.mese, ral: num(f.ral), lordo: num(f.lordo), bonus: num(f.bonus), straordinari: num(f.straordinari), trattenute: num(f.trattenute), tredicesima: num(f.tredicesima), quattordicesima: num(f.quattordicesima), tfr: num(f.tfr) }, todayISO());
+  }, [data, f.id, f.jobId, f.mese, f.ral, f.lordo, f.bonus, f.straordinari, f.trattenute, f.tredicesima, f.quattordicesima, f.tfr]);
   const correzione = (data.tfrEntries || []).find((t) => !t.tipo && t.mese === f.mese && t.maturato > 0);
-  const circa = (v) => (v > 0 ? `circa ${v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "0,00");
+  const circa = (v) => (v > 0 ? `circa ${v.toLocaleString("it-IT", { useGrouping: "always", minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "0,00");
 
-  const campo = (k, label, placeholder = "0,00") => (
+  // la quota dell'anno cresce di mese in mese: una cifra fuori posto renderebbe negativo un mese
+  const quoteLette = (data.payslips || [])
+    .filter((p) => p.id !== f.id && p.jobId === f.jobId && p.mese.startsWith(`${y}-`) && scritto(p.tfrAnno))
+    .sort((a, b) => a.mese.localeCompare(b.mese));
+  const quotaPrima = quoteLette.findLast((p) => p.mese < f.mese);
+  const quotaDopo = quoteLette.find((p) => p.mese > f.mese);
+  const limitiQuota = {
+    min: quotaPrima?.tfrAnno,
+    max: quotaDopo?.tfrAnno,
+    "data-modal-message": (quotaPrima || quotaDopo) && `È il totale da gennaio, non la quota del mese: ${[quotaPrima, quotaDopo].filter(Boolean).map((p) => `${conA(labelMk(p.mese).split(" ")[0].toLowerCase())} hai scritto ${eur(p.tfrAnno)}`).join(", ")}.`,
+  };
+
+  const campo = (k, label, placeholder = "0,00", props) => (
     <div key={k}>
-      <Label>{label} €</Label>
+      <Label>{label}{"\u00a0€"}</Label>
       <Input
         type="number"
         inputMode="decimal"
@@ -74,6 +84,7 @@ export function BustaModal({ busta, data, jobs, anno, onClose, onSave, onDelete 
         placeholder={placeholder}
         value={f[k]}
         onChange={(e) => set(k, e.target.value)}
+        {...props}
       />
     </div>
   );
@@ -89,7 +100,7 @@ export function BustaModal({ busta, data, jobs, anno, onClose, onSave, onDelete 
     >
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-4">
-          <div>
+          <div data-modal-invalid={String(Boolean(doppia))} data-modal-message="Cambia mese: questa busta c'è già.">
             <Label>Mese</Label>
             <Select
               value={m}
@@ -108,10 +119,7 @@ export function BustaModal({ busta, data, jobs, anno, onClose, onSave, onDelete 
               value={y}
               onChange={(e) => setMese(mkOf(Number(e.target.value), m))}
             >
-              {Array.from(
-                { length: 12 },
-                (_, i) => new Date().getFullYear() - 8 + i
-              ).map((yy) => (
+              {[...new Set([parseMk(busta.mese).y, y, ...anni])].sort().map((yy) => (
                 <option key={yy} value={yy}>
                   {yy}
                 </option>
@@ -119,6 +127,7 @@ export function BustaModal({ busta, data, jobs, anno, onClose, onSave, onDelete 
             </Select>
           </div>
         </div>
+        {doppia && <p className="text-sm text-warn">{doppia}</p>}
         {jobs.length > 1 && (
           <div>
             <Label>Contratto</Label>
@@ -139,66 +148,48 @@ export function BustaModal({ busta, data, jobs, anno, onClose, onSave, onDelete 
         )}
         <div className="grid grid-cols-2 gap-4">
           {campo("lordo", "Stipendio lordo")}
-          {campo("trattenute", "Trattenute")}
+          {campo("trattenute", "Trattenute", undefined, {
+            // il limite è il totale, non lo stipendio: in una busta di chiusura lo superano davvero
+            max: cents(totale + importi.trattenute),
+            "data-modal-message": "Le trattenute superano il totale della busta: controlla la cifra.",
+          })}
         </div>
 
         <fieldset>
           <legend className="text-sm font-semibold text-ink">TFR, come scritto in busta</legend>
-          <p className="mb-3 mt-1 text-xs text-muted">Bastano ogni tanto: gli altri mesi li stima l&apos;app.</p>
+          <p className="mb-3 mt-1 text-xs text-muted">Sul cedolino sono di solito «Fondo TFR al 31/12» e «Quota anno». Bastano ogni tanto: gli altri mesi li stima l&apos;app.</p>
           <div className="grid grid-cols-2 items-end gap-4">
-            {campo("tfrFondo", `Fondo al 31/12/${y - 1}`, circa(stima.fondo))}
-            {campo("tfrAnno", `Quota ${y}`, circa(stima.anno))}
+            {campo("tfrFondo", `TFR in azienda al 31/12/${y - 1}`, circa(stima.fondo))}
+            {campo("tfrAnno", `Quota TFR ${y}`, circa(stima.anno), limitiQuota)}
           </div>
         </fieldset>
 
-        <div className="pt-2">
-          <button
-            type="button"
-            onClick={() => setShowExtra(!showExtra)}
-            aria-expanded={showExtra}
-            className="flex min-h-11 items-center gap-2 text-sm text-muted hover:text-ink transition-colors w-full text-left"
-          >
-            <ChevronDown className={`h-4 w-4 transition-transform ${showExtra ? "" : "-rotate-90"}`} aria-hidden="true" />
-            Bonus, straordinari e altri dettagli
-          </button>
-
-          <div
-            className={`grid transition-all duration-600 ease-in-out ${
-              showExtra
-                ? "grid-rows-[1fr] opacity-100 mt-4"
-                : "grid-rows-[0fr] opacity-0 mt-0"
-            }`}
-          >
-            <div className="overflow-hidden" inert={!showExtra}>
-              <div className="grid grid-cols-2 gap-4 pb-1">
-                {campo("bonus", "Bonus")}
-                {campo("straordinari", "Straordinari")}
-                {campo("rimborsi", "Rimborso spese")}
-                {campo("tredicesima", "Tredicesima")}
-                {campo("quattordicesima", "Quattordicesima")}
-                <div>
-                  <Label>RAL del periodo €</Label>
-                  <Input type="number" inputMode="decimal" placeholder="es. 34000" value={f.ral} onChange={(e) => set("ral", e.target.value)} />
-                </div>
-                <div>
-                  {campo("tfr", "Quota TFR del solo mese")}
-                  <p className="mt-1 text-xs leading-tight text-muted">{correzione ? `Ora vale la correzione a mano di ${eur(correzione.maturato)}: scrivi una cifra per sostituirla.` : "Solo se la busta non riporta la quota dell'anno."}</p>
-                </div>
-                {stima.contributi && campo("fondoMio", "Al fondo pensione, mio", circa(stima.contributi.mio))}
-                {stima.contributi && campo("fondoAzienda", "Al fondo pensione, azienda", circa(stima.contributi.azienda))}
-                <div className="col-span-2">
-                  <Label>Note</Label>
-                  <Input placeholder="es. permessi non retribuiti" value={f.note} onChange={(e) => set("note", e.target.value)} />
-                </div>
-              </div>
+        <Dettagli label="Bonus, 13ª, 14ª e altri dettagli" open={Boolean(busta.tfr || scritto(busta.fondoMio) || scritto(busta.fondoAzienda) || busta.bonus || busta.straordinari || busta.rimborsi || busta.tredicesima || busta.quattordicesima || busta.note)}>
+          <div className="mt-2 grid grid-cols-2 items-end gap-4">
+            {campo("tredicesima", "Tredicesima netta")}
+            {campo("quattordicesima", "Quattordicesima netta")}
+            {campo("bonus", "Bonus lordo")}
+            {campo("straordinari", "Straordinari lordi")}
+            {campo("rimborsi", "Rimborso spese")}
+            <div>
+              <Label>RAL del periodo €</Label>
+              <Input type="number" inputMode="decimal" placeholder="es. 34000" value={f.ral} onChange={(e) => set("ral", e.target.value)} />
+            </div>
+            {stima.contributi && campo("fondoMio", "Al fondo pensione, mio", circa(stima.contributi.mio))}
+            {stima.contributi && campo("fondoAzienda", "Al fondo pensione, azienda", circa(stima.contributi.azienda))}
+            <div className="col-span-2">
+              {campo("tfr", "Quota TFR del solo mese")}
+              <p className="mt-1 text-xs text-muted">{correzione ? `Ora vale la correzione a mano di ${eur(correzione.maturato)}: scrivi una cifra per sostituirla.` : "Solo se la busta non riporta la quota dell'anno."}</p>
+            </div>
+            <div className="col-span-2">
+              <Label>Note</Label>
+              <Input placeholder="es. permessi non retribuiti" value={f.note} onChange={(e) => set("note", e.target.value)} />
             </div>
           </div>
-        </div>
+        </Dettagli>
 
         <div className="rounded-xl bg-raised border border-line p-3 flex items-center justify-between">
-          <span className="text-xs text-muted">
-            Totale percepito nel mese
-          </span>
+          <span className="text-sm text-muted">Netto del mese</span>
           <span className="font-display text-lg text-up tabular-nums">
             {eur(totale)}
           </span>
@@ -223,14 +214,8 @@ export function BustaModal({ busta, data, jobs, anno, onClose, onSave, onDelete 
               tfrAnno: facoltativo(f.tfrAnno),
               fondoMio: facoltativo(f.fondoMio),
               fondoAzienda: facoltativo(f.fondoAzienda),
-              lordo: num(f.lordo),
-              netto: nettoCalcolato,
-              bonus: num(f.bonus),
-              straordinari: num(f.straordinari),
-              rimborsi: num(f.rimborsi),
-              tredicesima: num(f.tredicesima),
-              quattordicesima: num(f.quattordicesima),
-              trattenute: num(f.trattenute),
+              ...importi,
+              netto: cents(importi.lordo - importi.trattenute),
             })
           }
         >

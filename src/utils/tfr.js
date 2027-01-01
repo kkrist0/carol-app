@@ -1,5 +1,5 @@
 import { TFR_CONTRIBUTO, TFR_DIVISORE, TFR_RIVAL_BASE } from "../config/constants.js";
-import { contrattiRecenti, contrattoDelMese } from "./contratti.js";
+import { contrattiRecenti, contrattoDelMese, lordoTotale } from "./contratti.js";
 import { cents } from "./finance.js";
 import { addMonthsMk } from "./helpers.js";
 
@@ -64,16 +64,17 @@ function contoAzienda(mesi, quote, ricevuti) {
     if (riga?.anno !== anno) {
       const letto = letture.get(anno);
       if (riga && !chiuso && letto !== undefined) {
-        // quello che manca per arrivare alla cifra vera è la rivalutazione dell'anno prima
+        // quello che manca per arrivare alla cifra vera è la rivalutazione dell'anno prima…
         const differenza = cents(letto - riga.totale);
-        if (buco && anni.length === 1 && !letture.has(riga.anno)) {
-          riga.inizio = cents(riga.inizio + differenza);
+        if (buco && ![...letture.keys()].some((a) => a < anno)) {
+          // …ma alla prima lettura sono i mesi che precedono le buste: c'erano già dall'inizio
+          anni.forEach((r) => { r.inizio = cents(r.inizio + differenza); r.totale = cents(r.totale + differenza); });
           serie.forEach((x) => { x.totale = cents(x.totale + differenza); });
         } else {
           riga.rivalutazione = cents(riga.rivalutazione + differenza);
+          riga.totale = letto;
           serie.at(-1).totale = letto;
         }
-        riga.totale = letto;
       }
       const inizio = chiuso ? 0 : letto ?? riga?.totale ?? 0;
       riga = { anno, inizio, quota: 0, rivalutazione: 0, uscite: 0, totale: inizio };
@@ -93,7 +94,7 @@ function contoAzienda(mesi, quote, ricevuti) {
     for (const evento of ricevuti.filter((e) => e.mese === mk)) {
       riga.uscite = cents(riga.uscite + evento.lordo);
       if (evento.tipo === "liquidazione") {
-        const conguaglio = cents(evento.lordo - riga.totale);
+        const conguaglio = mesi.length ? cents(evento.lordo - riga.totale) : 0; // senza buste non c'era una stima
         riga.rivalutazione = cents(riga.rivalutazione + conguaglio);
         riga.totale = 0;
         chiuso = { ...evento, conguaglio };
@@ -103,7 +104,14 @@ function contoAzienda(mesi, quote, ricevuti) {
     }
     serie.push({ mk, totale: riga.totale });
   }
-  return { anni, serie, chiuso, totale: riga?.totale || 0, incompleto: buco && !chiuso && !letture.size };
+
+  // mesi senza busta nel mezzo: li copre una quota dell'anno letta più avanti, e quelli del fondo li dice il fondo
+  const mancanti = [];
+  for (let mk = mesi[0]?.mk; !chiuso && mk < mesi.at(-1)?.mk; mk = addMonthsMk(mk, 1)) {
+    const coperto = mesi.some((m) => m.mk > mk && m.mk.slice(0, 4) === mk.slice(0, 4) && scritto(m.busta?.tfrAnno));
+    if (!perMese.has(mk) && !coperto && !nelFondo(mesi[0].job, mk)) mancanti.push(mk);
+  }
+  return { anni, serie, chiuso, mancanti, totale: riga?.totale || 0, incompleto: buco && !chiuso && !letture.size };
 }
 
 /** Anticipi e liquidazioni, comprese quelle scritte nelle vecchie correzioni del mese. */
@@ -135,7 +143,8 @@ function contoFondo(contributi, letture, aziende) {
   if (!ultima) return { al, ultima, totale: al("9999-12"), inArrivo: fra("", "9999-12"), versato: null, rendimento: null, mancanti: [] };
 
   const base = letture.findLast((l) => scritto(l.versato));
-  const versato = cents((base?.versato || 0) + fra(base?.finoA || "", ultima.finoA));
+  const noto = base || contributi.some((c) => c.mk <= ultima.finoA);
+  const versato = noto ? cents((base?.versato || 0) + fra(base?.finoA || "", ultima.finoA)) : null;
   const mancanti = aziende.filter(({ job }) => job?.fondoDal).flatMap(({ job, mesi }) => {
     const conBusta = new Set(mesi.map((m) => m.mk));
     const fine = job.fine && job.fine.slice(0, 7) < ultima.finoA ? job.fine.slice(0, 7) : ultima.finoA;
@@ -149,8 +158,14 @@ function contoFondo(contributi, letture, aziende) {
     al, ultima, versato, mancanti,
     totale: al("9999-12"),
     inArrivo: fra(ultima.finoA, "9999-12"),
-    rendimento: mancanti.length ? null : cents(ultima.valore - versato),
+    rendimento: !noto || mancanti.length ? null : cents(ultima.valore - versato),
   };
+}
+
+/** Le mensilità extra si scrivono nette: al lordo si risale con il rapporto della stessa busta, al massimo il doppio (un conguaglio lo falserebbe). */
+function daNettoALordo(busta) {
+  const lordo = lordoTotale(busta);
+  return lordo > 0 ? Math.min(2, lordo / Math.max(1, lordo - (busta.trattenute || 0))) : 1;
 }
 
 /** TFR di ogni azienda e fondo pensione. `oggi` è YYYY-MM-DD. */
@@ -181,10 +196,10 @@ export function calcolaTfr(data, oggi) {
     return { id, job, mesi, quote, ricevuti: suoi, ...conto, stato };
   });
 
-  const contributi = aziende.flatMap(({ job, mesi, quote }) => mesi.filter((m) => nelFondo(job, m.mk)).map(({ mk, busta }) => {
-    const base = busta ? (busta.lordo || 0) + (busta.tredicesima || 0) + (busta.quattordicesima || 0) : 0;
+  const contributi = aziende.flatMap(({ id, job, mesi, quote }) => mesi.filter((m) => nelFondo(job, m.mk)).map(({ mk, busta }) => {
+    const base = busta ? (busta.lordo || 0) + ((busta.tredicesima || 0) + (busta.quattordicesima || 0)) * daNettoALordo(busta) : 0;
     const quota = (k) => (scritto(busta?.[k]) ? busta[k] : cents((base * (job[k] || 0)) / 100));
-    const c = { mk, tfr: quote.get(mk).quota, mio: quota("fondoMio"), azienda: quota("fondoAzienda") };
+    const c = { mk, jobId: id, tfr: quote.get(mk).quota, mio: quota("fondoMio"), azienda: quota("fondoAzienda") };
     return { ...c, totale: cents(c.tfr + c.mio + c.azienda) };
   })).sort((a, b) => a.mk.localeCompare(b.mk));
   const letture = voci.filter((v) => v.tipo === "valore").sort((a, b) => a.data.localeCompare(b.data));
@@ -215,7 +230,7 @@ export function stimaBusta(data, busta, oggi) {
   return {
     fondo: azienda.anni.find((r) => r.anno === anno)?.inizio ?? 0,
     anno: somma([...azienda.quote].filter(([mk]) => mk.startsWith(anno) && mk <= busta.mese), ([, v]) => v.quota),
-    contributi: fondo?.contributi.find((c) => c.mk === busta.mese) || null,
+    contributi: fondo?.contributi.find((c) => c.mk === busta.mese && c.jobId === azienda.id) || null,
   };
 }
 
@@ -226,13 +241,20 @@ export function stimaBusta(data, busta, oggi) {
 export function versamentiCompresi({ contributi, letture }, valore, data) {
   const mese = data.slice(0, 7);
   const prima = letture.findLast((l) => l.data < data) || null;
-  const trimestri = [];
+  const attesi = [];
+  // un mese senza busta vale quanto l'ultimo conosciuto: altrimenti sembrerebbe non ancora versato
+  const mensile = contributi.at(-1)?.totale || 0;
+  for (let mk = prima ? addMonthsMk(prima.finoA, 1) : addMonthsMk(mese, -3); mk < mese; mk = addMonthsMk(mk, 1)) {
+    const suoi = contributi.filter((c) => c.mk === mk);
+    attesi.push({ mk, totale: suoi.length ? somma(suoi, (c) => c.totale) : mensile });
+  }
   // un trimestre si versa dopo che è finito: quello in corso non può esserci
-  let mk = prima ? addMonthsMk(prima.finoA, 1) : addMonthsMk(mese, -3);
-  for (; mk < mese; mk = addMonthsMk(mk, 1)) if (Number(mk.slice(5)) % 3 === 0) trimestri.push(mk);
+  const trimestri = attesi.map((a) => a.mk).filter((mk) => Number(mk.slice(5)) % 3 === 0);
   if (!prima) return { finoA: trimestri.at(-1), salto: null, atteso: null };
-  const attesoA = (fino) => somma(contributi.filter((c) => c.mk > prima.finoA && c.mk <= fino), (c) => c.totale);
+  const attesoA = (fino) => somma(attesi.filter((a) => a.mk <= fino), (a) => a.totale);
   const salto = cents(valore - prima.valore);
-  const finoA = [prima.finoA, ...trimestri].reduce((a, b) => (Math.abs(salto - attesoA(b)) < Math.abs(salto - attesoA(a)) ? b : a));
+  const finoA = !contributi.length && salto > 0
+    ? trimestri.at(-1) || prima.finoA
+    : [prima.finoA, ...trimestri].reduce((a, b) => (Math.abs(salto - attesoA(b)) < Math.abs(salto - attesoA(a)) ? b : a));
   return { finoA, salto, atteso: attesoA(finoA) };
 }

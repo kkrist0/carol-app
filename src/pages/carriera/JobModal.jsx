@@ -1,48 +1,42 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { eur, todayISO, uid } from "../../utils/helpers";
 import { BtnPrimary, BtnGhost, BtnDanger } from "../../components/ui/Buttons";
 import { Input, Interruttore, Select, Label } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
 import { quotaTfrAnnua } from "../../utils/tfr";
 
-export function JobModal({ open, job, onClose, onSave, onDelete }) {
-  const [f, setF] = useState(null);
-  useEffect(() => {
-  if (!open) return;
-  const timer = setTimeout(() => {
-    const j = job || {};
-    setF({
-      id: j.id,
-      azienda: j.azienda || "",
-      ruolo: j.ruolo || "",
-      ccnl: j.ccnl || "",
-      livello: j.livello || "",
-      assunzione: j.assunzione || todayISO(),
-      fine: j.fine || "",
-      ral: j.ral ?? "",
-      mensilita: j.mensilita ?? 13,
-      netto: j.netto ?? "",
-      lordo: j.lordo ?? "",
-      fondo: Boolean(j.fondoDal),
-      fondoDal: j.fondoDal || "",
-      fondoMio: j.fondoMio || "",
-      fondoAzienda: j.fondoAzienda || "",
-      note: j.note || "",
-    });
-  }, 0);
-  return () => clearTimeout(timer);
-}, [open, job]);
-  if (!open || !f) return null;
+export function JobModal({ job, jobs, onClose, onSave, onDelete }) {
+  const [f, setF] = useState(() => ({
+    id: job.id,
+    azienda: job.azienda || "",
+    ruolo: job.ruolo || "",
+    ccnl: job.ccnl || "",
+    livello: job.livello || "",
+    assunzione: job.assunzione || todayISO(),
+    fine: job.fine || "",
+    ral: job.ral ?? "",
+    mensilita: job.mensilita ?? 13,
+    netto: job.netto ?? "",
+    lordo: job.lordo ?? "",
+    fondo: Boolean(job.fondoDal),
+    fondoDal: job.fondoDal || "",
+    fondoMio: job.fondoMio || "",
+    fondoAzienda: job.fondoAzienda || "",
+    note: job.note || "",
+  }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const ralNum = Number(f.ral) || 0;
   return (
     <Modal
-      open={open}
+      open
       onClose={onClose}
       title={f.id ? "Modifica contratto" : "Nuovo contratto"}
       wide
     >
       <div className="space-y-4">
+        {!f.id && jobs.length > 0 && (
+          <p className="text-sm text-muted">Resti nella stessa azienda e il TFR non ti è stato pagato? Modifica il contratto che hai già: con uno nuovo il TFR conterebbe due volte.</p>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <Label>Azienda</Label>
@@ -97,6 +91,8 @@ export function JobModal({ open, job, onClose, onSave, onDelete }) {
             <Input
               type="date"
               value={f.fine}
+              min={f.assunzione || undefined}
+              data-modal-message="La fine non può venire prima dell'assunzione."
               onChange={(e) => set("fine", e.target.value)}
             />
           </div>
@@ -106,6 +102,9 @@ export function JobModal({ open, job, onClose, onSave, onDelete }) {
             <Label>RAL €</Label>
             <Input
               type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
               value={f.ral}
               onChange={(e) => set("ral", e.target.value)}
               placeholder="30000"
@@ -128,6 +127,9 @@ export function JobModal({ open, job, onClose, onSave, onDelete }) {
             <Label>Netto mensile €</Label>
             <Input
               type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
               value={f.netto}
               onChange={(e) => set("netto", e.target.value)}
               placeholder="1650"
@@ -137,6 +139,9 @@ export function JobModal({ open, job, onClose, onSave, onDelete }) {
             <Label>Lordo mensile €</Label>
             <Input
               type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
               value={f.lordo}
               onChange={(e) => set("lordo", e.target.value)}
               placeholder="2300"

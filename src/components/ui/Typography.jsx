@@ -16,6 +16,7 @@ export const Chip = ({ children, tone = "muted" }) => {
   const tones = {
     up: "border-up/40 text-up",
     down: "border-down/40 text-down",
+    warn: "border-warn/40 text-warn",
     muted: "border-line text-muted",
   };
   return <span className={`whitespace-nowrap rounded-full border px-2 py-1 text-xs ${tones[tone]}`}>{children}</span>;

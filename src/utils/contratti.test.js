@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { contrattiRecenti, contrattoInCorso, contrattoDelMese, mesiDaGenerare } from "./contratti.js";
+import { contrattiRecenti, contrattoInCorso, contrattoDelMese, mesiDaGenerare, meseDaInserire } from "./contratti.js";
 
 const primo = { id: "primo", assunzione: "2024-10-01", fine: "2025-10-06" };
 const secondo = { id: "secondo", assunzione: "2025-10-07", fine: "2026-09-15" };
@@ -36,4 +36,18 @@ test("genera solo i mesi in cui il contratto è attivo, fino a quello in corso",
   assert.equal(mesiDaGenerare({ assunzione: "", fine: "" }, 2025, oggi).length, 12);
   assert.deepEqual(mesiDaGenerare(terzo, 2027, oggi), [], "anno futuro");
   assert.deepEqual(mesiDaGenerare(terzo, 2025, oggi), [], "prima dell'assunzione");
+});
+
+test("la busta nuova propone il mese che manca nell'anno che si guarda", () => {
+  const oggi = "2027-01-01";
+  const jobs = [primo, secondo, terzo];
+  const buste = (...mesi) => mesi.map((mese) => ({ mese }));
+  const anno = (y, fino = 12) => buste(...Array.from({ length: fino }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`));
+  assert.equal(meseDaInserire(anno(2026, 11), jobs, 2026, oggi), "2026-12", "dopo l'ultima");
+  assert.equal(meseDaInserire(anno(2026).filter((b) => b.mese !== "2026-04"), jobs, 2026, oggi), "2026-04", "un buco nel mezzo");
+  assert.equal(meseDaInserire(buste("2024-10"), jobs, 2025, oggi), "2025-01", "anno vuoto");
+  assert.equal(meseDaInserire([], [primo], 2024, oggi), "2024-10", "contratto iniziato a metà anno");
+  assert.equal(meseDaInserire(anno(2026), jobs, 2026, oggi), "2027-01", "anno completo: il mese in corso");
+  assert.equal(meseDaInserire([...anno(2026), ...buste("2027-01")], jobs, 2027, oggi), "2027-02", "anche quello c'è già: il prossimo");
+  assert.equal(meseDaInserire(anno(2025, 3), [], 2025, oggi), "2025-04", "senza contratti");
 });

@@ -11,7 +11,7 @@ export function TfrRicevutoModal({ azienda, voce, onClose, onSave, onDelete }) {
   const [f, setF] = useState(() => ({
     tipo: voce?.tipo || (azienda.stato === "corso" ? "anticipo" : "liquidazione"),
     data: voce?.data || todayISO(),
-    lordo: voce?.lordo ?? (azienda.stato === "corso" ? "" : totale),
+    lordo: voce?.lordo ?? (azienda.stato === "corso" ? "" : totale || ""),
     netto: voce?.netto ?? "",
     note: voce?.note || "",
   }));
@@ -28,11 +28,11 @@ export function TfrRicevutoModal({ azienda, voce, onClose, onSave, onDelete }) {
           label="Che cosa hai ricevuto"
           value={f.tipo}
           // il totale si propone solo per il saldo: di un anticipo non si sa quanto sia
-          onChange={(tipo) => setF((x) => ({ ...x, tipo, lordo: voce ? x.lordo : tipo === "liquidazione" ? x.lordo || totale : x.lordo === totale ? "" : x.lordo }))}
+          onChange={(tipo) => setF((x) => ({ ...x, tipo, lordo: voce ? x.lordo : tipo === "liquidazione" ? x.lordo || totale || "" : x.lordo === totale ? "" : x.lordo }))}
           options={[{ value: "liquidazione", label: "Saldo finale" }, { value: "anticipo", label: "Anticipo" }]}
         />
         <p className="text-sm text-muted">
-          {saldo ? `Chiude il TFR di questa azienda. ${voce ? "" : `L'app ne stima ${eur(totale)}: correggi il lordo con la cifra del cedolino.`}` : "Si toglie dal TFR rimasto in azienda."}
+          {saldo ? `Chiude il TFR di questa azienda. ${voce || !totale ? "" : `L'app ne stima ${eur(totale)}: correggi il lordo con la cifra del cedolino.`}` : "Si toglie dal TFR rimasto in azienda."}
         </p>
         {saldo && job && !job.fine && (
           <p className="text-sm text-warn">Il contratto non ha una data di fine: dopo il saldo i suoi mesi non contano più nel TFR.</p>
@@ -42,7 +42,7 @@ export function TfrRicevutoModal({ azienda, voce, onClose, onSave, onDelete }) {
           {campo("lordo", "Lordo €", { required: true })}
           {campo("netto", "Netto ricevuto €", { max: f.lordo || undefined, "data-modal-message": "Il netto non può superare il lordo." })}
         </div>
-        <div><Label>Note</Label><Input value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="es. acquisto prima casa" /></div>
+        <div><Label>Note</Label><Input value={f.note} onChange={(e) => set("note", e.target.value)} placeholder={saldo ? undefined : "es. acquisto prima casa"} /></div>
       </div>
       <div className="modal-actions mt-6 flex justify-end gap-3">
         {voce && <BtnDanger onClick={onDelete} className="mr-auto">Elimina</BtnDanger>}

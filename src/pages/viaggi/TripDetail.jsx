@@ -333,7 +333,7 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
                     lead={<Dot color={c.colore} />}
                     title={e.note || c.nome}
                     meta={<span>{[c.nome, fmtDate(e.data), e.metodo].filter(Boolean).join(", ")}</span>}
-                    trailing={<span className="shrink-0 tabular-nums text-ink">{eur(e.importo)}</span>}
+                    trailing={<span className="shrink-0 text-body font-semibold leading-5 tabular-nums text-ink">{eur(e.importo)}</span>}
                   />
                 );
               })}

@@ -211,6 +211,8 @@ export const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c)
 
 /** "1 movimento", "3 movimenti". */
 export const quanti = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`;
+/** «a giugno», ma «ad aprile» e «ad agosto». */
+export const conA = (testo) => `${/^a/i.test(testo) ? "ad" : "a"} ${testo}`;
 
 /** La voce con il numero più alto di `{ chiave: numero }`, o null se nessuna stacca le altre: un pareggio non è un primato. */
 export function primoNetto(conteggi) {

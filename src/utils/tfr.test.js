@@ -166,3 +166,66 @@ test("i campi vuoti della busta mostrano quello che ci si aspetta di leggere", (
   assert.equal(s.anno, 466.26);
   assert.equal(stimaBusta({}, busta("", "2026-03"), OGGI).anno, QUOTA);
 });
+
+const arco = (jobId, da, a, altro) => {
+  const out = [];
+  for (let [y, m] = da.split("-").map(Number); `${y}-${String(m).padStart(2, "0")}` <= a; m === 12 ? (y++, m = 1) : m++) out.push(busta(jobId, `${y}-${String(m).padStart(2, "0")}`, altro));
+  return out;
+};
+
+test("l'arretrato non è rivalutazione nemmeno se il fondo al 31/12 si legge anni dopo la prima busta", () => {
+  const payslips = arco("beta", "2024-11", "2026-02");
+  payslips.at(-1).tfrFondo = 7800;
+  const conto = di(calcolaTfr({ jobs: [{ ...beta, assunzione: "2022-01-01" }], payslips }, OGGI), "beta");
+  assert.deepEqual(conto.anni.map((r) => r.totale - r.inizio - r.quota - r.rivalutazione).map(Math.round), [0, 0, 0]);
+  assert.ok(conto.anni[1].rivalutazione < 10, "solo la stima, non i 5.600 che c'erano già");
+  assert.equal(conto.anni[1].totale, 7800);
+  const totali = conto.serie.map((x) => x.totale);
+  assert.ok(totali.every((v, i) => !i || v - totali[i - 1] < 200), "il grafico non salta");
+  // dalla seconda lettura in poi la differenza è rivalutazione vera
+  payslips[2].tfrFondo = 5900;
+  assert.equal(di(calcolaTfr({ jobs: [{ ...beta, assunzione: "2022-01-01" }], payslips }, OGGI), "beta").anni[1].rivalutazione, 34.96);
+});
+
+test("dice i mesi senza busta nel mezzo, se la quota dell'anno non li copre già", () => {
+  const payslips = [...anno("beta", 2024), ...anno("beta", 2026, 1, 2)];
+  const mancanti = (jobs, buste) => di(calcolaTfr({ jobs, payslips: buste }, OGGI), "beta").mancanti;
+  const job = { ...beta, assunzione: "2024-01-01" };
+  assert.deepEqual([mancanti([job], payslips).length, mancanti([job], payslips)[0], mancanti([job], payslips).at(-1)], [12, "2025-01", "2025-12"]);
+  assert.deepEqual(mancanti([job], [...anno("beta", 2026, 1, 2), busta("beta", "2026-05", { tfrAnno: 800 })]), []);
+  assert.deepEqual(mancanti([{ ...job, fondoDal: "2025-01-01" }], payslips), [], "quelli del fondo li dice il fondo");
+});
+
+test("fondo: le buste non ancora inserite non fanno contare due volte i versamenti", () => {
+  const conBuste = (a) => calcolaTfr({ jobs: [jobFondo], payslips: anno("beta", 2026, 1, a), tfrEntries: [lettura("2026-07-31", 950, "2026-06")] }, OGGI).fondo;
+  assert.deepEqual(versamentiCompresi(conBuste(6), 1430, "2026-10-31"), { finoA: "2026-09", salto: 480, atteso: 466.26 });
+  assert.equal(versamentiCompresi(conBuste(6), 970, "2026-10-31").finoA, "2026-06");
+  assert.equal(versamentiCompresi(conBuste(9), 1900, "2027-01-20").finoA, "2026-12", "manca solo l'ultimo trimestre");
+  const letture = [lettura("2026-07-31", 950, "2026-06")];
+  assert.equal(versamentiCompresi({ contributi: [], letture }, 1430, "2026-10-31").finoA, "2026-09", "senza nessuna busta vale l'ultimo trimestre chiuso");
+  assert.equal(versamentiCompresi({ contributi: [], letture }, 900, "2026-10-31").finoA, "2026-06");
+});
+
+test("fondo senza versamenti conosciuti: il valore non è tutto rendimento", () => {
+  const { fondo } = calcolaTfr({ jobs: [beta], payslips: anno("beta", 2026), tfrEntries: [lettura("2026-10-31", 950, "2026-09")] }, OGGI);
+  assert.deepEqual([fondo.totale, fondo.versato, fondo.rendimento], [950, null, null]);
+});
+
+test("nel mese del cambio i contributi al fondo sono solo della busta che li ha", () => {
+  const nuovo = { ...beta, fondoDal: "2025-10-07", fondoMio: 1 };
+  const payslips = [busta("alfa", "2025-10"), busta("beta", "2025-10")];
+  assert.equal(stimaBusta({ jobs: [alfa, nuovo], payslips }, payslips[0], OGGI).contributi, null);
+  assert.equal(stimaBusta({ jobs: [alfa, nuovo], payslips }, payslips[1], OGGI).contributi.mio, 20);
+});
+
+test("TFR ricevuto da un contratto senza buste: non è un conguaglio", () => {
+  const t = calcolaTfr({ jobs: [alfa], tfrEntries: [{ id: "l", mese: "2025-11", tipo: "liquidazione", jobId: "alfa", data: "2025-11-10", lordo: 1600, netto: 1230 }] }, OGGI);
+  assert.deepEqual([di(t, "alfa").chiuso.conguaglio, di(t, "alfa").anni[0].rivalutazione, t.totale], [0, 0, 0]);
+});
+
+test("fondo: la tredicesima si scrive netta, i contributi si calcolano sul suo lordo", () => {
+  const job = { ...jobFondo, fondoMio: 1 };
+  const contributo = (altro) => calcolaTfr({ jobs: [job], payslips: [busta("beta", "2026-12", altro)] }, OGGI).fondo.contributi[0].mio;
+  assert.equal(contributo({ trattenute: 500, tredicesima: 1500 }), 40, "1.500 netti sono 2.000 lordi");
+  assert.equal(contributo({ trattenute: 2500, tredicesima: 1500 }), 50, "trattenute oltre lo stipendio: al massimo il doppio");
+});
