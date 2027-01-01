@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
 import { eur, fmtDate, todayISO } from "../../utils/helpers";
-import { contrattoInCorso } from "../../hooks/useCarriera";
+import { contrattoInCorso } from "../../utils/contratti";
 import { Card } from "../../components/ui/Card";
 import { BtnModifica, BtnPrimary } from "../../components/ui/Buttons";
 import { Chip, EmptyState } from "../../components/ui/Typography";

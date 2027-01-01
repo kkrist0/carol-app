@@ -19,6 +19,40 @@ const SERIE = [
   ["trattBase", "Trattenute base", "var(--down)"],
 ];
 
+function RigaBusta({ m, b, azienda, onClick }) {
+  const nome = labelMk(m.mk).split(" ")[0];
+  return (
+    <div className={`relative flex items-center gap-3 rounded-xl px-2 py-3 ${m.futuro ? "opacity-40" : "hover:bg-field-muted"}`}>
+      {!m.futuro && (
+        <button type="button" onClick={onClick} aria-label={`${b.id ? "Modifica" : "Inserisci"} la busta di ${nome}${azienda ? `, ${azienda}` : ""}`} className="absolute inset-0 rounded-xl" />
+      )}
+      <span className="w-16 shrink-0 text-sm text-ink sm:w-24">{nome}</span>
+      {b.id ? (
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-ink">
+            <span className="whitespace-nowrap">
+              <span className="mr-2 text-xs text-muted">Netto:</span>
+              <b className="font-display text-base tabular-nums">{eur(nettoTotale(b))}</b>
+            </span>
+            {b.lordo > 0 && <span className="whitespace-nowrap text-xs text-muted">lordo {eur(b.lordo)}</span>}
+          </p>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+            {azienda && <span className="text-muted">{azienda}</span>}
+            {b.bonus > 0 && <span className="text-warn">bonus {eur(b.bonus)}</span>}
+            {b.tredicesima > 0 && <span>13ª</span>}
+            {b.quattordicesima > 0 && <span>14ª</span>}
+            {b.straordinari > 0 && <span className="text-accent-ink">straordinari {eur(b.straordinari)}</span>}
+            {b.auto && <span className="text-muted">generata</span>}
+          </p>
+        </div>
+      ) : (
+        <span className="min-w-0 flex-1 text-xs text-muted">{m.futuro ? "—" : `Da inserire${azienda ? `, ${azienda}` : ""}`}</span>
+      )}
+      {!m.futuro && <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />}
+    </div>
+  );
+}
+
 export function SezioneStipendio({
   st,
   anno,
@@ -207,38 +241,12 @@ export function SezioneStipendio({
           </div>
         </div>
         <div className="divide-y divide-line">
-          {st.mesiAnno.map((m) => {
-            const b = m.busta;
-            const nome = labelMk(m.mk).split(" ")[0];
-            return (
-              <div key={m.mk} className={`relative flex items-center gap-3 rounded-xl px-2 py-3 ${m.futuro ? "opacity-40" : "hover:bg-field-muted"}`}>
-                {!m.futuro && (
-                  <button type="button" onClick={() => setBustaEdit(b || { mese: m.mk })} aria-label={b ? `Modifica la busta di ${nome}` : `Inserisci la busta di ${nome}`} className="absolute inset-0 rounded-xl" />
-                )}
-                <span className="w-16 shrink-0 text-sm text-ink sm:w-24">{nome}</span>
-                {b ? (
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-ink">
-                      <span className="whitespace-nowrap">
-                        <span className="mr-2 text-xs text-muted">Netto:</span>
-                        <b className="font-display text-base tabular-nums">{eur(nettoTotale(b))}</b>
-                      </span>
-                      {b.lordo > 0 && <span className="whitespace-nowrap text-xs text-muted">lordo {eur(b.lordo)}</span>}
-                    </p>
-                    <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                      {b.bonus > 0 && <span className="text-warn">bonus {eur(b.bonus)}</span>}
-                      {b.tredicesima > 0 && <span>13ª</span>}
-                      {b.quattordicesima > 0 && <span>14ª</span>}
-                      {b.straordinari > 0 && <span className="text-accent-ink">straordinari {eur(b.straordinari)}</span>}
-                      {b.auto && <span className="text-muted">generata</span>}
-                    </p>
-                  </div>
-                ) : (
-                  <span className="min-w-0 flex-1 text-xs text-muted">{m.futuro ? "—" : "Da inserire"}</span>
-                )}
-                {!m.futuro && <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />}
-              </div>
-            );
+          {st.mesiAnno.flatMap((m) => {
+            // nel mese in cui cambi azienda le buste sono due: se ne manca una, si vede
+            const cambio = m.buste.length && !m.futuro ? st.jobs.filter((j) => [j.assunzione, j.fine].some((d) => d?.startsWith(m.mk)) && !m.buste.some((b) => b.jobId === j.id)) : [];
+            const piuDiUna = m.buste.length + cambio.length > 1;
+            const voci = m.buste.length ? [...m.buste, ...cambio.map((j) => ({ mese: m.mk, jobId: j.id }))] : [{ mese: m.mk }];
+            return voci.map((b) => <RigaBusta key={b.id || `${m.mk}-${b.jobId}`} m={m} b={b} azienda={piuDiUna && st.jobById[b.jobId]?.azienda} onClick={() => setBustaEdit(b)} />);
           })}
         </div>
       </Card>

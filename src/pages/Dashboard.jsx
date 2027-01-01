@@ -197,7 +197,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
   const patrimonioComponents = [
     { key: "liquidi", label: "Liquidità", val: componentValues.liquidi || 0, color: "#8B9DF9" },
     { key: "investimenti", label: "Investimenti", val: componentValues.investimenti || 0, color: "var(--accent)" },
-    { key: "tfr", label: "TFR", val: componentValues.tfr || 0, color: "#5EEAD4" },
+    { key: "tfr", label: carrieraStats.tfr.fondo ? "TFR e fondo pensione" : "TFR", val: componentValues.tfr || 0, color: "#5EEAD4" },
     { key: "crediti", label: "Crediti", val: componentValues.crediti || 0, color: "#FDBA74" },
   ];
   const activeComponents = patrimonioComponents.filter((item) => patrimonioToggles[item.key]);

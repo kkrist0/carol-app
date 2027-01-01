@@ -16,12 +16,12 @@ Le informazioni che riguardano il denaro sono di solito sparse tra app della ban
 
 | Domanda | Risposta dell'app |
 | --- | --- |
-| Quanto vale il patrimonio oggi? | Liquidità, investimenti, TFR e crediti, sommati o separati |
+| Quanto vale il patrimonio oggi? | Liquidità, investimenti, TFR con fondo pensione e crediti, sommati o separati |
 | Dove sono finiti i soldi questo mese? | Spese per categoria, conto e giorno |
 | I limiti prefissati sono rispettati? | Budget mensili e obiettivi di risparmio |
 | Cosa c'è da pagare e cosa da ricevere? | Scadenze ricorrenti e crediti aperti |
 | Cosa è rimasto in sospeso? | Wishlist di acquisti, luoghi, film, serie e libri |
-| Come sta andando il lavoro? | Buste paga, confronto con l'anno precedente, TFR accumulato |
+| Come sta andando il lavoro? | Buste paga, confronto con l'anno precedente, TFR di ogni azienda e fondo pensione |
 
 ### A chi si rivolge
 
@@ -219,7 +219,13 @@ Le quotazioni sono in euro, provengono da servizi esterni e non sono garantite i
 
 Contratti, buste paga e TFR, con il netto percepito nell'anno e il confronto sugli stessi mesi dell'anno precedente. È una sezione informativa, che non modifica i conti: dopo aver salvato una busta, «Registra l'entrata» apre il movimento già compilato; TFR, tasse e contributi sono **stime**.
 
-![Lavoro: andamento dello stipendio e TFR](docs/screenshots/lavoro.png)
+![Lavoro: andamento dello stipendio](docs/screenshots/lavoro.png)
+
+Il **TFR** è diviso per azienda e si stima dalle buste. Quando la busta riporta il fondo al 31/12 e la quota dell'anno, basta copiarli ogni tanto e prendono il posto delle stime. A fine rapporto il TFR resta «da ricevere» finché non si registra il saldo, lordo e netto, mentre quello della nuova azienda cresce per conto suo, anche nello stesso mese.
+
+Se il TFR va a un **fondo pensione**, nel contratto si indicano la data di adesione e le percentuali di contributo. Si aggiorna il valore letto sul sito del fondo; l'app aggiunge i versamenti non ancora arrivati e calcola il rendimento.
+
+![Lavoro: TFR di due aziende e fondo pensione](docs/screenshots/lavoro-tfr.png)
 
 ### Viaggi
 

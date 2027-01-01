@@ -30,7 +30,8 @@ export function normalize(d) {
   delete d.accountTypes;
   d.trips.forEach((trip) => delete trip.syncFinanza);
 
-  if (!d.jobs) d.jobs = [];
+  // l'interruttore "TFR in azienda" è diventato la data di adesione al fondo pensione
+  d.jobs = (d.jobs || []).map(({ tfrInAzienda, ...j }) => (tfrInAzienda === false && !j.fondoDal ? { ...j, fondoDal: j.assunzione || "" } : j));
   if (!d.payslips) d.payslips = [];
   if (!d.tfrEntries) d.tfrEntries = [];
   delete d.documenti;

@@ -3,7 +3,7 @@ import { eur, todayISO, uid } from "../../utils/helpers";
 import { BtnPrimary, BtnGhost, BtnDanger } from "../../components/ui/Buttons";
 import { Input, Interruttore, Select, Label } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
-import { quotaTfrAnnua } from "../../hooks/useCarriera";
+import { quotaTfrAnnua } from "../../utils/tfr";
 
 export function JobModal({ open, job, onClose, onSave, onDelete }) {
   const [f, setF] = useState(null);
@@ -23,7 +23,10 @@ export function JobModal({ open, job, onClose, onSave, onDelete }) {
       mensilita: j.mensilita ?? 13,
       netto: j.netto ?? "",
       lordo: j.lordo ?? "",
-      tfrInAzienda: j.tfrInAzienda !== false,
+      fondo: Boolean(j.fondoDal),
+      fondoDal: j.fondoDal || "",
+      fondoMio: j.fondoMio || "",
+      fondoAzienda: j.fondoAzienda || "",
       note: j.note || "",
     });
   }, 0);
@@ -147,9 +150,26 @@ export function JobModal({ open, job, onClose, onSave, onDelete }) {
             l'anno, circa {eur(quotaTfrAnnua(ralNum) / 12)} al mese.
           </p>
         )}
-        <Interruttore checked={f.tfrInAzienda} onChange={(v) => set("tfrInAzienda", v)}>
-          TFR lasciato in azienda (se destinato a un fondo pensione, disattiva)
+        <Interruttore checked={f.fondo} onChange={(v) => setF((x) => ({ ...x, fondo: v, fondoDal: x.fondoDal || x.assunzione }))}>
+          Il TFR va a un fondo pensione
         </Interruttore>
+        {f.fondo && (
+          <div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <Label>Dal</Label>
+                <Input type="date" required value={f.fondoDal} onChange={(e) => set("fondoDal", e.target.value)} />
+              </div>
+              {[["fondoMio", "Contributo mio %"], ["fondoAzienda", "Contributo azienda %"]].map(([k, label]) => (
+                <div key={k}>
+                  <Label>{label}</Label>
+                  <Input type="number" inputMode="decimal" min="0" max="100" step="0.01" placeholder="0" value={f[k]} onChange={(e) => set(k, e.target.value)} />
+                </div>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-muted">Il TFR maturato prima di quella data resta in azienda. Le percentuali si calcolano sul lordo; in ogni busta puoi correggere la cifra.</p>
+          </div>
+        )}
         <div>
           <Label>Note</Label>
           <Input
@@ -165,14 +185,18 @@ export function JobModal({ open, job, onClose, onSave, onDelete }) {
         <BtnPrimary
           onClick={() => {
             if (!f.azienda.trim() || !f.ruolo.trim()) return;
+            const { fondo, ...campi } = f;
             onSave({
-              ...f,
+              ...campi,
               id: f.id || uid(),
               azienda: f.azienda.trim(),
               ruolo: f.ruolo.trim(),
               ral: Number(f.ral) || 0,
               netto: Number(f.netto) || 0,
               lordo: Number(f.lordo) || 0,
+              fondoDal: fondo ? f.fondoDal : "",
+              fondoMio: fondo ? Number(f.fondoMio) || 0 : 0,
+              fondoAzienda: fondo ? Number(f.fondoAzienda) || 0 : 0,
             });
           }}
         >

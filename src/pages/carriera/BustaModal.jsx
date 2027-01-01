@@ -1,24 +1,29 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { eur, labelMk, parseMk, mkOf, todayISO, uid } from "../../utils/helpers";
-import { contrattoDelMese } from "../../hooks/useCarriera";
+import { contrattoDelMese } from "../../utils/contratti";
+import { scritto, stimaBusta } from "../../utils/tfr";
 import { BtnPrimary, BtnGhost, BtnDanger } from "../../components/ui/Buttons";
 import { Input, Select, Label } from "../../components/ui/Forms";
 import Modal from "../../components/ui/Modal";
 import { MESI } from "../../config/constants";
 
-export function BustaModal({ busta, jobs, anno, onClose, onSave, onDelete }) {
+export function BustaModal({ busta, data, jobs, anno, onClose, onSave, onDelete }) {
   const [f, setF] = useState(() => {
     const b = busta;
     const mese = b.mese || mkOf(anno, new Date().getMonth());
     // busta nuova: contratto e RAL si compilano da soli
-    const job = b.id ? null : contrattoDelMese(jobs, mese, todayISO());
+    const job = b.id ? null : jobs.find((j) => j.id === b.jobId) || contrattoDelMese(jobs, mese, todayISO());
     return {
       id: b.id || uid(),
       jobId: b.jobId || job?.id || jobs[0]?.id || "",
       mese,
       ral: b.ral ?? (job?.ral || ""),
-      tfr: b.tfr ?? "",
+      tfr: b.tfr || "",
+      tfrFondo: b.tfrFondo ?? "",
+      tfrAnno: b.tfrAnno ?? "",
+      fondoMio: b.fondoMio ?? "",
+      fondoAzienda: b.fondoAzienda ?? "",
       lordo: b.lordo ?? "",
       bonus: b.bonus ?? "",
       straordinari: b.straordinari ?? "",
@@ -29,7 +34,7 @@ export function BustaModal({ busta, jobs, anno, onClose, onSave, onDelete }) {
       note: b.note || "",
     };
   });
-  const [showExtra, setShowExtra] = useState(() => Boolean(busta.bonus || busta.straordinari || busta.rimborsi || busta.tredicesima || busta.quattordicesima || busta.note));
+  const [showExtra, setShowExtra] = useState(() => Boolean(busta.tfr || scritto(busta.fondoMio) || scritto(busta.fondoAzienda) || busta.bonus || busta.straordinari || busta.rimborsi || busta.tredicesima || busta.quattordicesima || busta.note));
 
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const num = (v) => Number(v) || 0;
@@ -48,7 +53,16 @@ export function BustaModal({ busta, jobs, anno, onClose, onSave, onDelete }) {
 
   const { y, m } = parseMk(f.mese);
 
-  const campo = (k, label) => (
+  const facoltativo = (v) => (scritto(v) ? Number(v) : null);
+  // nei campi vuoti si legge quanto si aspetta l'app: se la busta dice altro, basta scriverlo
+  const stima = useMemo(() => {
+    const num = (v) => Number(v) || 0;
+    return stimaBusta(data, { id: f.id, jobId: f.jobId, mese: f.mese, ral: num(f.ral), lordo: num(f.lordo), tredicesima: num(f.tredicesima), quattordicesima: num(f.quattordicesima), tfr: num(f.tfr) }, todayISO());
+  }, [data, f.id, f.jobId, f.mese, f.ral, f.lordo, f.tredicesima, f.quattordicesima, f.tfr]);
+  const correzione = (data.tfrEntries || []).find((t) => !t.tipo && t.mese === f.mese && t.maturato > 0);
+  const circa = (v) => (v > 0 ? `circa ${v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "0,00");
+
+  const campo = (k, label, placeholder = "0,00") => (
     <div key={k}>
       <Label>{label} €</Label>
       <Input
@@ -57,7 +71,7 @@ export function BustaModal({ busta, jobs, anno, onClose, onSave, onDelete }) {
         step="0.01"
         required={k === "lordo"}
         min={k === "lordo" ? "0" : undefined}
-        placeholder="0,00"
+        placeholder={placeholder}
         value={f[k]}
         onChange={(e) => set(k, e.target.value)}
       />
@@ -128,6 +142,15 @@ export function BustaModal({ busta, jobs, anno, onClose, onSave, onDelete }) {
           {campo("trattenute", "Trattenute")}
         </div>
 
+        <fieldset>
+          <legend className="text-sm font-semibold text-ink">TFR, come scritto in busta</legend>
+          <p className="mb-3 mt-1 text-xs text-muted">Bastano ogni tanto: gli altri mesi li stima l&apos;app.</p>
+          <div className="grid grid-cols-2 items-end gap-4">
+            {campo("tfrFondo", `Fondo al 31/12/${y - 1}`, circa(stima.fondo))}
+            {campo("tfrAnno", `Quota ${y}`, circa(stima.anno))}
+          </div>
+        </fieldset>
+
         <div className="pt-2">
           <button
             type="button"
@@ -158,9 +181,11 @@ export function BustaModal({ busta, jobs, anno, onClose, onSave, onDelete }) {
                   <Input type="number" inputMode="decimal" placeholder="es. 34000" value={f.ral} onChange={(e) => set("ral", e.target.value)} />
                 </div>
                 <div>
-                  {campo("tfr", "TFR maturato nel mese")}
-                  <p className="mt-1 text-xs leading-tight text-muted">Se vuoto, calcolato in automatico.</p>
+                  {campo("tfr", "Quota TFR del solo mese")}
+                  <p className="mt-1 text-xs leading-tight text-muted">{correzione ? `Ora vale la correzione a mano di ${eur(correzione.maturato)}: scrivi una cifra per sostituirla.` : "Solo se la busta non riporta la quota dell'anno."}</p>
                 </div>
+                {stima.contributi && campo("fondoMio", "Al fondo pensione, mio", circa(stima.contributi.mio))}
+                {stima.contributi && campo("fondoAzienda", "Al fondo pensione, azienda", circa(stima.contributi.azienda))}
                 <div className="col-span-2">
                   <Label>Note</Label>
                   <Input placeholder="es. permessi non retribuiti" value={f.note} onChange={(e) => set("note", e.target.value)} />
@@ -194,6 +219,10 @@ export function BustaModal({ busta, jobs, anno, onClose, onSave, onDelete }) {
               note: f.note,
               ral: num(f.ral),
               tfr: num(f.tfr),
+              tfrFondo: facoltativo(f.tfrFondo),
+              tfrAnno: facoltativo(f.tfrAnno),
+              fondoMio: facoltativo(f.fondoMio),
+              fondoAzienda: facoltativo(f.fondoAzienda),
               lordo: num(f.lordo),
               netto: nettoCalcolato,
               bonus: num(f.bonus),

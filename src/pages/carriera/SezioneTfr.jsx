@@ -1,146 +1,179 @@
-import { ResponsiveContainer, ComposedChart, Area, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip } from "recharts";
-import { eur, mkOf } from "../../utils/helpers";
+import { ResponsiveContainer, AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip } from "recharts";
+import { eur, fmtDate, labelMk, labelMkShort } from "../../utils/helpers";
+import { nelFondo } from "../../utils/tfr";
 import { Card } from "../../components/ui/Card";
-import { BtnGhost } from "../../components/ui/Buttons";
+import { BtnGhost, BtnModifica } from "../../components/ui/Buttons";
 import { Chip, EmptyState } from "../../components/ui/Typography";
 import { ChartTip } from "../../components/charts/ChartTip";
+import { Dettagli } from "../../components/ui/Dettagli";
+import { ListRow } from "../../components/ui/ListRow";
 import { StatGroup } from "../../components/ui/StatGroup";
-import { AXIS, CURSOR, GRID, AXIS_Y } from "../../components/charts/chartTheme";
+import { AXIS, GRID, AXIS_Y } from "../../components/charts/chartTheme";
 
-export function SezioneTfr({ st, anno, setTfrEdit }) {
-  const serieAnno = st.tfrSerie.filter((t) => t.mk.startsWith(String(anno)));
+const STATI = { corso: ["in corso", "up"], finito: ["da ricevere", "muted"], chiuso: ["ricevuto", "muted"] };
+const conSegno = (v) => `${v >= 0 ? "+" : ""}${eur(v)}`;
+
+/** Cifre affiancate dentro una scheda. voci: [[etichetta, cifra, nota, colore]] */
+const Cifre = ({ voci }) => (
+  <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 lg:grid-cols-4">
+    {voci.map(([nome, cifra, nota, tono = "text-ink"]) => (
+      <div key={nome} className="min-w-0">
+        <dt className="text-sm text-muted">{nome}</dt>
+        <dd className={`mt-1 break-words text-body font-semibold tabular-nums ${tono}`}>{cifra}</dd>
+        {nota && <dd className="mt-1 text-xs text-muted">{nota}</dd>}
+      </div>
+    ))}
+  </dl>
+);
+
+function SchedaFondo({ fondo, onLettura }) {
+  const { ultima, letture, inArrivo, versato, rendimento, mancanti } = fondo;
   return (
-    <div>
-      <div className="mb-4">
-        <StatGroup
-          items={[
-            { label: "TFR accantonato", value: eur(st.tfrTotale), hint: "al netto di anticipi", tone: "text-up" },
-            { label: `Maturato nel ${anno}`, value: eur(st.tfrMaturatoAnno), hint: `${serieAnno.length} mesi` },
-            { label: "Media mensile", value: eur(st.mediaTfrMese), hint: "ultimi 12 mesi" },
-            { label: "Anticipi e liquidazioni", value: eur(st.tfrAnticipi), hint: st.tfrAnticipi > 0 ? "già percepiti" : "nessuno" },
+    <Card className="p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-lg text-ink">Fondo pensione</h2>
+        <BtnGhost onClick={() => onLettura(null)}>Aggiorna valore</BtnGhost>
+      </div>
+      <Cifre
+        voci={[
+          ["Valore letto", ultima ? eur(ultima.valore) : "—", ultima ? `il ${fmtDate(ultima.data)}` : "ancora nessuno"],
+          ["In arrivo", eur(inArrivo), ultima ? `versamenti dopo ${labelMk(ultima.finoA).toLowerCase()}` : "maturato finora"],
+          ["Versato", versato === null || mancanti.length ? "—" : eur(versato), ultima && `fino a ${labelMk(ultima.finoA).toLowerCase()}`],
+          ["Rendimento", rendimento === null ? "—" : conSegno(rendimento), rendimento !== null && "valore meno versato", rendimento === null ? "text-ink" : rendimento >= 0 ? "text-up" : "text-down"],
+        ]}
+      />
+      {!ultima && <p className="mt-4 text-sm text-muted">Scrivi il valore che leggi sul sito del fondo: da lì l&apos;app ricava il rendimento.</p>}
+      {mancanti.length > 0 && (
+        <p className="mt-4 text-sm text-warn">
+          {mancanti.length === 1 ? `Manca la busta di ${labelMk(mancanti[0]).toLowerCase()}` : `Mancano ${mancanti.length} buste, da ${labelMk(mancanti[0]).toLowerCase()} a ${labelMk(mancanti.at(-1)).toLowerCase()}`}: il rendimento non si può calcolare. Aggiungile, oppure scrivi il totale versato nell&apos;ultima lettura.
+        </p>
+      )}
+      {letture.length > 0 && (
+        <Dettagli label={`Valori letti (${letture.length})`} className="mt-2">
+          <div className="divide-y divide-line">
+            {[...letture].reverse().map((l) => (
+              <ListRow key={l.id} title={fmtDate(l.data)} meta={`versamenti fino a ${labelMk(l.finoA).toLowerCase()}`} trailing={<span className="shrink-0 tabular-nums text-ink">{eur(l.valore)}</span>} onClick={() => onLettura(l)} />
+            ))}
+          </div>
+        </Dettagli>
+      )}
+    </Card>
+  );
+}
+
+function SchedaAzienda({ azienda, onRicevuto }) {
+  const { job, anni, ricevuti, chiuso, stato, totale } = azienda;
+  const nome = job?.azienda || "Contratto eliminato";
+  const ultimo = anni.at(-1);
+  const alFondo = nelFondo(job, "9999-12");
+  const [etichetta, tono] = STATI[stato];
+  return (
+    <Card className="p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <h2 className="min-w-0 break-words font-display text-lg text-ink">{nome}</h2>
+          <Chip tone={tono}>{etichetta}</Chip>
+        </div>
+        {!chiuso && <BtnGhost onClick={() => onRicevuto(azienda, null)}>TFR ricevuto</BtnGhost>}
+      </div>
+      {!chiuso && (
+        <Cifre
+          voci={[
+            [stato === "finito" ? "Da ricevere" : "In azienda", eur(totale), alFondo ? "maturato prima del fondo" : "lordo"],
+            [`Al 31/12/${ultimo.anno - 1}`, eur(ultimo.inizio)],
+            ...(alFondo && !ultimo.quota ? [] : [[`Quota ${ultimo.anno}`, eur(ultimo.quota)]]),
+            [`Rivalutazione ${ultimo.anno}`, eur(ultimo.rivalutazione), "stima"],
           ]}
         />
-      </div>
+      )}
+      {azienda.incompleto && !nelFondo(job, azienda.mesi[0].mk) && (
+        <p className="mt-4 text-sm text-warn">Mancano i mesi prima di {labelMk(azienda.mesi[0].mk).toLowerCase()}: apri una busta e scrivi il fondo al 31/12.</p>
+      )}
+      {ricevuti.length > 0 && (
+        <ul className="mt-2 divide-y divide-line">
+          {ricevuti.map((e) => (
+            <li key={`${e.id}-${e.tipo}`} className="flex items-center justify-between gap-3 py-2">
+              <div className="min-w-0 text-sm">
+                <p className="text-ink">{e.tipo === "anticipo" ? "Anticipo" : "Saldo"} {e.vecchia ? `di ${labelMk(e.mese).toLowerCase()}` : `del ${fmtDate(e.data)}`}</p>
+                <p className="mt-1 flex flex-wrap gap-x-3 text-muted">
+                  <span>lordo {eur(e.lordo)}</span>
+                  {e.netto !== null && <span>netto {eur(e.netto)}</span>}
+                  {chiuso?.id === e.id && e.tipo === "liquidazione" && Math.abs(chiuso.conguaglio) >= 0.01 && <span>{conSegno(chiuso.conguaglio)} rispetto alla stima</span>}
+                </p>
+              </div>
+              <BtnModifica nome={`il TFR ricevuto da ${nome}`} onClick={() => onRicevuto(azienda, e)} className="-mr-3" />
+            </li>
+          ))}
+        </ul>
+      )}
+      {anni.length > 0 && (
+        <Dettagli label="Anno per anno" className="mt-2">
+          <div className="divide-y divide-line">
+            {[...anni].reverse().map((r) => (
+              <ListRow
+                key={r.anno}
+                title={r.anno}
+                trailing={<span className="shrink-0 tabular-nums text-ink">{eur(r.totale)}</span>}
+                meta={<><span>quota {eur(r.quota)}</span><span>rivalutazione {eur(r.rivalutazione)}</span>{r.uscite > 0 && <span>ricevuto {eur(r.uscite)}</span>}</>}
+              />
+            ))}
+          </div>
+        </Dettagli>
+      )}
+    </Card>
+  );
+}
 
-      <Card className="p-4 sm:p-6 mb-4">
-        <h2 className="mb-1 font-display text-lg text-ink">Crescita del TFR</h2>
-        <p className="text-xs text-muted mb-4">
-          Quota annua = retribuzione ÷ 13,5, meno lo 0,5% per l'INPS, con
-          rivalutazione dell'1,5%. Ogni mese resta modificabile a mano.
-        </p>
+export function SezioneTfr({ st, onLettura, onRicevuto }) {
+  const { tfr, tfrSerie } = st;
+  const { fondo } = tfr;
+  const aziende = tfr.aziende.filter((a) => a.totale > 0 || a.ricevuti.length);
+  const anno = tfrSerie.at(-1)?.mk.slice(0, 4); // a gennaio, prima della prima busta, resta quello appena chiuso
+  const ricevuto = tfr.ricevuti.reduce((s, e) => s + e.lordo, 0);
+  if (!fondo && !aziende.length) {
+    return <Card className="p-4 sm:p-6"><EmptyState text="Ancora nessun TFR: si calcola dalle buste paga, che trovi in Stipendio." /></Card>;
+  }
+  return (
+    <div className="space-y-4">
+      <StatGroup
+        className={fondo ? undefined : "grid-cols-2 lg:grid-cols-3"}
+        items={[
+          ...(fondo ? [{ label: "TFR e fondo pensione", importo: tfr.totale, tone: "text-up" }, { label: "Nel fondo", importo: fondo.totale, hint: "compresi i versamenti in arrivo" }] : []),
+          { label: "In azienda", importo: tfr.inAzienda, hint: "al lordo delle tasse", tone: fondo ? undefined : "text-up" },
+          ...(fondo ? [] : [{ label: `Maturato nel ${anno}`, importo: tfrSerie.filter((t) => t.mk.startsWith(anno)).reduce((s, t) => s + t.maturato, 0) }]),
+          { label: "Già ricevuto", importo: ricevuto, hint: ricevuto > 0 ? "lordo" : "ancora niente" },
+        ]}
+      />
+
+      {fondo && <SchedaFondo fondo={fondo} onLettura={onLettura} />}
+      {aziende.map((a) => <SchedaAzienda key={a.id} azienda={a} onRicevuto={onRicevuto} />)}
+
+      <Card className="p-4 sm:p-6">
+        <h2 className="mb-4 font-display text-lg text-ink">Crescita</h2>
         <div className="h-52 sm:h-60">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart aria-label="TFR accumulato nel tempo" data={st.tfrSerie.slice(-36)}>
+            <AreaChart aria-label="TFR e fondo pensione nel tempo" data={tfrSerie.slice(-36)}>
               <CartesianGrid vertical={false} stroke={GRID} />
-              <XAxis
-                dataKey="mese"
-                {...AXIS}
-                minTickGap={20}
-              />
-              <YAxis
-                {...AXIS_Y}
-                width={48}
-              />
-              <Tooltip content={<ChartTip />} />
-              <Area
-                type="monotone"
-                dataKey="totale"
-                name="TFR accumulato"
-                stroke="var(--accent)"
-                strokeWidth={2.5}
-                fill="var(--accent)"
-                fillOpacity={0.12}
-                animationDuration={1000}
-              />
-            </ComposedChart>
+              <XAxis dataKey="mk" tickFormatter={labelMkShort} {...AXIS} minTickGap={20} />
+              <YAxis {...AXIS_Y} width={48} />
+              <Tooltip content={<ChartTip titolo={labelMk} />} />
+              {fondo && <Area type="linear" stackId="1" dataKey="fondo" name="Fondo pensione" stroke="var(--accent)" strokeWidth={2.5} fill="var(--accent)" fillOpacity={0.12} />}
+              <Area type="linear" stackId="1" dataKey="azienda" name="In azienda" stroke={fondo ? "var(--muted)" : "var(--accent)"} strokeWidth={2.5} fill={fondo ? "var(--muted)" : "var(--accent)"} fillOpacity={0.12} />
+            </AreaChart>
           </ResponsiveContainer>
         </div>
-      </Card>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="p-4 sm:p-6">
-          <h2 className="mb-4 font-display text-lg text-ink">Proiezione</h2>
-          <div className="h-44">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart aria-label="Proiezione del TFR" data={st.proiezione}>
-                <CartesianGrid vertical={false} stroke={GRID} />
-                <XAxis
-                  dataKey="anno"
-                  {...AXIS}
-                />
-                <YAxis
-                  {...AXIS_Y}
-                  width={48}
-                />
-                <Tooltip
-                  content={<ChartTip />}
-                  cursor={CURSOR}
-                />
-                <Bar
-                  dataKey="Stimato"
-                  fill="var(--muted)"
-                  maxBarSize={40}
-                  radius={[6, 6, 0, 0]}
-                  animationDuration={900}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <p className="text-xs text-muted mt-2">
-            Stima basata sulla media degli ultimi 12 mesi: indicativa, non una
-            previsione contrattuale.
-          </p>
-        </Card>
-
-        <Card className="p-4 sm:p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-display text-lg text-ink">Mese per mese · {anno}</h2>
-            <BtnGhost
-              onClick={() =>
-                setTfrEdit({ mese: mkOf(anno, new Date().getMonth()) })
-              }
-            >
-              Correggi mese
-            </BtnGhost>
-          </div>
-          <div className="space-y-1 max-h-64 overflow-y-auto pr-1">
-            {serieAnno.map((t) => (
-              <button
-                type="button"
-                key={t.mk}
-                aria-label={`Correggi il TFR di ${t.mese}`}
-                className="flex min-h-11 w-full items-center gap-2 rounded-xl p-2 text-left transition-colors hover:bg-field-muted"
-                onClick={() =>
-                  setTfrEdit({
-                    mese: t.mk,
-                    maturato: t.maturato,
-                    rivalutazione: t.rivalutazione,
-                    anticipo: t.anticipo,
-                    liquidazione: t.liquidazione,
-                  })
-                }
-              >
-                <span className="w-16 text-xs text-muted shrink-0">
-                  {t.mese}
-                </span>
-                <span className="text-xs text-ink tabular-nums flex-1">
-                  +{eur(t.maturato)}
-                </span>
-                {t.anticipo > 0 && <Chip tone="down">−{eur(t.anticipo)}</Chip>}
-                {t.manuale && (
-                  <span className="text-xs text-muted">manuale</span>
-                )}
-                <span className="text-xs text-ink tabular-nums">
-                  {eur(t.totale)}
-                </span>
-              </button>
+        {fondo && (
+          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+            {[["Fondo pensione", "var(--accent)"], ["In azienda", "var(--muted)"]].map(([nome, colore]) => (
+              <li key={nome} className="flex items-center gap-2"><span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: colore }} />{nome}</li>
             ))}
-            {!serieAnno.length && (
-              <EmptyState text="Nessun dato per quest'anno: inserisci le buste paga o correggi un mese." />
-            )}
-          </div>
-        </Card>
-      </div>
+          </ul>
+        )}
+        <p className="mt-4 text-xs text-muted">
+          La quota di ogni mese è la retribuzione divisa per 13,5, meno lo 0,5% per l&apos;INPS. La rivalutazione è stimata all&apos;1,5% l&apos;anno, tolte le tasse.
+          Le cifre scritte nelle buste prendono il posto delle stime.
+        </p>
+      </Card>
     </div>
   );
 }

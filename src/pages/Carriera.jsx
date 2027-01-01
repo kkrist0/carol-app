@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { labelMk, todayISO, uid } from "../utils/helpers";
 import { cents } from "../utils/finance";
-import { contrattoInCorso, mesiDaGenerare, nettoTotale, useCarrieraStats } from "../hooks/useCarriera";
+import { contrattoInCorso, mesiDaGenerare } from "../utils/contratti";
+import { nettoTotale, useCarrieraStats } from "../hooks/useCarriera";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card } from "../components/ui/Card";
 import { BtnPrimary } from "../components/ui/Buttons";
@@ -13,7 +14,8 @@ import { SezioneTfr } from "./carriera/SezioneTfr";
 import { SezioneContratti } from "./carriera/SezioneContratti";
 import { BustaModal } from "./carriera/BustaModal";
 import { GeneraAnnoModal } from "./carriera/GeneraAnnoModal";
-import { TfrModal } from "./carriera/TfrModal";
+import { FondoModal } from "./carriera/FondoModal";
+import { TfrRicevutoModal } from "./carriera/TfrRicevutoModal";
 import { JobModal } from "./carriera/JobModal";
 
 export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }) {
@@ -21,20 +23,25 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
   const [anno, setAnno] = useState(new Date().getFullYear());
   const [bustaEdit, setBustaEdit] = useState(null);
   const [jobEdit, setJobEdit] = useState(null);
-  const [tfrEdit, setTfrEdit] = useState(null);
+  const [ricevuto, setRicevuto] = useState(null); // null | { azienda, voce }
+  const [lettura, setLettura] = useState(null); // null | { voce }
   const [genOpen, setGenOpen] = useState(false);
   const st = useCarrieraStats(data, anno);
   const jobAttivo = contrattoInCorso(st.jobs, todayISO()) || st.jobs[0];
 
   const salvaBusta = (b) => {
     const nomeMese = labelMk(b.mese).toLowerCase();
-    if ((data.payslips || []).some((p) => p.mese === b.mese && p.id !== b.id)) {
-      notify(`C'è già una busta di ${nomeMese}: modifica quella`, { error: true });
+    // due buste nello stesso mese vanno bene solo se sono di due contratti: succede cambiando azienda
+    if ((data.payslips || []).some((p) => p.mese === b.mese && p.jobId === b.jobId && p.id !== b.id)) {
+      notify(`C'è già una busta di ${nomeMese}${st.jobs.length > 1 ? " per questo contratto" : ""}: modifica quella`, { error: true });
       return;
     }
     update((d) => {
       if (!d.payslips) d.payslips = [];
       const i = d.payslips.findIndex((x) => x.id === b.id);
+      // la quota del mese riscritta in busta prende il posto della vecchia correzione a mano
+      const corr = (d.tfrEntries || []).find((t) => !t.tipo && t.mese === b.mese);
+      if (corr && b.tfr !== (d.payslips[i]?.tfr || 0)) corr.maturato = 0;
       if (i >= 0) d.payslips[i] = b;
       else d.payslips.push({ ...b, id: b.id || uid() });
       d.payslips.sort((a, x) => a.mese.localeCompare(x.mese));
@@ -73,7 +80,7 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
       if (!d.payslips) d.payslips = [];
       const lordoMese = ral / mensilita;
       for (const mk of mesi) {
-        const esistente = d.payslips.find((p) => p.mese === mk);
+        const esistente = d.payslips.find((p) => p.mese === mk && (p.jobId === jobId || !st.jobById[p.jobId]));
         if (esistente && !sovrascrivi) continue;
         const rec = {
           id: esistente?.id || uid(),
@@ -109,18 +116,36 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
     });
   };
 
-  const salvaTfr = (t) => {
-    update((d) => {
-      if (!d.tfrEntries) d.tfrEntries = [];
-      const i = d.tfrEntries.findIndex((x) => x.mese === t.mese);
-      const rec = { ...t, id: t.id || uid(), manuale: true };
-      if (i >= 0) d.tfrEntries[i] = rec;
-      else d.tfrEntries.push(rec);
-      d.tfrEntries.sort((a, x) => a.mese.localeCompare(x.mese));
-      return d;
+  // `voce` nulla = elimina. Le vecchie correzioni del mese tenevano insieme tutto: da lì si toglie solo l'importo ricevuto.
+  const scriviTfr = (vecchia, voce) => update((d) => {
+    const lista = d.tfrEntries || [];
+    const i = vecchia ? lista.findIndex((x) => x.id === vecchia.id) : -1;
+    if (i >= 0 && vecchia.vecchia) lista[i][vecchia.tipo] = 0;
+    else if (i >= 0) lista.splice(i, 1);
+    if (voce) lista.push({ id: vecchia && !vecchia.vecchia ? vecchia.id : uid(), manuale: true, mese: voce.data.slice(0, 7), ...voce });
+    d.tfrEntries = lista.sort((a, b) => a.mese.localeCompare(b.mese));
+    return d;
+  });
+
+  const eliminaTfr = (vecchia, messaggio) => {
+    const prima = data.tfrEntries;
+    scriviTfr(vecchia, null);
+    notify(messaggio, { undo: () => { update((d) => { d.tfrEntries = structuredClone(prima); return d; }); notify("Ripristinato"); } });
+  };
+
+  const salvaRicevuto = (r) => {
+    const { azienda, voce } = ricevuto;
+    scriviTfr(voce, { ...r, jobId: azienda.id });
+    setRicevuto(null);
+    notify(r.tipo === "anticipo" ? "Anticipo del TFR salvato" : "TFR ricevuto salvato", !voce && r.netto > 0 && {
+      action: { label: "Registra l'entrata", run: () => setTxModal({ tipo: "entrata", importo: r.netto, data: r.data, note: `TFR ${azienda.job?.azienda || ""}`.trim() }) },
     });
-    setTfrEdit(null);
-    notify("Dato TFR aggiornato");
+  };
+
+  const salvaLettura = (l) => {
+    scriviTfr(lettura.voce, { ...l, tipo: "valore" });
+    setLettura(null);
+    notify("Valore del fondo pensione aggiornato");
   };
 
   const salvaJob = (j) => {
@@ -151,7 +176,7 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
       <PageHeader
         title="Lavoro"
         tabs={<Segmented label="Sezione" value={tab} onChange={setTab} options={[{ value: "stipendio", label: "Stipendio" }, { value: "tfr", label: "TFR" }, { value: "contratti", label: "Contratti" }]} />}
-        secondary={tab !== "contratti" && <PeriodStepper label={anno} onPrev={() => setAnno((y) => y - 1)} onNext={() => setAnno((y) => y + 1)} />}
+        secondary={tab === "stipendio" && <PeriodStepper label={anno} onPrev={() => setAnno((y) => y - 1)} onNext={() => setAnno((y) => y + 1)} />}
       />
       <p className="mb-4 text-sm text-muted">Buste paga e TFR non toccano i saldi dei conti. Il TFR può essere incluso nel Patrimonio dal Riepilogo.</p>
 
@@ -171,7 +196,7 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
           }}
         />
       )}
-      {tab === "tfr" && <SezioneTfr {...{ st, anno, setTfrEdit }} />}
+      {tab === "tfr" && <SezioneTfr st={st} onLettura={(voce) => setLettura({ voce })} onRicevuto={(azienda, voce) => setRicevuto({ azienda, voce })} />}
       {tab === "contratti" && (
         <SezioneContratti
           {...{ st, setJobEdit }}
@@ -182,6 +207,7 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
       {bustaEdit && (
         <BustaModal
           busta={bustaEdit}
+          data={data}
           jobs={st.jobs}
           anno={anno}
           onClose={() => setBustaEdit(null)}
@@ -198,12 +224,23 @@ export function CarrieraPage({ data, update, notify, setConfirmDlg, setTxModal }
           onGenera={generaAnno}
         />
       )}
-      <TfrModal
-        open={!!tfrEdit}
-        voce={tfrEdit}
-        onClose={() => setTfrEdit(null)}
-        onSave={salvaTfr}
-      />
+      {ricevuto && (
+        <TfrRicevutoModal
+          {...ricevuto}
+          onClose={() => setRicevuto(null)}
+          onSave={salvaRicevuto}
+          onDelete={() => { eliminaTfr(ricevuto.voce, "TFR ricevuto eliminato"); setRicevuto(null); }}
+        />
+      )}
+      {lettura && (
+        <FondoModal
+          fondo={st.tfr.fondo}
+          voce={lettura.voce}
+          onClose={() => setLettura(null)}
+          onSave={salvaLettura}
+          onDelete={() => { eliminaTfr(lettura.voce, "Valore letto eliminato"); setLettura(null); }}
+        />
+      )}
       <JobModal
         open={!!jobEdit}
         job={jobEdit}
