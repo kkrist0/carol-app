@@ -49,6 +49,16 @@ Il runtime delle Edge Functions fornisce `SUPABASE_URL` e `SUPABASE_ANON_KEY`. L
 
 I provider possono limitare o cambiare i propri endpoint e le quotazioni non sono garantite real-time. Verifica e rispetta i termini d'uso e di redistribuzione di Yahoo Finance prima di esporre pubblicamente il servizio.
 
+### Chiusura mensile del portafoglio
+
+La funzione `portfolio-close` salva il valore di fine mese di ogni portafoglio. La avvia il database (`pg_cron` e `pg_net`) ogni mattina dal 1° al 5 del mese, così recupera un giorno senza quotazioni e le operazioni registrate in ritardo. I valori scritti a mano non vengono toccati; se manca anche un solo prezzo il mese non si salva.
+
+```text
+supabase functions deploy portfolio-close
+```
+
+Non accetta sessioni utente (`verify_jwt = false` in `config.toml`): richiede una chiave propria, generata dalla migrazione e conservata in Supabase Vault, che dà accesso solo a questa funzione. Per avviarla subito, esegui dall'SQL Editor il comando salvato in `cron.job`. L'esito è nei log della funzione.
+
 ## 5. Loghi aziendali condivisi
 
 Logo.dev fornisce una **publishable key** da usare direttamente nel client: non è necessario un proxy Edge Function. Imposta `VITE_LOGODEV_TOKEN` nel `.env.local` per lo sviluppo e come **Actions repository variable** per GitHub Pages. La chiave viene inclusa nel bundle browser per contratto; eventuali limiti di utilizzo o restrizioni di dominio vanno configurati nel dashboard Logo.dev. Con la variabile presente, i loghi si attivano per tutti e la configurazione individuale viene nascosta; senza di essa, l'app autenticata indica che la configurazione condivisa è in attesa, mentre la modalità solo locale conserva la configurazione personale esistente.
@@ -113,7 +123,7 @@ supabase functions deploy mail-settings send-debt-reminder --use-api
 
 ### Metadata e schedulazione futura
 
-`remindersSent` è derivato da `reminder_logs` per ciascun credito e contiene `id`, `sentAt`, `provider`, `recipient` e `messageId`. Ogni log include `source` (`manual`/`scheduled`), `status`, `idempotency_key`, `scheduled_for` e l'array `credit_ids`. Oggi l'invio è solo manuale e non esistono job schedulati: `source` e `scheduled_for` restano per un futuro invio programmato, che chiamerà le stesse funzioni del riepilogo con il ruolo `service_role`.
+`remindersSent` è derivato da `reminder_logs` per ciascun credito e contiene `id`, `sentAt`, `provider`, `recipient` e `messageId`. Ogni log include `source` (`manual`/`scheduled`), `status`, `idempotency_key`, `scheduled_for` e l'array `credit_ids`. Oggi l'invio è solo manuale e nessun job lo programma: `source` e `scheduled_for` restano per un futuro invio programmato, che chiamerà le stesse funzioni del riepilogo con il ruolo `service_role`.
 
 ## Schema relazionale tipizzato
 

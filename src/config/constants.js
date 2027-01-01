@@ -12,7 +12,7 @@ export const ACCOUNT_TYPES = [
   "Buoni pasto",
   "Altro",
 ];
-// nota dei valori di fine mese salvati dall'app: distingue quelli scritti a mano
+// nota dei valori di fine mese salvati dal server (save_month_snapshot, stesso testo): distingue quelli scritti a mano
 export const SNAPSHOT_AUTO = "Autosalvataggio chiusura mercati";
 
 export const CATEGORY_GROUPS = ["Needs", "Wants", "Investimenti", "Entrate"];

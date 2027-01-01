@@ -213,6 +213,8 @@ Per ogni strumento si registrano acquisti, vendite e dividendi; l'app calcola va
 
 Le quotazioni sono in euro, provengono da servizi esterni e non sono garantite in tempo reale. Quelle di ETF e azioni richiedono un account collegato; il prezzo si può sempre inserire a mano.
 
+Con un account, a mese finito il valore del portafoglio si salva da solo, anche se l'app è chiusa; si può sempre correggere a mano.
+
 ![Investimenti: valore del portafoglio, rendimento e allocazione](docs/screenshots/investimenti.png)
 
 ### Lavoro

@@ -60,6 +60,7 @@ src/
   utils/         calcoli e normalizzazione dei dati
 supabase/functions/
   market-data          proxy delle quotazioni
+  portfolio-close      valore del portafoglio a fine mese, avviata dal database
   mail-settings        credenziali email, cifrate
   send-debt-reminder   invio dei promemoria
 ```

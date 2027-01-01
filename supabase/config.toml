@@ -9,3 +9,7 @@ verify_jwt = true
 
 [functions.send-debt-reminder]
 verify_jwt = true
+
+# la chiama il database con una chiave propria, non un utente
+[functions.portfolio-close]
+verify_jwt = false

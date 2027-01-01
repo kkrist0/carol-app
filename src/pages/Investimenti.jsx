@@ -16,6 +16,7 @@ import Modal from "../components/ui/Modal";
 import { ResponsiveContainer, ComposedChart, CartesianGrid, XAxis, YAxis, Tooltip, Area, Line, PieChart, Pie, Cell } from "recharts";
 import { usePortfolio } from "../hooks/usePortfolio";
 import { AREE, ETF_CATALOG, marketData, SETTORI, pct } from "../services/markets";
+import { supabaseConfigured } from "../services/supabase";
 import { Spinner } from "../components/ui/Spinner";
 import { ChartTip } from "../components/charts/ChartTip";
 import { AssetDetail } from "./investimenti/AssetDetail";
@@ -48,35 +49,6 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
     aggiornaTutti(staleQuotes(pf?.aperte || []), true);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (aggiornando || !pf || pf.valore <= 0) return;
-
-    // solo a chiusura del mese: in un altro giorno il portafoglio di oggi non è quello di allora
-    const now = new Date();
-    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    if (now.getDate() !== lastDay || now.getHours() < 18) return;
-    const mk = monthKey(now);
-    const hasSnapshot = (data.portfolioSnapshots || []).some((s) => s.mese === mk);
-    
-    if (!hasSnapshot) {
-      const timer = setTimeout(() => {
-        update((d) => {
-          if (!d.portfolioSnapshots) d.portfolioSnapshots = [];
-          if (!d.portfolioSnapshots.some((s) => s.mese === mk)) {
-            d.portfolioSnapshots.push({
-              mese: mk,
-              valore: pf.valore,
-              note: SNAPSHOT_AUTO
-            });
-            d.portfolioSnapshots.sort((a, b) => a.mese.localeCompare(b.mese));
-          }
-          return d;
-        });
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-  }, [pf, aggiornando, data.portfolioSnapshots, update]);
-
   const saveAsset = (a) => {
     update((d) => { 
       if (!d.assets) d.assets = []; 
@@ -102,7 +74,8 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
     const valore = snapshot?.valore ?? (riga?.stima ? "" : riga?.Valore);
     setSnapshotMonth(mk);
     setSnapshotValue(valore ? String(valore).replace(".", ",") : "");
-    setSnapshotNote(snapshot?.note || "");
+    // salvato da qui diventa un valore scritto a mano, che il server non aggiorna più
+    setSnapshotNote(snapshot && snapshot.note !== SNAPSHOT_AUTO ? snapshot.note || "" : "");
     setSnapshotModalOpen(true);
   };
 
@@ -118,7 +91,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
   const mk = itemData?.mese;
   if (!mk) return;
   if (mesiValutabili.includes(mk)) apriValutazione(mk);
-  else notify("Il mese in corso si salva da solo l'ultimo giorno, dopo le 18.");
+  else notify(supabaseConfigured ? "Il mese in corso si salva da solo, appena è finito." : "Il mese in corso si registra dall'ultimo giorno.");
   };
 
   const delTrade = (id) => {
@@ -332,7 +305,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                     </ResponsiveContainer>
                   </div>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                    <p className="min-w-0 flex-1 basis-48 text-xs text-muted">L'ultimo giorno del mese il valore si salva da solo. I mesi passati si registrano o correggono a mano.</p>
+                    <p className="min-w-0 flex-1 basis-48 text-xs text-muted">{supabaseConfigured ? "A mese finito il valore si salva da solo, anche ad app chiusa. Puoi sempre correggerlo a mano." : "Il valore di ogni mese finito si registra a mano."}</p>
                     {mesiValutabili.length > 0 && <BtnGhost onClick={() => apriValutazione(mesiValutabili.at(-1))}>Registra valore del mese</BtnGhost>}
                   </div>
                   {(pf?.portfolioSnapshots || []).length > 0 && (
