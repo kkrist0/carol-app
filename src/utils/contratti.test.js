@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { contrattiRecenti, contrattoInCorso, contrattoDelMese, mesiDaGenerare, meseDaInserire } from "./contratti.js";
+import { contrattiRecenti, contrattoInCorso, contrattoDelMese, mesiDaGenerare, meseDaInserire, oltreStipendio } from "./contratti.js";
 
 const primo = { id: "primo", assunzione: "2024-10-01", fine: "2025-10-06" };
 const secondo = { id: "secondo", assunzione: "2025-10-07", fine: "2026-09-15" };
@@ -50,4 +50,24 @@ test("la busta nuova propone il mese che manca nell'anno che si guarda", () => {
   assert.equal(meseDaInserire(anno(2026), jobs, 2026, oggi), "2027-01", "anno completo: il mese in corso");
   assert.equal(meseDaInserire([...anno(2026), ...buste("2027-01")], jobs, 2027, oggi), "2027-02", "anche quello c'è già: il prossimo");
   assert.equal(meseDaInserire(anno(2025, 3), [], 2025, oggi), "2025-04", "senza contratti");
+});
+
+test("buoni pasto: ogni busta vale con il suo valore, anche se poi il contratto cambia", () => {
+  const payslips = [
+    { mese: "2026-01", jobId: "secondo", buoniPasto: 20, valoreBuono: 7 },
+    { mese: "2026-02", jobId: "secondo", buoniPasto: 18, valoreBuono: 8 },
+    { mese: "2026-03", jobId: "secondo" },
+    { mese: "2025-12", jobId: "secondo", buoniPasto: 10, valoreBuono: 7 },
+  ];
+  assert.deepEqual(oltreStipendio([{ ...secondo, buonoPasto: 8 }], payslips, 2026), { buoni: { numero: 38, valore: 284 }, benefit: [] });
+  assert.equal(oltreStipendio([secondo], payslips, 2024), null, "niente da mostrare");
+});
+
+test("benefit: importo del contratto o dell'anno, quanto resta, solo negli anni in cui il contratto è attivo", () => {
+  const job = { ...secondo, benefitNome: "Buoni acquisto", benefitAnnuo: 250, benefitAnni: { 2025: { importo: 100, usato: 100 }, 2026: { importo: 250, usato: 149.9 } } };
+  const voce = (anno) => oltreStipendio([job], [], anno)?.benefit.map(({ nome, importo, usato, resta }) => [nome, importo, usato, resta]);
+  assert.deepEqual(voce(2026), [["Buoni acquisto", 250, 149.9, 100.1]]);
+  assert.deepEqual(voce(2025), [["Buoni acquisto", 100, 100, 0]], "l'importo di quell'anno, non quello di oggi");
+  assert.equal(voce(2027), undefined, "contratto finito nel 2026");
+  assert.deepEqual(oltreStipendio([{ ...terzo, benefitAnnuo: 250 }], [], 2027).benefit.map((b) => [b.nome, b.usato, b.resta]), [["Benefit", 0, 250]]);
 });

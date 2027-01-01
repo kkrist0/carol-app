@@ -164,6 +164,7 @@ function contoFondo(contributi, letture, aziende) {
 
 /** Le mensilità extra si scrivono nette: al lordo si risale con il rapporto della stessa busta, al massimo il doppio (un conguaglio lo falserebbe). */
 function daNettoALordo(busta) {
+  if (busta.mensilitaLorde) return 1;
   const lordo = lordoTotale(busta);
   return lordo > 0 ? Math.min(2, lordo / Math.max(1, lordo - (busta.trattenute || 0))) : 1;
 }

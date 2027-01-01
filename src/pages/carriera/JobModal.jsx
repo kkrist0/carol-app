@@ -22,6 +22,10 @@ export function JobModal({ job, jobs, onClose, onSave, onDelete }) {
     fondoDal: job.fondoDal || "",
     fondoMio: job.fondoMio || "",
     fondoAzienda: job.fondoAzienda || "",
+    buonoPasto: job.buonoPasto || "",
+    benefitNome: job.benefitNome || "",
+    benefitAnnuo: job.benefitAnnuo || "",
+    benefitAnni: job.benefitAnni || {},
     note: job.note || "",
   }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -175,12 +179,26 @@ export function JobModal({ job, jobs, onClose, onSave, onDelete }) {
             <p className="mt-2 text-xs text-muted">Il TFR maturato prima di quella data resta in azienda. Le percentuali si calcolano sul lordo; in ogni busta puoi correggere la cifra.</p>
           </div>
         )}
+        <div className="grid grid-cols-2 items-end gap-4 sm:grid-cols-3">
+          <div>
+            <Label>Buono pasto €</Label>
+            <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="es. 8" value={f.buonoPasto} onChange={(e) => set("buonoPasto", e.target.value)} />
+          </div>
+          <div>
+            <Label>Benefit annuo €</Label>
+            <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="es. 250" value={f.benefitAnnuo} onChange={(e) => set("benefitAnnuo", e.target.value)} />
+          </div>
+          <div className="max-sm:col-span-2">
+            <Label>Nome del benefit</Label>
+            <Input placeholder="es. Buoni acquisto" value={f.benefitNome} onChange={(e) => set("benefitNome", e.target.value)} />
+          </div>
+        </div>
         <div>
           <Label>Note</Label>
           <Input
             value={f.note}
             onChange={(e) => set("note", e.target.value)}
-            placeholder="benefit, welfare, smart working…"
+            placeholder="es. smart working, orario"
           />
         </div>
       </div>
@@ -202,6 +220,9 @@ export function JobModal({ job, jobs, onClose, onSave, onDelete }) {
               fondoDal: fondo ? f.fondoDal : "",
               fondoMio: fondo ? Number(f.fondoMio) || 0 : 0,
               fondoAzienda: fondo ? Number(f.fondoAzienda) || 0 : 0,
+              buonoPasto: Number(f.buonoPasto) || 0,
+              benefitNome: f.benefitNome.trim(),
+              benefitAnnuo: Number(f.benefitAnnuo) || 0,
             });
           }}
         >

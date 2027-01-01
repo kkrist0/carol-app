@@ -228,4 +228,5 @@ test("fondo: la tredicesima si scrive netta, i contributi si calcolano sul suo l
   const contributo = (altro) => calcolaTfr({ jobs: [job], payslips: [busta("beta", "2026-12", altro)] }, OGGI).fondo.contributi[0].mio;
   assert.equal(contributo({ trattenute: 500, tredicesima: 1500 }), 40, "1.500 netti sono 2.000 lordi");
   assert.equal(contributo({ trattenute: 2500, tredicesima: 1500 }), 50, "trattenute oltre lo stipendio: al massimo il doppio");
+  assert.equal(contributo({ trattenute: 1000, tredicesima: 2000, mensilitaLorde: true }), 40, "già al lordo: nessuna conversione");
 });

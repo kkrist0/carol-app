@@ -25,7 +25,6 @@ const SERIE = [
 
 function RigaBusta({ mk, b, azienda, onClick }) {
   const dettagli = [
-    azienda,
     b.id && lordoTotale(b) > 0 && `lordo ${eur(lordoTotale(b))}`,
     b.bonus > 0 && `bonus ${eur(b.bonus)}`,
     b.straordinari > 0 && `straordinari ${eur(b.straordinari)}`,
@@ -35,7 +34,7 @@ function RigaBusta({ mk, b, azienda, onClick }) {
   ].filter(Boolean);
   return (
     <ListRow
-      title={labelMk(mk).split(" ")[0]}
+      title={[labelMk(mk).split(" ")[0], azienda].filter(Boolean).join(" - ")}
       onClick={onClick}
       trailing={
         <span className="flex shrink-0 items-center gap-1">
@@ -48,7 +47,35 @@ function RigaBusta({ mk, b, azienda, onClick }) {
   );
 }
 
-export function SezioneStipendio({ st, anno, setBustaEdit, setGenOpen }) {
+/** Buoni pasto e benefit: retribuzione che non arriva sul conto, quindi fuori da ogni altra cifra della pagina. */
+function OltreStipendio({ oltre: { buoni, benefit }, anno, onBenefit }) {
+  const riga = "flex items-baseline justify-between gap-3 text-body leading-5";
+  return (
+    <Card className="p-4 sm:p-6">
+      <h2 className="font-display text-lg text-ink">Oltre lo stipendio {anno}</h2>
+      <div className="mt-4 space-y-6">
+        {buoni && (
+          <div>
+            <p className={riga}><span className="min-w-0 text-ink">Buoni pasto</span><span className="shrink-0 font-semibold tabular-nums text-ink">{eur(buoni.valore)}</span></p>
+            <p className="mt-1 text-sm text-muted">{quanti(buoni.numero, "buono ricevuto", "buoni ricevuti")}</p>
+          </div>
+        )}
+        {benefit.map((b) => (
+          <div key={b.job.id}>
+            <p className={riga}><span className="min-w-0 break-words text-ink">{benefit.length > 1 ? `${b.nome} - ${b.job.azienda}` : b.nome}</span><span className="shrink-0 font-semibold tabular-nums text-ink">{eur(b.importo)}</span></p>
+            <Meter className="mt-2 h-2" label={`${b.nome}: usati ${eur(b.usato)} di ${eur(b.importo)}`} max={b.importo} segments={[{ key: "usato", value: b.usato, color: NETTO }]} />
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-muted">{b.usato > 0 ? `usati ${eur(b.usato)}, ` : ""}restano {eur(b.resta)}</p>
+              <BtnGhost onClick={() => onBenefit(b)} aria-label={`Aggiorna ${b.nome}`}>Aggiorna</BtnGhost>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+export function SezioneStipendio({ st, anno, setBustaEdit, setGenOpen, onBenefit }) {
   const [vista, setVista] = useState("mensile");
   const { totale: t, confronto } = st;
 
@@ -80,14 +107,15 @@ export function SezioneStipendio({ st, anno, setBustaEdit, setGenOpen }) {
       <div className="divide-y divide-line">{righe}</div>
     </Card>
   );
-  if (!t) return buste;
+  const oltre = st.oltre && <OltreStipendio oltre={st.oltre} anno={anno} onBenefit={onBenefit} />;
+  if (!t) return <div className="space-y-4">{buste}{oltre}</div>;
 
   const lordo = lordoTotale(t);
   const netto = nettoTotale(t);
   const mensilita = t.tredicesima + t.quattordicesima;
   // due letture della stessa somma: il totale dei due gruppi è uguale
   const composizione = [
-    ["Da dove arriva", [["Stipendio lordo", t.lordo, NETTO], ["Bonus e premi lordi", t.bonus, EXTRA], ["Straordinari lordi", t.straordinari, EXTRA], ["13ª e 14ª nette", mensilita, EXTRA], ["Rimborsi spese", t.rimborsi, EXTRA]]],
+    ["Da dove arriva", [["Stipendio lordo", t.lordo, NETTO], ["Bonus e premi lordi", t.bonus, EXTRA], ["Straordinari lordi", t.straordinari, EXTRA], [t.alLordo > 0 ? "13ª e 14ª" : "13ª e 14ª nette", mensilita, EXTRA], ["Rimborsi spese", t.rimborsi, EXTRA]]],
     ["Dove va", [["Netto", netto, NETTO], ["Tasse e contributi", t.trattenute, TASSE]]],
   ];
 
@@ -96,7 +124,7 @@ export function SezioneStipendio({ st, anno, setBustaEdit, setGenOpen }) {
       <StatGroup
         items={[
           { label: `Netto ${anno}`, value: eur(netto), hint: quanti(st.registrati, "mese registrato", "mesi registrati"), tone: "text-up" },
-          { label: "Netto medio al mese", value: eur((netto - mensilita) / st.registrati), hint: "13ª e 14ª escluse" },
+          { label: "Netto medio al mese", value: eur((netto - t.mensilitaNette) / st.registrati), hint: "13ª e 14ª escluse" },
           confronto
             ? { label: "Rispetto all’anno prima", value: `${confronto.crescita >= 0 ? "+" : "−"}${pct(Math.abs(confronto.crescita))}`, hint: `${confronto.mesi === 1 ? "stesso mese" : `stessi ${confronto.mesi} mesi`} del ${anno - 1}: ${eur(confronto.precedente)}`, tone: confronto.crescita >= 0 ? "text-up" : "text-down" }
             : { label: "Rispetto all’anno prima", value: "—", hint: `nessun mese in comune con il ${anno - 1}`, tone: "text-muted" },
@@ -165,6 +193,8 @@ export function SezioneStipendio({ st, anno, setBustaEdit, setGenOpen }) {
           </section>
         ))}
       </Card>
+
+      {oltre}
     </div>
   );
 }

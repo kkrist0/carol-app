@@ -219,7 +219,7 @@ Con un account, a mese finito il valore del portafoglio si salva da solo, anche 
 
 ### Lavoro
 
-Contratti, buste paga e TFR, con il netto percepito nell'anno e il confronto sugli stessi mesi dell'anno precedente. È una sezione informativa, che non modifica i conti: dopo aver salvato una busta, «Registra l'entrata» apre il movimento già compilato. Lordo e trattenute si copiano dalla busta, tredicesima e quattordicesima si scrivono nette.
+Contratti, buste paga e TFR, con il netto percepito nell'anno e il confronto sugli stessi mesi dell'anno precedente. È una sezione informativa, che non modifica i conti: dopo aver salvato una busta, «Registra l'entrata» apre il movimento già compilato. Lordo e trattenute si copiano dalla busta; tredicesima e quattordicesima si scrivono nette, oppure lorde se sono tassate insieme allo stipendio. **Buoni pasto e benefit** aziendali stanno a parte, con quanto resta da usare nell'anno.
 
 ![Lavoro: netto dell'anno, media mensile, tasse e buste paga](docs/screenshots/lavoro.png)
 

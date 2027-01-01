@@ -18,6 +18,7 @@ import { GeneraAnnoModal } from "./carriera/GeneraAnnoModal";
 import { FondoModal } from "./carriera/FondoModal";
 import { TfrRicevutoModal } from "./carriera/TfrRicevutoModal";
 import { JobModal } from "./carriera/JobModal";
+import { BenefitModal } from "./carriera/BenefitModal";
 
 export function CarrieraPage({ data, update, notify, setTxModal }) {
   const [tab, setTab] = useState("stipendio");
@@ -31,6 +32,7 @@ export function CarrieraPage({ data, update, notify, setTxModal }) {
   const [jobEdit, setJobEdit] = useState(null);
   const [ricevuto, setRicevuto] = useState(null); // null | { azienda, voce }
   const [lettura, setLettura] = useState(null); // null | { voce }
+  const [benefit, setBenefit] = useState(null); // una voce di st.oltre.benefit
   const [genOpen, setGenOpen] = useState(false);
   const st = useCarrieraStats(data, anno);
   const jobAttivo = contrattoInCorso(st.jobs, todayISO()) || st.jobs[0];
@@ -92,6 +94,7 @@ export function CarrieraPage({ data, update, notify, setTxModal }) {
           tfr: 0,
           bonus: 0,
           straordinari: 0,
+          mensilitaLorde: false,
           rimborsi: 0,
           tredicesima:
             mensilita >= 13 && mk.endsWith("-12") ? Math.round(netto * 100) / 100 : 0,
@@ -160,6 +163,14 @@ export function CarrieraPage({ data, update, notify, setTxModal }) {
     notify("Contratto salvato", primo && { action: { label: "Inserisci le buste", run: () => setTab("stipendio") } });
   };
 
+  const salvaBenefit = (voce) => {
+    const { nome, job: { id, benefitAnni: prima = {} } } = benefit;
+    const scrivi = (benefitAnni) => update((d) => { const job = d.jobs.find((x) => x.id === id); if (job) job.benefitAnni = benefitAnni; return d; });
+    scrivi({ ...prima, [anno]: voce });
+    setBenefit(null);
+    notify(`${nome}: ${anno} aggiornato`, { undo: () => { scrivi(prima); notify("Ripristinato"); } });
+  };
+
   const eliminaJob = (j) => {
     // senza contratto quelle quote tornerebbero in azienda, contate due volte con il valore del fondo
     if (st.payslips.some((p) => p.jobId === j.id && nelFondo(j, p.mese))) {
@@ -199,6 +210,7 @@ export function CarrieraPage({ data, update, notify, setTxModal }) {
             anno,
             setBustaEdit,
             setGenOpen,
+            onBenefit: setBenefit,
           }}
         />
       )}
@@ -246,6 +258,7 @@ export function CarrieraPage({ data, update, notify, setTxModal }) {
           onDelete={() => { eliminaTfr(lettura.voce, "Valore letto eliminato"); setLettura(null); }}
         />
       )}
+      {benefit && <BenefitModal benefit={benefit} anno={anno} onClose={() => setBenefit(null)} onSave={salvaBenefit} />}
       {jobEdit && (
         <JobModal
           job={jobEdit}

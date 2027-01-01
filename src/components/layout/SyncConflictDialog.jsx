@@ -25,7 +25,7 @@ const LABELS = {
   settings: "Impostazione",
 };
 
-const AMOUNTS = ["importo", "netto", "lordo", "prezzo", "target", "saldoIniziale", "valore", "ral", "budget", "costo", "versato", "tfrFondo", "tfrAnno"];
+const AMOUNTS = ["importo", "netto", "lordo", "prezzo", "target", "saldoIniziale", "valore", "ral", "budget", "costo", "versato", "tfrFondo", "tfrAnno", "valoreBuono", "buonoPasto", "benefitAnnuo"];
 
 const CAMPI = {
   categoria: "categoria", sottocategoria: "sottocategoria", sottocategorie: "sottocategorie", conto: "conto", contoDest: "conto di arrivo",
@@ -37,6 +37,8 @@ const CAMPI = {
   archiviato: "archiviato", creditoId: "credito",
   jobId: "contratto", tfrFondo: "TFR al 31/12", tfrAnno: "quota TFR dell'anno", fondoDal: "fondo pensione dal", fondoMio: "contributo mio al fondo",
   fondoAzienda: "contributo dell'azienda al fondo", finoA: "versamenti fino a", versato: "totale versato",
+  mensilitaLorde: "13ª e 14ª lorde", buoniPasto: "buoni pasto", valoreBuono: "valore del buono pasto", buonoPasto: "valore del buono pasto",
+  benefitNome: "nome del benefit", benefitAnnuo: "benefit annuo", benefitAnni: "benefit usato",
 };
 
 const IMPOSTAZIONI = { theme: "tema", currency: "valuta", travelMode: "modalità viaggio", patrimonioToggles: "voci del patrimonio", navOrder: "ordine del menu", casa: "casa" };

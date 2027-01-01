@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lordoTotale, nettoTotale } from "../utils/contratti.js";
-import { colonne, confrontoAnnuo } from "./useCarriera.js";
+import { colonne, confrontoAnnuo, unisci } from "./useCarriera.js";
 
 test("la crescita confronta solo i mesi presenti in entrambi gli anni", () => {
   const busta = (mese, lordo) => ({ mese, lordo });
@@ -27,4 +27,19 @@ test("lordo, netto e tasse tornano tra loro, anche quando le trattenute superano
     assert.equal(c.netto + c.extra + c.tasse, lordoTotale(b) + b.tredicesima + b.rimborsi);
   }
   assert.deepEqual(colonne(null), { netto: 0, extra: 0, tasse: 0 });
+});
+
+test("tredicesima scritta al lordo: entra nel lordo e paga la sua parte di trattenute", () => {
+  const lorda = { lordo: 2000, bonus: 0, straordinari: 0, rimborsi: 0, tredicesima: 2000, quattordicesima: 0, trattenute: 1000, mensilitaLorde: true };
+  assert.equal(lordoTotale(lorda), 4000);
+  assert.equal(nettoTotale(lorda), 3000);
+  assert.deepEqual(colonne(lorda), { netto: 1500, extra: 1500, tasse: 1000 });
+
+  const netta = { lordo: 2000, tredicesima: 1400, trattenute: 500 };
+  const anno = unisci([lorda, netta, { lordo: 2000, trattenute: 500 }]);
+  assert.equal(lordoTotale(anno), 8000, "la tredicesima netta resta fuori dal lordo anche se un'altra è lorda");
+  assert.equal(nettoTotale(anno), 7400);
+  assert.equal(anno.mensilitaNette, 2900, "1.500 della lorda e 1.400 della netta");
+  assert.equal(nettoTotale(anno) - anno.mensilitaNette, 4500, "tre stipendi da 1.500");
+  assert.equal(unisci([]), null);
 });

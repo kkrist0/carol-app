@@ -1,13 +1,17 @@
 import { useMemo } from "react";
 import { MESI } from "../config/constants.js";
-import { contrattiRecenti, lordoTotale, nettoTotale } from "../utils/contratti.js";
+import { contrattiRecenti, lordoTotale, mensilitaAlLordo, mensilitaNette, nettoTotale, oltreStipendio } from "../utils/contratti.js";
 import { cents } from "../utils/finance.js";
 import { labelMkShort, mkOf, todayISO } from "../utils/helpers.js";
 import { calcolaTfr } from "../utils/tfr.js";
 
 const IMPORTI = ["lordo", "bonus", "straordinari", "rimborsi", "tredicesima", "quattordicesima", "trattenute"];
 /** Le buste di uno stesso mese (cambio di azienda) sommate in una. Vale anche per un anno intero. */
-export const unisci = (buste) => (buste.length ? Object.fromEntries(IMPORTI.map((k) => [k, cents(buste.reduce((s, b) => s + (b[k] || 0), 0))])) : null);
+export function unisci(buste) {
+  if (!buste.length) return null;
+  const somma = (fn) => cents(buste.reduce((s, b) => s + fn(b), 0));
+  return { ...Object.fromEntries(IMPORTI.map((k) => [k, somma((b) => b[k] || 0)])), alLordo: somma(mensilitaAlLordo), mensilitaNette: somma(mensilitaNette) };
+}
 
 /** Netto dell'anno contro il precedente, solo sui mesi che hanno entrambi: un anno a metà non è un calo. */
 export function confrontoAnnuo(payslips, anno) {
@@ -51,6 +55,6 @@ export function useCarrieraStats(data, anno) {
     const tfr = calcolaTfr(data, oggi);
     const tfrSerie = tfr.serie.map((t) => ({ ...t, mese: labelMkShort(t.mk) }));
 
-    return { jobs, jobById, payslips, mesiAnno, registrati, totale, perAnno, confronto: confrontoAnnuo(payslips, anno), tfr, tfrSerie, tfrTotale: tfr.totale };
+    return { jobs, jobById, payslips, mesiAnno, registrati, totale, perAnno, confronto: confrontoAnnuo(payslips, anno), oltre: oltreStipendio(jobs, payslips, anno), tfr, tfrSerie, tfrTotale: tfr.totale };
   }, [data, anno]);
 }
