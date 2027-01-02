@@ -30,7 +30,7 @@ export function PreferenzeSettings({ data, update, notify }) {
           </div>
           <Segmented
             label="Tema"
-            className="max-sm:w-full max-sm:[&_button]:flex-1"
+            className="max-sm:w-full max-sm:[&_button]:flex-1 sm:shrink-0"
             value={currentTheme}
             onChange={(theme) => {
               update((d) => {
@@ -54,7 +54,7 @@ export function PreferenzeSettings({ data, update, notify }) {
           </div>
           <Segmented
             label="Valuta di visualizzazione"
-            className="max-sm:w-full max-sm:[&_button]:flex-1"
+            className="max-sm:w-full max-sm:[&_button]:flex-1 sm:shrink-0"
             value={currentCurrency}
             onChange={(code) => {
               const chosen = SUPPORTED_CURRENCIES.find((c) => c.code === code);

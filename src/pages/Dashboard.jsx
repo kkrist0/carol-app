@@ -307,7 +307,7 @@ export function Dashboard({ patrimonio, isCurrentMonth, selMonth, setSelMonth, c
           </div>
 
           <div className="lg:col-span-7 flex min-w-0 flex-col gap-3 border-t border-line pt-4 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0">
-            <Segmented label="Periodo del grafico" className="max-md:w-full max-md:[&>button]:flex-1 lg:ml-auto" options={ranges} value={chartRange} onChange={setChartRange} />
+            <Segmented label="Periodo del grafico" className="max-md:w-full max-md:[&>button]:flex-1 lg:ml-auto lg:max-xl:[&>button]:min-w-11 lg:max-xl:[&>button]:px-3" options={ranges} value={chartRange} onChange={setChartRange} />
 
             {activeComponents.length === 0 ? (
               <div className="h-60 md:h-72 flex flex-col items-center justify-center rounded-xl border border-dashed border-edge p-6 text-center">

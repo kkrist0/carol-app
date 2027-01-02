@@ -286,7 +286,7 @@ export function InvestimentiPage({ data, update, notify, setConfirmDlg }) {
                     </div>
                     <Segmented
                       label="Periodo del grafico"
-                      className="self-start sm:self-auto"
+                      className="self-start sm:shrink-0 sm:self-auto"
                       value={chartRange}
                       onChange={setChartRange}
                       options={[{ value: 6, label: "6M", title: "Ultimi 6 mesi" }, { value: 12, label: "1Y", title: "Ultimo anno" }, { value: 36, label: "3Y", title: "Ultimi 3 anni" }, { value: "all", label: "TUTTO", title: "Tutto lo storico" }]}

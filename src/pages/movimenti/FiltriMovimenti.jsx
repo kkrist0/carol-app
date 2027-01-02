@@ -91,7 +91,7 @@ export function FiltriMovimenti({ q, setQ, filtri, set, azzera, data, minYear, c
           </div>
           <div>
             <Label>Tipo</Label>
-            <Segmented label="Tipo" block value={fTipo} onChange={(value) => set({ fTipo: value })} options={TIPI} className={DUE_RIGHE} />
+            <Segmented label="Tipo" block value={fTipo} onChange={(value) => set({ fTipo: value })} options={TIPI} className={`${DUE_RIGHE} [&_button]:flex-auto`} />
           </div>
           <div>
             <Label>Categoria</Label>

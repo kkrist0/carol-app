@@ -122,7 +122,8 @@ body { background-color: var(--page); color: var(--ink); }
 /* ---------- Finestre ---------- */
 /* iOS disegna le date a modo suo e ignora la larghezza: senza il suo aspetto il campo sta nel riquadro */
 @supports (-webkit-touch-callout: none) {
-  input[type="date"] { appearance: none; min-width: 0; }
+  /* flex vince sul display: block di .modal-sheet, che lascerebbe il testo in alto */
+  input[type="date"] { appearance: none; min-width: 0; display: flex !important; align-items: center; }
 }
 @media (max-width: 639px) {
   .modal-viewport { overflow-x: clip; touch-action: pan-y pinch-zoom; }

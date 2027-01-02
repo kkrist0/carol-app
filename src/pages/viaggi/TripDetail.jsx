@@ -247,7 +247,7 @@ export function TripDetail({ trip, data, update, notify, catById, onClose, onEdi
         <Segmented
           block
           label="Sezioni del viaggio"
-          className="mb-4 [&_button]:flex-auto max-[359px]:[&_button]:px-1"
+          className="mb-4 [&_button]:flex-auto max-[429px]:[&_button]:px-2 max-[359px]:[&_button]:px-1"
           value={tab}
           onChange={setTab}
           options={[
